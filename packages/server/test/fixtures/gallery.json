@@ -1,30 +1,30 @@
 {
   "render": {
-    "length": 491511,
-    "sha256": "18605fca17d952834c917cf9118e794f481eb1086b95c1659ff40874106188b3"
+    "sha256": "165bf77bbf9644e2f4d5c51c81f3b7d999d91d5c7a9070ef01e9a92e8a64dcc6",
+    "length": 563224
   },
   "renderBase": {
-    "length": 491533,
-    "sha256": "2dce4fb3e65ecd030da199c36d74608e5c9a73a5bd26925538de792fd43b4fe9"
+    "sha256": "9c9f2e7ee3bfe661f5813a51cdf173187ce2dded4ef0b3aa78b1191a760a8711",
+    "length": 563246
   },
   "source": {
-    "length": 372530,
-    "sha256": "4253dca02400b163dff04b169937d6040867ed6ee623d40656a62231d9ba1f5c"
+    "sha256": "5f696bb2676f88f8dae18dc712f4826c7b85724ba7ae8435a5401e1a246e1a59",
+    "length": 421889
   },
   "sourceBase": {
-    "length": 372552,
-    "sha256": "44ad367e417a4eeeb8f3615ad2abda84fe20a979693c4130375bbca436814dac"
+    "sha256": "2ba054778c0bec71dd4597b9e5ca956934da09ecd696efdfff7a8ad0dee8b6c1",
+    "length": 421911
   },
   "mixerCss": {
-    "length": 253200,
-    "sha256": "42c5af305983981be7b3f4109d11c4c3706926e307314ef470819f7ee5d40469"
+    "sha256": "bb4b99ebbaaa62ea0a9e7ff4e7ceea3254af628aed562b3db62f25165c3736dd",
+    "length": 301920
   },
   "mixerHtml": {
-    "length": 44698,
-    "sha256": "03db23e5a8fffaaa5cde32f39fba91b656f9911caa67153e5774242504e1c86a"
+    "sha256": "03db23e5a8fffaaa5cde32f39fba91b656f9911caa67153e5774242504e1c86a",
+    "length": 44698
   },
   "wireframes": {
-    "length": 28365,
-    "sha256": "bd8185f888a788f4c7c79d0f47d53ad487bad82a440749dd2ef3662562153b0d"
+    "sha256": "bd8185f888a788f4c7c79d0f47d53ad487bad82a440749dd2ef3662562153b0d",
+    "length": 28365
   }
 }

@@ -208,6 +208,13 @@ ${chartAliases}
   --viz-axis: color-mix(in oklab,var(--foreground) 70%,var(--background));
   --viz-track: color-mix(in oklab,var(--foreground) 10%,var(--background));
   --viz-grid: color-mix(in oklab,var(--foreground) 24%,var(--background));
+  --viz-up: light-dark(#0B6E4F, #5BD9A6);
+  --viz-down: light-dark(#B3261E, #FF8A80);
+  --viz-flat: light-dark(#4B5563, #A3ADBA);
+  --viz-up-soft: light-dark(#D8F0E6, #143A2C);
+  --viz-down-soft: light-dark(#F9DEDC, #4A1F1C);
+  --viz-crosshair: light-dark(#3F3F46, #D4D4D8);
+  --viz-annotation: light-dark(#6D28D9, #C4B5FD);
 }
 [data-viz-table] summary { min-height: 44px; cursor: pointer; }
 ${chunks().find((chunk) => chunk.id === "table")?.css}
@@ -1269,5 +1276,1714 @@ export const buildThreeSiteRecipe = (options?: VizRecipeOptions): ReadonlyMap<st
     ["scene.js", THREE_SCENE_JS],
     ["dither.glsl", DITHER_GLSL],
     ["manifest.json", manifestFor("scene.js", THREE_SCENE_JS, "three")],
+  ]);
+};
+
+// Finance workbench recipe.
+
+interface FinanceRawBar {
+  readonly date: string;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  readonly volume: number;
+}
+
+interface FinanceBar {
+  readonly id: string;
+  readonly label: string;
+  readonly date: string;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  readonly volume: number;
+  readonly value: number;
+}
+
+interface FinanceBands {
+  readonly middle: ReadonlyArray<number | null>;
+  readonly upper: ReadonlyArray<number | null>;
+  readonly lower: ReadonlyArray<number | null>;
+}
+
+interface FinanceMacd {
+  readonly macd: ReadonlyArray<number | null>;
+  readonly signal: ReadonlyArray<number | null>;
+  readonly histogram: ReadonlyArray<number | null>;
+}
+
+const FINANCE_RAW_BARS: ReadonlyArray<FinanceRawBar> = [
+  { date: "2026-11-09", open: 182.4, high: 184.65, low: 181.2, close: 183.9, volume: 4_120_000 },
+  { date: "2026-11-10", open: 184.05, high: 186.2, low: 183.1, close: 185.55, volume: 4_480_000 },
+  { date: "2026-11-11", open: 185.7, high: 187.05, low: 184.45, close: 184.95, volume: 3_960_000 },
+  { date: "2026-11-12", open: 184.8, high: 185.4, low: 182.55, close: 183.1, volume: 4_870_000 },
+  { date: "2026-11-13", open: 182.95, high: 184.35, low: 181.85, close: 183.6, volume: 4_050_000 },
+  { date: "2026-11-16", open: 183.85, high: 186.1, low: 183.2, close: 185.8, volume: 5_210_000 },
+  { date: "2026-11-17", open: 186.0, high: 188.45, low: 185.35, close: 187.7, volume: 5_640_000 },
+  { date: "2026-11-18", open: 187.55, high: 188.1, low: 185.9, close: 186.45, volume: 4_330_000 },
+  { date: "2026-11-19", open: 186.3, high: 187.25, low: 184.75, close: 185.2, volume: 4_110_000 },
+  { date: "2026-11-20", open: 185.05, high: 186.65, low: 184.3, close: 186.1, volume: 4_890_000 },
+  { date: "2026-11-23", open: 186.4, high: 189.3, low: 186.05, close: 188.85, volume: 6_020_000 },
+  { date: "2026-11-24", open: 189.05, high: 191.6, low: 188.4, close: 190.9, volume: 6_450_000 },
+  { date: "2026-11-25", open: 190.75, high: 192.2, low: 189.6, close: 191.35, volume: 5_130_000 },
+  { date: "2026-11-26", open: 191.2, high: 191.85, low: 189.1, close: 190.05, volume: 3_780_000 },
+  { date: "2026-11-27", open: 189.9, high: 191.45, low: 188.95, close: 190.8, volume: 3_640_000 },
+  { date: "2026-11-30", open: 191.0, high: 193.15, low: 190.2, close: 192.6, volume: 5_560_000 },
+  { date: "2026-12-01", open: 192.8, high: 194.9, low: 192.15, close: 194.2, volume: 6_110_000 },
+  { date: "2026-12-02", open: 194.35, high: 195.1, low: 192.4, close: 193.15, volume: 5_020_000 },
+  { date: "2026-12-03", open: 193.0, high: 193.9, low: 189.85, close: 190.4, volume: 6_780_000 },
+  { date: "2026-12-04", open: 190.25, high: 191.75, low: 189.4, close: 191.2, volume: 5_340_000 },
+  { date: "2026-12-07", open: 191.45, high: 193.8, low: 190.9, close: 193.05, volume: 4_950_000 },
+  { date: "2026-12-08", open: 193.2, high: 196.4, low: 192.85, close: 195.85, volume: 6_890_000 },
+  { date: "2026-12-09", open: 195.7, high: 197.75, low: 195.05, close: 196.9, volume: 6_240_000 },
+  { date: "2026-12-10", open: 196.85, high: 198.2, low: 195.4, close: 195.95, volume: 5_470_000 },
+  { date: "2026-12-11", open: 195.8, high: 196.3, low: 193.25, close: 194.1, volume: 5_860_000 },
+  { date: "2026-12-14", open: 194.25, high: 195.45, low: 193.1, close: 194.95, volume: 4_720_000 },
+  { date: "2026-12-15", open: 195.1, high: 198.05, low: 194.7, close: 197.5, volume: 6_520_000 },
+  { date: "2026-12-16", open: 197.65, high: 199.1, low: 196.8, close: 198.25, volume: 5_880_000 },
+  { date: "2026-12-17", open: 198.1, high: 199.45, low: 196.35, close: 197.05, volume: 5_010_000 },
+  { date: "2026-12-18", open: 197.0, high: 201.3, low: 196.75, close: 200.6, volume: 7_340_000 },
+];
+
+const FINANCE_UNIT = "USD";
+const FINANCE_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const financeDayLabel = (date: string): string => {
+  const parts = date.split("-");
+  const month = Number(parts[1] ?? "1");
+  const day = Number(parts[2] ?? "1");
+  return `${FINANCE_MONTHS[month - 1] ?? parts[1] ?? ""} ${day}`;
+};
+
+const FINANCE_ROWS: ReadonlyArray<FinanceBar> = FINANCE_RAW_BARS.map((bar, index) => ({
+  id: `bar-${String(index + 1).padStart(2, "0")}`,
+  label: financeDayLabel(bar.date),
+  date: bar.date,
+  open: bar.open,
+  high: bar.high,
+  low: bar.low,
+  close: bar.close,
+  volume: bar.volume,
+  value: bar.close,
+}));
+
+const FINANCE_VIEW = {
+  width: 960,
+  height: 640,
+  left: 64,
+  right: 948,
+  priceTop: 48,
+  priceBottom: 356,
+  volumeTop: 380,
+  volumeBottom: 462,
+  rsiTop: 486,
+  rsiBottom: 590,
+} as const;
+
+const smaSeries = (values: ReadonlyArray<number>, period: number): ReadonlyArray<number | null> => {
+  const output: Array<number | null> = [];
+  let sum = 0;
+  values.forEach((value, index) => {
+    sum += value;
+    if (index >= period) sum -= values[index - period] ?? 0;
+    output.push(index >= period - 1 ? sum / period : null);
+  });
+  return output;
+};
+
+const bollingerSeries = (
+  values: ReadonlyArray<number>,
+  period: number,
+  multiplier: number,
+): FinanceBands => {
+  const middle = smaSeries(values, period);
+  const upper: Array<number | null> = [];
+  const lower: Array<number | null> = [];
+  values.forEach((_, index) => {
+    const mean = middle[index] ?? null;
+    if (mean === null) {
+      upper.push(null);
+      lower.push(null);
+      return;
+    }
+    let variance = 0;
+    for (let cursor = index - period + 1; cursor <= index; cursor += 1) {
+      const difference = (values[cursor] ?? mean) - mean;
+      variance += difference * difference;
+    }
+    const deviation = Math.sqrt(variance / period);
+    upper.push(mean + multiplier * deviation);
+    lower.push(mean - multiplier * deviation);
+  });
+  return { middle, upper, lower };
+};
+
+const rsiSeries = (values: ReadonlyArray<number>, period: number): ReadonlyArray<number | null> => {
+  const output: Array<number | null> = [];
+  let averageGain = 0;
+  let averageLoss = 0;
+  let previous = values[0] ?? 0;
+  values.forEach((value, index) => {
+    if (index === 0) {
+      output.push(null);
+      return;
+    }
+    const change = value - previous;
+    previous = value;
+    const gain = Math.max(change, 0);
+    const loss = Math.max(-change, 0);
+    if (index <= period) {
+      averageGain += gain;
+      averageLoss += loss;
+      if (index < period) {
+        output.push(null);
+        return;
+      }
+      averageGain /= period;
+      averageLoss /= period;
+    } else {
+      averageGain = (averageGain * (period - 1) + gain) / period;
+      averageLoss = (averageLoss * (period - 1) + loss) / period;
+    }
+    if (averageLoss === 0) {
+      output.push(averageGain === 0 ? 50 : 100);
+      return;
+    }
+    output.push(100 - 100 / (1 + averageGain / averageLoss));
+  });
+  return output;
+};
+
+const emaSeries = (values: ReadonlyArray<number>, period: number): ReadonlyArray<number | null> => {
+  const output: Array<number | null> = [];
+  const alpha = 2 / (period + 1);
+  let current: number | null = null;
+  values.forEach((value, index) => {
+    if (index < period - 1) {
+      output.push(null);
+      return;
+    }
+    if (current === null) {
+      let seed = 0;
+      for (let cursor = index - period + 1; cursor <= index; cursor += 1) {
+        seed += values[cursor] ?? 0;
+      }
+      current = seed / period;
+      output.push(current);
+      return;
+    }
+    current = value * alpha + current * (1 - alpha);
+    output.push(current);
+  });
+  return output;
+};
+
+const macdSeries = (values: ReadonlyArray<number>): FinanceMacd => {
+  const fast = emaSeries(values, 12);
+  const slow = emaSeries(values, 26);
+  const macd = values.map((_, index) => {
+    const fastValue = fast[index] ?? null;
+    const slowValue = slow[index] ?? null;
+    if (fastValue === null || slowValue === null) return null;
+    return fastValue - slowValue;
+  });
+  const validIndexes: Array<number> = [];
+  macd.forEach((value, index) => {
+    if (value !== null) validIndexes.push(index);
+  });
+  const validValues = validIndexes.map((index) => macd[index] ?? 0);
+  const signalValues = emaSeries(validValues, 9);
+  const signal: Array<number | null> = values.map(() => null);
+  validIndexes.forEach((index, position) => {
+    signal[index] = signalValues[position] ?? null;
+  });
+  const histogram = values.map((_, index) => {
+    const macdValue = macd[index] ?? null;
+    const signalValue = signal[index] ?? null;
+    if (macdValue === null || signalValue === null) return null;
+    return macdValue - signalValue;
+  });
+  return { macd, signal, histogram };
+};
+
+const financeIndicators = (rows: ReadonlyArray<FinanceBar>) => {
+  const closes = rows.map((row) => row.close);
+  return {
+    sma20: smaSeries(closes, 20),
+    bands: bollingerSeries(closes, 20, 2),
+    rsi14: rsiSeries(closes, 14),
+    macd: macdSeries(closes),
+  };
+};
+
+const formatSignedFixed = (value: number, digits = 2): string =>
+  `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+
+const formatOptionalFixed = (value: number | null | undefined, digits = 2): string =>
+  typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "—";
+
+const formatCompactVolume = (volume: number): string => {
+  if (!Number.isFinite(volume)) return "—";
+  if (volume >= 1_000_000_000) return `${(volume / 1_000_000_000).toFixed(2)}B`;
+  if (volume >= 1_000_000) return `${(volume / 1_000_000).toFixed(2)}M`;
+  if (volume >= 1_000) return `${(volume / 1_000).toFixed(1)}K`;
+  return String(Math.round(volume));
+};
+
+const financeLinePoints = (
+  values: ReadonlyArray<number | null>,
+  xFor: (index: number) => number,
+  yFor: (value: number) => number,
+): string => {
+  const points: Array<string> = [];
+  values.forEach((value, index) => {
+    if (value !== null && Number.isFinite(value)) {
+      points.push(`${xFor(index).toFixed(1)},${yFor(value).toFixed(1)}`);
+    }
+  });
+  return points.join(" ");
+};
+
+const financePosterSvg = (title: string, rows: ReadonlyArray<FinanceBar>, unit: string): string => {
+  const {
+    width,
+    height,
+    left,
+    right,
+    priceTop,
+    priceBottom,
+    volumeTop,
+    volumeBottom,
+    rsiTop,
+    rsiBottom,
+  } = FINANCE_VIEW;
+  const plotWidth = right - left;
+  const count = Math.max(1, rows.length);
+  const slot = plotWidth / count;
+  const xCenter = (index: number): number => left + slot * (index + 0.5);
+  const indicators = financeIndicators(rows);
+  const lows = rows.map((row) => row.low);
+  const highs = rows.map((row) => row.high);
+  const priceScale = niceScale(
+    rows.length > 0 ? Math.min(...lows) : 0,
+    rows.length > 0 ? Math.max(...highs) : 1,
+  );
+  const priceSpan = Math.max(1e-9, priceScale.max - priceScale.min);
+  const yPrice = (value: number): number =>
+    priceBottom - ((value - priceScale.min) / priceSpan) * (priceBottom - priceTop);
+  const maxVolume = Math.max(1, ...rows.map((row) => row.volume));
+  const yVolume = (volume: number): number =>
+    volumeBottom - (volume / maxVolume) * (volumeBottom - volumeTop);
+  const yRsi = (value: number): number => rsiBottom - (value / 100) * (rsiBottom - rsiTop);
+
+  const tracks =
+    `<rect data-viz-track x="${left}" y="${priceTop}" width="${plotWidth}" height="${priceBottom - priceTop}" fill="var(--viz-track)"/>` +
+    `<rect data-viz-track x="${left}" y="${volumeTop}" width="${plotWidth}" height="${volumeBottom - volumeTop}" fill="var(--viz-track)"/>` +
+    `<rect data-viz-track x="${left}" y="${rsiTop}" width="${plotWidth}" height="${rsiBottom - rsiTop}" fill="var(--viz-track)"/>` +
+    `<line data-viz-axis x1="${left}" x2="${left}" y1="${priceTop}" y2="${rsiBottom}" stroke="var(--viz-axis)"/>`;
+
+  const priceGrid = priceScale.ticks
+    .map((tick) => {
+      const y = yPrice(tick).toFixed(1);
+      return `<line data-viz-grid x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="var(--viz-grid)" pointer-events="none"/><text data-viz-tick x="${left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" font-size="11">${tick.toFixed(2)}</text>`;
+    })
+    .join("");
+
+  const candles = rows
+    .map((row, index) => {
+      const x = xCenter(index);
+      const up = row.close >= row.open;
+      const color = up ? "var(--viz-up)" : "var(--viz-down)";
+      const fill = up ? "none" : "var(--viz-down)";
+      const wickTop = yPrice(row.high).toFixed(1);
+      const wickBottom = yPrice(row.low).toFixed(1);
+      const bodyTop = yPrice(Math.max(row.open, row.close));
+      const bodyBottom = yPrice(Math.min(row.open, row.close));
+      const bodyHeight = Math.max(1, bodyBottom - bodyTop);
+      const bodyWidth = Math.max(2, Math.min(18, slot * 0.62));
+      const label = `${row.label} ${row.date}: O ${row.open.toFixed(2)} H ${row.high.toFixed(2)} L ${row.low.toFixed(2)} C ${row.close.toFixed(2)}`;
+      return `<g data-viz-candle data-viz-id="${htmlEscape(row.id)}" data-viz-direction="${up ? "up" : "down"}"><title>${htmlEscape(label)}</title><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${wickTop}" y2="${wickBottom}" stroke="${color}" stroke-width="1.2"/><rect x="${(x - bodyWidth / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${bodyWidth.toFixed(1)}" height="${bodyHeight.toFixed(1)}" fill="${fill}" stroke="${color}" stroke-width="1.2"/></g>`;
+    })
+    .join("");
+
+  const smaPoints = financeLinePoints(indicators.sma20, xCenter, yPrice);
+  const smaLine =
+    smaPoints.length > 0
+      ? `<polyline data-viz-overlay="sma" points="${smaPoints}" fill="none" stroke="var(--viz-1)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`
+      : "";
+  const upperPoints = financeLinePoints(indicators.bands.upper, xCenter, yPrice);
+  const lowerPoints = financeLinePoints(indicators.bands.lower, xCenter, yPrice);
+  const bollinger =
+    upperPoints.length > 0 && lowerPoints.length > 0
+      ? `<polyline data-viz-overlay="bollinger" points="${upperPoints}" fill="none" stroke="var(--viz-3)" stroke-width="1.2" stroke-dasharray="4 3" stroke-linejoin="round"/><polyline data-viz-overlay="bollinger" points="${lowerPoints}" fill="none" stroke="var(--viz-3)" stroke-width="1.2" stroke-dasharray="4 3" stroke-linejoin="round"/>`
+      : "";
+
+  const volumeBars = rows
+    .map((row, index) => {
+      const x = xCenter(index);
+      const y = yVolume(row.volume);
+      const barWidth = Math.max(1.5, Math.min(14, slot * 0.55));
+      const up = row.close >= row.open;
+      const fill = up ? "var(--viz-up-soft)" : "var(--viz-down-soft)";
+      return `<rect data-viz-volume-bar x="${(x - barWidth / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(1, volumeBottom - y).toFixed(1)}" fill="${fill}"/>`;
+    })
+    .join("");
+
+  const rsiPoints = financeLinePoints(indicators.rsi14, xCenter, yRsi);
+  const rsiLine =
+    rsiPoints.length > 0
+      ? `<polyline data-viz-overlay="rsi" points="${rsiPoints}" fill="none" stroke="var(--viz-annotation)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`
+      : "";
+  const rsiGuides = [70, 50, 30]
+    .map((value) => {
+      const y = yRsi(value).toFixed(1);
+      const dash = value === 50 ? "" : ' stroke-dasharray="4 3"';
+      return `<line data-viz-grid x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="var(--viz-grid)"${dash} pointer-events="none"/><text data-viz-tick x="${left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" font-size="11">${value}</text>`;
+    })
+    .join("");
+
+  const tickStep = Math.max(1, Math.ceil(count / 5));
+  const xTicks = rows
+    .map((row, index) => {
+      const visible = index === 0 || index % tickStep === 0 || index === rows.length - 1;
+      if (!visible) return "";
+      return `<text data-viz-tick x="${xCenter(index).toFixed(1)}" y="${rsiBottom + 22}" text-anchor="middle" font-size="11">${htmlEscape(row.label)}</text>`;
+    })
+    .join("");
+
+  const paneLabels =
+    `<text x="${left}" y="${priceTop - 12}" font-size="12" font-weight="600">Price (${htmlEscape(unit)}) · SMA 20 · Bollinger 20,2</text>` +
+    `<text x="${left}" y="${volumeTop - 10}" font-size="12" font-weight="600">Volume</text>` +
+    `<text x="${left}" y="${rsiTop - 10}" font-size="12" font-weight="600">RSI 14</text>`;
+
+  return `<svg data-viz-poster="1" viewBox="0 0 ${width} ${height}" role="group" aria-labelledby="finance-poster-title"><title id="finance-poster-title">${htmlEscape(title)} — price, volume and RSI</title>${tracks}<rect data-viz-axis x="${left}" y="${rsiBottom}" width="${plotWidth}" height="1" fill="var(--viz-axis)"/>${paneLabels}${priceGrid}${candles}${smaLine}${bollinger}${volumeBars}${rsiGuides}${rsiLine}${xTicks}</svg>`;
+};
+
+const financeCompanionTable = (
+  title: string,
+  rows: ReadonlyArray<FinanceBar>,
+  unit: string,
+): string => {
+  const indicators = financeIndicators(rows);
+  const body = rows
+    .map((row, index) => {
+      const previousClose = index > 0 ? (rows[index - 1]?.close ?? row.open) : row.open;
+      const change = row.close - previousClose;
+      const rsi = indicators.rsi14[index] ?? null;
+      const macd = indicators.macd.macd[index] ?? null;
+      return `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${htmlEscape(row.label)}</th><td data-align="end">${htmlEscape(row.date)}</td><td data-align="end">${row.open.toFixed(2)}</td><td data-align="end">${row.high.toFixed(2)}</td><td data-align="end">${row.low.toFixed(2)}</td><td data-align="end">${row.close.toFixed(2)}</td><td data-align="end">${formatSignedFixed(change)}</td><td data-align="end">${formatCompactVolume(row.volume)}</td><td data-align="end">${formatOptionalFixed(rsi)}</td><td data-align="end">${formatOptionalFixed(macd)}</td></tr>`;
+    })
+    .join("");
+  const head = `<tr><th scope="col">Session</th><th scope="col">Date</th><th scope="col" data-align="end">Open</th><th scope="col" data-align="end">High</th><th scope="col" data-align="end">Low</th><th scope="col" data-align="end">Close</th><th scope="col" data-align="end">Change</th><th scope="col" data-align="end">Volume</th><th scope="col" data-align="end">RSI 14</th><th scope="col" data-align="end">MACD</th></tr>`;
+  return `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Finance workbench data"><table data-viz-companion id="dataset"><caption>${htmlEscape(title)} dataset (${htmlEscape(unit)}, ${rows.length} sessions)</caption><thead>${head}</thead><tbody>${body}</tbody></table></div></details>`;
+};
+
+const FINANCE_CSS = `figure[data-viz-id="finance-workbench"] .viz-poster svg { max-width: 100%; margin-inline: 0; }
+.finance-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  font-variant-numeric: tabular-nums;
+}
+.finance-hud-item { display: grid; gap: 0.05rem; }
+.finance-hud dt {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.finance-hud dd { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.finance-controls { gap: 0.75rem 1rem; }
+.finance-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.finance-group-label {
+  margin-right: 0.2rem;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.finance-controls button { min-height: 44px; font-variant-numeric: tabular-nums; }
+.finance-stage { cursor: crosshair; }
+.finance-stage[data-viz-mode="explore"] { cursor: grab; }
+.finance-stage[data-viz-mode="explore"]:active { cursor: grabbing; }
+.finance-live[hidden] { display: none; }
+.finance-live svg { display: block; width: 100%; height: auto; }
+.finance-live text { font-variant-numeric: tabular-nums; }
+[data-viz-readout="change"][data-direction="up"] { color: var(--viz-up); }
+[data-viz-readout="change"][data-direction="down"] { color: var(--viz-down); }
+[data-viz-readout="change"][data-direction="flat"] { color: var(--viz-flat); }
+@media print {
+  :root { color-scheme: light; }
+  .finance-live { display: none !important; }
+  .viz-poster[hidden] { display: block !important; }
+  .finance-hud { break-inside: avoid; }
+}`;
+
+const financeIndexHtml = (title: string, pack: VizRecipePack): string => {
+  const dataset = jsonForScript({ title, unit: FINANCE_UNIT, rows: FINANCE_ROWS });
+  const palette = PACK_PALETTES[pack];
+  const indicators = financeIndicators(FINANCE_ROWS);
+  const lastIndex = FINANCE_ROWS.length - 1;
+  const last = FINANCE_ROWS[lastIndex] ?? {
+    id: "",
+    label: "",
+    date: "",
+    open: 0,
+    high: 0,
+    low: 0,
+    close: 0,
+    volume: 0,
+    value: 0,
+  };
+  const previousClose = FINANCE_ROWS[lastIndex - 1]?.close ?? last.open;
+  const change = last.close - previousClose;
+  const pct = previousClose === 0 ? 0 : (change / previousClose) * 100;
+  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const changeText = `${formatSignedFixed(change)} (${formatSignedFixed(pct)}%)`;
+  const rsiText = formatOptionalFixed(indicators.rsi14[lastIndex] ?? null);
+  const macdText = formatOptionalFixed(indicators.macd.macd[lastIndex] ?? null);
+  return `<!doctype html>
+<html lang="en" data-ui-pack="${pack}" data-ui-interactive="viz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pressbed-ui" content="1 interactive=viz pack=${pack}">
+<meta name="theme-color" content="${palette.background[0]}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="${palette.background[1]}" media="(prefers-color-scheme: dark)">
+<title>${htmlEscape(title)}</title>
+<style>
+${recipeCss(pack)}
+${FINANCE_CSS}
+</style>
+</head>
+<body>
+<main>
+<h1>${htmlEscape(title)}</h1>
+<p>Local finance workbench for <code>pressbed site put DIR --strict</code>. The static poster stays legible with scripts blocked; the module adds live tokens, timeframes and explore controls.</p>
+<figure class="finance-figure" data-slot="viz" data-viz-id="finance-workbench" tabindex="0" aria-label="${htmlEscape(title)} finance workbench">
+<dl class="finance-hud" data-viz-hud aria-label="Selected session readout">
+<div class="finance-hud-item"><dt>Date</dt><dd data-viz-readout="date">${htmlEscape(last.date)}</dd></div>
+<div class="finance-hud-item"><dt>O/H/L/C</dt><dd data-viz-readout="ohlc">${last.open.toFixed(2)} / ${last.high.toFixed(2)} / ${last.low.toFixed(2)} / ${last.close.toFixed(2)}</dd></div>
+<div class="finance-hud-item"><dt>Change</dt><dd data-viz-readout="change" data-direction="${direction}">${changeText}</dd></div>
+<div class="finance-hud-item"><dt>Volume</dt><dd data-viz-readout="volume">${formatCompactVolume(last.volume)}</dd></div>
+<div class="finance-hud-item"><dt>RSI 14</dt><dd data-viz-readout="rsi">${rsiText}</dd></div>
+<div class="finance-hud-item"><dt>MACD</dt><dd data-viz-readout="macd">${macdText}</dd></div>
+</dl>
+<div class="viz-toolbar finance-controls" role="group" aria-label="Workbench controls">
+<div class="finance-group" role="group" aria-label="Timeframe">
+<span class="finance-group-label" aria-hidden="true">Timeframe</span>
+<button type="button" data-viz-action="timeframe" data-viz-value="1M" aria-pressed="false">1M</button>
+<button type="button" data-viz-action="timeframe" data-viz-value="3M" aria-pressed="false">3M</button>
+<button type="button" data-viz-action="timeframe" data-viz-value="ALL" aria-pressed="true">ALL</button>
+</div>
+<div class="finance-group" role="group" aria-label="View mode">
+<button type="button" data-viz-action="explore" aria-pressed="false">Explore</button>
+<button type="button" data-viz-action="done" hidden>Done</button>
+<button type="button" data-viz-action="reset" hidden>Reset view</button>
+</div>
+<div class="finance-group" role="group" aria-label="Price scale">
+<span class="finance-group-label" aria-hidden="true">Scale</span>
+<button type="button" data-viz-action="scale" data-viz-value="linear" aria-pressed="true">Linear</button>
+<button type="button" data-viz-action="scale" data-viz-value="log" aria-pressed="false">Log</button>
+</div>
+<div class="finance-group" role="group" aria-label="Color palette">
+<span class="finance-group-label" aria-hidden="true">Palette</span>
+<button type="button" data-viz-action="palette" data-viz-value="classic" aria-pressed="true">Classic</button>
+<button type="button" data-viz-action="palette" data-viz-value="cb-safe" aria-pressed="false">CB-Safe</button>
+</div>
+<div class="finance-group" role="group" aria-label="Overlays">
+<span class="finance-group-label" aria-hidden="true">Overlays</span>
+<button type="button" data-viz-action="overlay" data-viz-value="sma" aria-pressed="true">SMA 20</button>
+<button type="button" data-viz-action="overlay" data-viz-value="bollinger" aria-pressed="false">Bollinger</button>
+</div>
+</div>
+<div class="viz-stage finance-stage" data-viz-stage data-viz-mode="chart">
+<div class="viz-poster" data-viz-poster>${financePosterSvg(title, FINANCE_ROWS, FINANCE_UNIT)}</div>
+<div class="finance-live" data-viz-live-stage hidden></div>
+</div>
+<div class="viz-status" data-viz-status data-viz-live aria-live="polite"></div>
+<figcaption>${htmlEscape(title)} in ${htmlEscape(FINANCE_UNIT)} across ${FINANCE_ROWS.length} sessions with candlesticks, volume and RSI. Read the <a href="#dataset">dataset table</a>.</figcaption>
+<script type="application/json" data-viz-data>${dataset}</script>
+${financeCompanionTable(title, FINANCE_ROWS, FINANCE_UNIT)}
+</figure>
+</main>
+<script type="module" src="./workbench.js"></script>
+</body>
+</html>
+`;
+};
+
+const FINANCE_WORKBENCH_JS = `// Pressbed finance workbench local /s/ site module.
+// Local ES module: zero network requests, live CSS token probe, reduced-motion and print poster support.
+export const renderer = "finance-workbench";
+
+const TOKEN_NAMES = [
+  "--viz-1",
+  "--viz-2",
+  "--viz-3",
+  "--viz-4",
+  "--viz-5",
+  "--viz-6",
+  "--viz-7",
+  "--viz-8",
+];
+const FALLBACK_SERIES = [
+  "#0072B2",
+  "#D9480F",
+  "#009E73",
+  "#CC79A7",
+  "#E69F00",
+  "#56B4E9",
+  "#323232",
+  "#8A6E00",
+];
+const VIEW = {
+  width: 960,
+  height: 640,
+  left: 64,
+  right: 948,
+  priceTop: 48,
+  priceBottom: 356,
+  volumeTop: 380,
+  volumeBottom: 462,
+  rsiTop: 486,
+  rsiBottom: 590,
+};
+
+const escapeHtml = (value) =>
+  String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const probeColorExpression = (expression, fallback) => {
+  if (typeof document === "undefined") return fallback;
+  const host = document.createElement("span");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
+  host.style.color = expression;
+  (document.body || document.documentElement).appendChild(host);
+  const resolved = getComputedStyle(host).color;
+  host.remove();
+  return resolved || fallback;
+};
+
+const probeToken = (name, fallback) => {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const expression = raw ? "var(" + name + ", " + fallback + ")" : fallback;
+  return probeColorExpression(expression, fallback);
+};
+
+const readBaseColors = () => ({
+  up: probeToken("--viz-up", "#0B6E4F"),
+  down: probeToken("--viz-down", "#B3261E"),
+  flat: probeToken("--viz-flat", "#4B5563"),
+  upSoft: probeToken("--viz-up-soft", "#D8F0E6"),
+  downSoft: probeToken("--viz-down-soft", "#F9DEDC"),
+  crosshair: probeToken("--viz-crosshair", "#3F3F46"),
+  annotation: probeToken("--viz-annotation", "#6D28D9"),
+  background: probeToken("--background", "#FFFFFF"),
+  foreground: probeToken("--foreground", "#111111"),
+  series: TOKEN_NAMES.map((name, index) => probeToken(name, FALLBACK_SERIES[index] || "#808080")),
+});
+
+const readCbSafe = () => ({
+  up: probeColorExpression("light-dark(#0072B2, #56B4E9)", "#0072B2"),
+  down: probeColorExpression("light-dark(#D55E00, #FF9A5C)", "#D55E00"),
+  flat: probeColorExpression("light-dark(#4B5563, #A3ADBA)", "#4B5563"),
+  upSoft: probeColorExpression("light-dark(#D6EAF7, #12364D)", "#D6EAF7"),
+  downSoft: probeColorExpression("light-dark(#FBE3D2, #4A2412)", "#FBE3D2"),
+});
+
+const smaSeries = (values, period) => {
+  const output = [];
+  let sum = 0;
+  values.forEach((value, index) => {
+    sum += value;
+    if (index >= period) sum -= values[index - period] || 0;
+    output.push(index >= period - 1 ? sum / period : null);
+  });
+  return output;
+};
+
+const bollingerSeries = (values, period, multiplier) => {
+  const middle = smaSeries(values, period);
+  const upper = [];
+  const lower = [];
+  values.forEach((_, index) => {
+    const mean = middle[index];
+    if (typeof mean !== "number") {
+      upper.push(null);
+      lower.push(null);
+      return;
+    }
+    let variance = 0;
+    for (let cursor = index - period + 1; cursor <= index; cursor += 1) {
+      const difference = (values[cursor] || mean) - mean;
+      variance += difference * difference;
+    }
+    const deviation = Math.sqrt(variance / period);
+    upper.push(mean + multiplier * deviation);
+    lower.push(mean - multiplier * deviation);
+  });
+  return { middle, upper, lower };
+};
+
+const rsiSeries = (values, period) => {
+  const output = [];
+  let averageGain = 0;
+  let averageLoss = 0;
+  let previous = values[0] || 0;
+  values.forEach((value, index) => {
+    if (index === 0) {
+      output.push(null);
+      return;
+    }
+    const change = value - previous;
+    previous = value;
+    const gain = Math.max(change, 0);
+    const loss = Math.max(-change, 0);
+    if (index <= period) {
+      averageGain += gain;
+      averageLoss += loss;
+      if (index < period) {
+        output.push(null);
+        return;
+      }
+      averageGain /= period;
+      averageLoss /= period;
+    } else {
+      averageGain = (averageGain * (period - 1) + gain) / period;
+      averageLoss = (averageLoss * (period - 1) + loss) / period;
+    }
+    if (averageLoss === 0) {
+      output.push(averageGain === 0 ? 50 : 100);
+      return;
+    }
+    output.push(100 - 100 / (1 + averageGain / averageLoss));
+  });
+  return output;
+};
+
+const emaSeries = (values, period) => {
+  const output = [];
+  const alpha = 2 / (period + 1);
+  let current = null;
+  values.forEach((value, index) => {
+    if (index < period - 1) {
+      output.push(null);
+      return;
+    }
+    if (current === null) {
+      let seed = 0;
+      for (let cursor = index - period + 1; cursor <= index; cursor += 1) {
+        seed += values[cursor] || 0;
+      }
+      current = seed / period;
+      output.push(current);
+      return;
+    }
+    current = value * alpha + current * (1 - alpha);
+    output.push(current);
+  });
+  return output;
+};
+
+const macdSeries = (values) => {
+  const fast = emaSeries(values, 12);
+  const slow = emaSeries(values, 26);
+  const macd = values.map((_, index) => {
+    const fastValue = fast[index];
+    const slowValue = slow[index];
+    if (typeof fastValue !== "number" || typeof slowValue !== "number") return null;
+    return fastValue - slowValue;
+  });
+  const validIndexes = [];
+  macd.forEach((value, index) => {
+    if (typeof value === "number") validIndexes.push(index);
+  });
+  const validValues = validIndexes.map((index) => macd[index] || 0);
+  const signalValues = emaSeries(validValues, 9);
+  const signal = values.map(() => null);
+  validIndexes.forEach((index, position) => {
+    signal[index] = typeof signalValues[position] === "number" ? signalValues[position] : null;
+  });
+  const histogram = values.map((_, index) => {
+    const macdValue = macd[index];
+    const signalValue = signal[index];
+    if (typeof macdValue !== "number" || typeof signalValue !== "number") return null;
+    return macdValue - signalValue;
+  });
+  return { macd, signal, histogram };
+};
+
+const formatFixed = (value, digits) =>
+  Number.isFinite(value) ? value.toFixed(digits) : "—";
+
+const formatSigned = (value, digits) =>
+  Number.isFinite(value) ? (value > 0 ? "+" : "") + value.toFixed(digits) : "—";
+
+const formatOptional = (value, digits) =>
+  typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "—";
+
+const formatVolume = (volume) => {
+  if (!Number.isFinite(volume)) return "—";
+  if (volume >= 1000000000) return (volume / 1000000000).toFixed(2) + "B";
+  if (volume >= 1000000) return (volume / 1000000).toFixed(2) + "M";
+  if (volume >= 1000) return (volume / 1000).toFixed(1) + "K";
+  return String(Math.round(volume));
+};
+
+const niceTicks = (low, high, count) => {
+  if (!(high > low)) return [low];
+  const raw = (high - low) / Math.max(1, count);
+  const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+  const normalized = raw / magnitude;
+  const step =
+    (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10) *
+    magnitude;
+  const start = Math.ceil(low / step) * step;
+  const ticks = [];
+  for (let value = start; value <= high + step * 1e-9; value += step) {
+    ticks.push(Number(value.toFixed(6)));
+  }
+  return ticks.length > 0 ? ticks : [low, high];
+};
+
+export const initFinanceWorkbench = (root) => {
+  const scope = root || document;
+  const figure = scope.querySelector('figure[data-slot="viz"]');
+  if (!figure) return null;
+  const dataNode = figure.querySelector('script[type="application/json"][data-viz-data]');
+  if (!dataNode) return null;
+  let dataset = { title: "", unit: "", rows: [] };
+  try {
+    dataset = JSON.parse(dataNode.textContent || "{}");
+  } catch (error) {
+    figure.dataset.vizError = "invalid-data";
+    return null;
+  }
+  const rawRows = Array.isArray(dataset.rows) ? dataset.rows : [];
+  const rows = rawRows
+    .map((row, index) => ({
+      id: typeof row.id === "string" ? row.id : "bar-" + (index + 1),
+      label: typeof row.label === "string" ? row.label : String(row.date || ""),
+      date: typeof row.date === "string" ? row.date : String(row.label || ""),
+      open: Number(row.open),
+      high: Number(row.high),
+      low: Number(row.low),
+      close: Number(row.close),
+      volume: Number(row.volume),
+    }))
+    .filter(
+      (row) =>
+        Number.isFinite(row.open) &&
+        Number.isFinite(row.high) &&
+        Number.isFinite(row.low) &&
+        Number.isFinite(row.close),
+    );
+  if (rows.length === 0) {
+    figure.dataset.vizError = "empty-data";
+    return null;
+  }
+  const unit = typeof dataset.unit === "string" ? dataset.unit : "";
+  const stage = figure.querySelector("[data-viz-stage]");
+  const poster = figure.querySelector("[data-viz-poster]");
+  const liveStage = figure.querySelector("[data-viz-live-stage]");
+  const liveRegion = figure.querySelector("[data-viz-live]");
+  const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const themeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  const closes = rows.map((row) => Number(row.close));
+  const sma20 = smaSeries(closes, 20);
+  const bands = bollingerSeries(closes, 20, 2);
+  const rsi14 = rsiSeries(closes, 14);
+  const macd = macdSeries(closes);
+  const state = {
+    timeframe: "ALL",
+    scale: "linear",
+    palette: "classic",
+    overlays: { sma: true, bollinger: false },
+    explore: false,
+    selected: rows.length - 1,
+    zoom: 1,
+    pan: 0,
+    colors: readBaseColors(),
+    reducedMotion: motionQuery.matches,
+  };
+  let pendingFrame = 0;
+  let dragPointerId = null;
+  let dragStartX = 0;
+  let dragStartPan = 0;
+
+  // Announce readout changes to the figure's aria-live="polite" region.
+  const announce = (message) => {
+    if (liveRegion) liveRegion.textContent = message;
+  };
+
+  const timeframeStart = (timeframe) => {
+    if (timeframe === "1M") return Math.max(0, rows.length - 22);
+    if (timeframe === "3M") return Math.max(0, rows.length - 63);
+    return 0;
+  };
+
+  const currentWindow = () => {
+    const base = timeframeStart(state.timeframe);
+    const filteredCount = rows.length - base;
+    const zoom = Math.max(1, Math.min(8, state.zoom));
+    const span = Math.max(Math.min(6, filteredCount), Math.round(filteredCount / zoom));
+    const maxPan = Math.max(0, filteredCount - span);
+    const pan = Math.max(0, Math.min(maxPan, Math.round(state.pan)));
+    state.pan = pan;
+    return {
+      base,
+      start: base + (filteredCount - span - pan),
+      end: base + (filteredCount - pan),
+      span,
+      filteredCount,
+      maxPan,
+    };
+  };
+
+  const rowSummary = (index) => {
+    const row = rows[index];
+    if (!row) return "";
+    const previous = index > 0 && rows[index - 1] ? rows[index - 1].close : row.open;
+    const change = row.close - previous;
+    const pct = previous === 0 ? 0 : (change / previous) * 100;
+    return (
+      row.date +
+      ". Open " +
+      formatFixed(row.open, 2) +
+      ", high " +
+      formatFixed(row.high, 2) +
+      ", low " +
+      formatFixed(row.low, 2) +
+      ", close " +
+      formatFixed(row.close, 2) +
+      ", change " +
+      formatSigned(change, 2) +
+      " (" +
+      formatSigned(pct, 2) +
+      "%), volume " +
+      formatVolume(row.volume) +
+      ", RSI 14 " +
+      formatOptional(rsi14[index], 2) +
+      ", MACD " +
+      formatOptional(macd.macd[index], 2) +
+      "."
+    );
+  };
+
+  const announceRow = (index) => {
+    const summary = rowSummary(index);
+    if (summary) announce(summary);
+  };
+
+  const readoutNode = (name) => figure.querySelector('[data-viz-readout="' + name + '"]');
+  const setReadout = (name, text) => {
+    const node = readoutNode(name);
+    if (node) node.textContent = text;
+  };
+
+  const updateHud = (palette) => {
+    const index = Math.max(0, Math.min(rows.length - 1, state.selected));
+    const row = rows[index];
+    if (!row) return;
+    const previous = index > 0 && rows[index - 1] ? rows[index - 1].close : row.open;
+    const change = row.close - previous;
+    const pct = previous === 0 ? 0 : (change / previous) * 100;
+    const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+    setReadout("date", row.date);
+    setReadout(
+      "ohlc",
+      formatFixed(row.open, 2) +
+        " / " +
+        formatFixed(row.high, 2) +
+        " / " +
+        formatFixed(row.low, 2) +
+        " / " +
+        formatFixed(row.close, 2),
+    );
+    const changeNode = readoutNode("change");
+    if (changeNode) {
+      changeNode.textContent = formatSigned(change, 2) + " (" + formatSigned(pct, 2) + "%)";
+      changeNode.dataset.direction = direction;
+      changeNode.style.color =
+        direction === "up" ? palette.up : direction === "down" ? palette.down : palette.flat;
+    }
+    setReadout("volume", formatVolume(row.volume));
+    setReadout("rsi", formatOptional(rsi14[index], 2));
+    setReadout("macd", formatOptional(macd.macd[index], 2));
+  };
+
+  const render = () => {
+    if (!liveStage) return;
+    const baseColors = state.colors;
+    const cbSafe = state.palette === "cb-safe" ? readCbSafe() : null;
+    const palette = cbSafe ? { ...baseColors, ...cbSafe } : baseColors;
+    const win = currentWindow();
+    if (state.selected < win.start || state.selected >= win.end) state.selected = win.end - 1;
+    const count = win.end - win.start;
+    const plotWidth = VIEW.right - VIEW.left;
+    const slot = plotWidth / Math.max(1, count);
+    const xCenter = (offset) => VIEW.left + slot * (offset + 0.5);
+    const visibleIndexes = [];
+    for (let index = win.start; index < win.end; index += 1) visibleIndexes.push(index);
+
+    let minPrice = Infinity;
+    let maxPrice = -Infinity;
+    visibleIndexes.forEach((index) => {
+      const row = rows[index];
+      if (!row) return;
+      minPrice = Math.min(minPrice, row.low);
+      maxPrice = Math.max(maxPrice, row.high);
+      if (state.overlays.sma) {
+        const smaValue = sma20[index];
+        if (typeof smaValue === "number") {
+          minPrice = Math.min(minPrice, smaValue);
+          maxPrice = Math.max(maxPrice, smaValue);
+        }
+      }
+      if (state.overlays.bollinger) {
+        const upperValue = bands.upper[index];
+        const lowerValue = bands.lower[index];
+        if (typeof upperValue === "number") maxPrice = Math.max(maxPrice, upperValue);
+        if (typeof lowerValue === "number") minPrice = Math.min(minPrice, lowerValue);
+      }
+    });
+    if (!(maxPrice > minPrice)) {
+      const center = Number.isFinite(minPrice) ? minPrice : 0;
+      minPrice = center - 1;
+      maxPrice = center + 1;
+    }
+    const padding = (maxPrice - minPrice) * 0.04;
+    minPrice -= padding;
+    maxPrice += padding;
+    const useLog = state.scale === "log" && minPrice > 0;
+    const logMin = Math.log(Math.max(minPrice, 1e-6));
+    const logMax = Math.log(Math.max(maxPrice, Math.max(minPrice, 1e-6) * 1.001));
+    const yPrice = (value) => {
+      const ratio = useLog
+        ? (Math.log(Math.max(value, 1e-6)) - logMin) / (logMax - logMin || 1)
+        : (value - minPrice) / (maxPrice - minPrice || 1);
+      return VIEW.priceBottom - ratio * (VIEW.priceBottom - VIEW.priceTop);
+    };
+    const priceTicks = useLog
+      ? [0, 0.25, 0.5, 0.75, 1].map((t) => Math.exp(logMin + (logMax - logMin) * t))
+      : niceTicks(minPrice, maxPrice, 5);
+    let maxVolume = 1;
+    visibleIndexes.forEach((index) => {
+      const row = rows[index];
+      if (row) maxVolume = Math.max(maxVolume, row.volume);
+    });
+    const yVolume = (volume) =>
+      VIEW.volumeBottom - (volume / maxVolume) * (VIEW.volumeBottom - VIEW.volumeTop);
+    const yRsi = (value) => VIEW.rsiBottom - (value / 100) * (VIEW.rsiBottom - VIEW.rsiTop);
+    const selectedRow = rows[state.selected];
+    const overlayNames = [];
+    if (state.overlays.sma) overlayNames.push("SMA 20");
+    if (state.overlays.bollinger) overlayNames.push("Bollinger 20,2");
+    const priceTitle =
+      "Price (" + unit + ")" + (overlayNames.length > 0 ? " · " + overlayNames.join(" · ") : "") +
+      (useLog ? " · Log" : "");
+
+    const parts = [];
+    parts.push(
+      '<svg data-viz-chart="1" viewBox="0 0 ' +
+        VIEW.width +
+        " " +
+        VIEW.height +
+        '" role="img" aria-label="' +
+        escapeHtml(
+          (dataset.title || "Finance workbench") +
+            " candlestick chart, selected " +
+            (selectedRow ? selectedRow.date : ""),
+        ) +
+        '">',
+    );
+    parts.push(
+      '<rect x="0" y="0" width="' +
+        VIEW.width +
+        '" height="' +
+        VIEW.height +
+        '" fill="' +
+        palette.background +
+        '"/>',
+    );
+    parts.push(
+      '<text x="' +
+        VIEW.left +
+        '" y="' +
+        (VIEW.priceTop - 12) +
+        '" font-size="12" font-weight="600" fill="' +
+        palette.foreground +
+        '">' +
+        escapeHtml(priceTitle) +
+        "</text>",
+    );
+    parts.push(
+      '<text x="' +
+        VIEW.left +
+        '" y="' +
+        (VIEW.volumeTop - 10) +
+        '" font-size="12" font-weight="600" fill="' +
+        palette.foreground +
+        '">Volume</text>',
+    );
+    parts.push(
+      '<text x="' +
+        VIEW.left +
+        '" y="' +
+        (VIEW.rsiTop - 10) +
+        '" font-size="12" font-weight="600" fill="' +
+        palette.foreground +
+        '">RSI 14</text>',
+    );
+    parts.push(
+      '<rect data-viz-track x="' +
+        VIEW.left +
+        '" y="' +
+        VIEW.priceTop +
+        '" width="' +
+        plotWidth +
+        '" height="' +
+        (VIEW.priceBottom - VIEW.priceTop) +
+        '" fill="var(--viz-track)"/>' +
+        '<rect data-viz-track x="' +
+        VIEW.left +
+        '" y="' +
+        VIEW.volumeTop +
+        '" width="' +
+        plotWidth +
+        '" height="' +
+        (VIEW.volumeBottom - VIEW.volumeTop) +
+        '" fill="var(--viz-track)"/>' +
+        '<rect data-viz-track x="' +
+        VIEW.left +
+        '" y="' +
+        VIEW.rsiTop +
+        '" width="' +
+        plotWidth +
+        '" height="' +
+        (VIEW.rsiBottom - VIEW.rsiTop) +
+        '" fill="var(--viz-track)"/>',
+    );
+    parts.push(
+      '<line data-viz-axis x1="' +
+        VIEW.left +
+        '" x2="' +
+        VIEW.left +
+        '" y1="' +
+        VIEW.priceTop +
+        '" y2="' +
+        VIEW.rsiBottom +
+        '" stroke="var(--viz-axis)"/>' +
+        '<line data-viz-axis x1="' +
+        VIEW.left +
+        '" x2="' +
+        VIEW.right +
+        '" y1="' +
+        VIEW.rsiBottom +
+        '" y2="' +
+        VIEW.rsiBottom +
+        '" stroke="var(--viz-axis)"/>',
+    );
+    parts.push(
+      priceTicks
+        .map((tick) => {
+          const y = yPrice(tick).toFixed(1);
+          return (
+            '<line data-viz-grid x1="' +
+            VIEW.left +
+            '" x2="' +
+            VIEW.right +
+            '" y1="' +
+            y +
+            '" y2="' +
+            y +
+            '" stroke="var(--viz-grid)" pointer-events="none"/>' +
+            '<text data-viz-tick x="' +
+            (VIEW.left - 8) +
+            '" y="' +
+            (Number(y) + 4).toFixed(1) +
+            '" text-anchor="end" font-size="11" fill="' +
+            palette.foreground +
+            '">' +
+            tick.toFixed(2) +
+            "</text>"
+          );
+        })
+        .join(""),
+    );
+    parts.push(
+      visibleIndexes
+        .map((index, offset) => {
+          const row = rows[index];
+          if (!row) return "";
+          const x = xCenter(offset);
+          const up = row.close >= row.open;
+          const color = up ? palette.up : palette.down;
+          const fill = up ? palette.background : palette.down;
+          const selected = index === state.selected;
+          const strokeWidth = selected ? "1.8" : "1.2";
+          const cx = x.toFixed(1);
+          const bodyWidth = Math.max(1.5, Math.min(18, slot * 0.62));
+          const bodyTop = yPrice(Math.max(row.open, row.close));
+          const bodyBottom = yPrice(Math.min(row.open, row.close));
+          return (
+            '<g data-viz-candle data-viz-id="' +
+            escapeHtml(row.id) +
+            '" data-viz-direction="' +
+            (up ? "up" : "down") +
+            '"><title>' +
+            escapeHtml(
+              row.date +
+                " O " +
+                formatFixed(row.open, 2) +
+                " H " +
+                formatFixed(row.high, 2) +
+                " L " +
+                formatFixed(row.low, 2) +
+                " C " +
+                formatFixed(row.close, 2),
+            ) +
+            "</title>" +
+            '<line x1="' +
+            cx +
+            '" x2="' +
+            cx +
+            '" y1="' +
+            yPrice(row.high).toFixed(1) +
+            '" y2="' +
+            yPrice(row.low).toFixed(1) +
+            '" stroke="' +
+            color +
+            '" stroke-width="' +
+            strokeWidth +
+            '"/>' +
+            '<rect x="' +
+            (x - bodyWidth / 2).toFixed(1) +
+            '" y="' +
+            bodyTop.toFixed(1) +
+            '" width="' +
+            bodyWidth.toFixed(1) +
+            '" height="' +
+            Math.max(1, bodyBottom - bodyTop).toFixed(1) +
+            '" fill="' +
+            fill +
+            '" stroke="' +
+            color +
+            '" stroke-width="' +
+            strokeWidth +
+            '"/></g>'
+          );
+        })
+        .join(""),
+    );
+    const seriesPoints = (values, yFor) => {
+      const points = [];
+      visibleIndexes.forEach((index, offset) => {
+        const value = values[index];
+        if (typeof value === "number" && Number.isFinite(value)) {
+          points.push(xCenter(offset).toFixed(1) + "," + yFor(value).toFixed(1));
+        }
+      });
+      return points.join(" ");
+    };
+    if (state.overlays.bollinger) {
+      const upper = seriesPoints(bands.upper, yPrice);
+      const lower = seriesPoints(bands.lower, yPrice);
+      if (upper.length > 0 && lower.length > 0) {
+        const color = palette.series[2] || palette.series[0] || palette.flat;
+        parts.push(
+          '<polyline data-viz-overlay="bollinger" points="' +
+            upper +
+            '" fill="none" stroke="' +
+            color +
+            '" stroke-width="1.2" stroke-dasharray="4 3" stroke-linejoin="round"/>' +
+            '<polyline data-viz-overlay="bollinger" points="' +
+            lower +
+            '" fill="none" stroke="' +
+            color +
+            '" stroke-width="1.2" stroke-dasharray="4 3" stroke-linejoin="round"/>',
+        );
+      }
+    }
+    if (state.overlays.sma) {
+      const points = seriesPoints(sma20, yPrice);
+      if (points.length > 0) {
+        const color = palette.series[0] || palette.annotation;
+        parts.push(
+          '<polyline data-viz-overlay="sma" points="' +
+            points +
+            '" fill="none" stroke="' +
+            color +
+            '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+        );
+      }
+    }
+    parts.push(
+      visibleIndexes
+        .map((index, offset) => {
+          const row = rows[index];
+          if (!row) return "";
+          const x = xCenter(offset);
+          const y = yVolume(row.volume);
+          const barWidth = Math.max(1.5, Math.min(14, slot * 0.55));
+          const up = row.close >= row.open;
+          const fill = up ? palette.upSoft : palette.downSoft;
+          return (
+            '<rect data-viz-volume-bar x="' +
+            (x - barWidth / 2).toFixed(1) +
+            '" y="' +
+            y.toFixed(1) +
+            '" width="' +
+            barWidth.toFixed(1) +
+            '" height="' +
+            Math.max(1, VIEW.volumeBottom - y).toFixed(1) +
+            '" fill="' +
+            fill +
+            '"/>'
+          );
+        })
+        .join(""),
+    );
+    parts.push(
+      '<text data-viz-tick x="' +
+        (VIEW.left - 8) +
+        '" y="' +
+        (VIEW.volumeTop + 4) +
+        '" text-anchor="end" font-size="11" fill="' +
+        palette.foreground +
+        '">' +
+        formatVolume(maxVolume) +
+        "</text>" +
+        '<text data-viz-tick x="' +
+        (VIEW.left - 8) +
+        '" y="' +
+        (VIEW.volumeBottom + 4) +
+        '" text-anchor="end" font-size="11" fill="' +
+        palette.foreground +
+        '">0</text>',
+    );
+    parts.push(
+      [70, 50, 30]
+        .map((value) => {
+          const y = yRsi(value).toFixed(1);
+          const dash = value === 50 ? "" : ' stroke-dasharray="4 3"';
+          return (
+            '<line data-viz-grid x1="' +
+            VIEW.left +
+            '" x2="' +
+            VIEW.right +
+            '" y1="' +
+            y +
+            '" y2="' +
+            y +
+            '" stroke="var(--viz-grid)"' +
+            dash +
+            ' pointer-events="none"/>' +
+            '<text data-viz-tick x="' +
+            (VIEW.left - 8) +
+            '" y="' +
+            (Number(y) + 4).toFixed(1) +
+            '" text-anchor="end" font-size="11" fill="' +
+            palette.foreground +
+            '">' +
+            value +
+            "</text>"
+          );
+        })
+        .join(""),
+    );
+    const rsiPoints = seriesPoints(rsi14, yRsi);
+    if (rsiPoints.length > 0) {
+      parts.push(
+        '<polyline data-viz-overlay="rsi" points="' +
+          rsiPoints +
+          '" fill="none" stroke="' +
+          palette.annotation +
+          '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+      );
+    }
+    const tickStep = Math.max(1, Math.ceil(count / 5));
+    parts.push(
+      visibleIndexes
+        .map((index, offset) => {
+          const row = rows[index];
+          if (!row) return "";
+          const isLast = offset === count - 1;
+          if (offset !== 0 && offset % tickStep !== 0 && !isLast) return "";
+          return (
+            '<text data-viz-tick x="' +
+            xCenter(offset).toFixed(1) +
+            '" y="' +
+            (VIEW.rsiBottom + 22) +
+            '" text-anchor="middle" font-size="11" fill="' +
+            palette.foreground +
+            '">' +
+            escapeHtml(row.label) +
+            "</text>"
+          );
+        })
+        .join(""),
+    );
+    const selectedOffset = visibleIndexes.indexOf(state.selected);
+    if (selectedRow && selectedOffset >= 0) {
+      const x = xCenter(selectedOffset).toFixed(1);
+      const y = yPrice(selectedRow.close).toFixed(1);
+      parts.push(
+        '<g data-viz-crosshair="1">' +
+          '<line x1="' +
+          x +
+          '" x2="' +
+          x +
+          '" y1="' +
+          VIEW.priceTop +
+          '" y2="' +
+          VIEW.rsiBottom +
+          '" stroke="' +
+          palette.crosshair +
+          '" stroke-width="1" stroke-dasharray="4 3" pointer-events="none"/>' +
+          '<line x1="' +
+          VIEW.left +
+          '" x2="' +
+          VIEW.right +
+          '" y1="' +
+          y +
+          '" y2="' +
+          y +
+          '" stroke="' +
+          palette.crosshair +
+          '" stroke-width="1" stroke-dasharray="4 3" pointer-events="none"/>' +
+          '<circle cx="' +
+          x +
+          '" cy="' +
+          y +
+          '" r="3" fill="' +
+          palette.crosshair +
+          '"/>' +
+          "</g>",
+      );
+    }
+    parts.push("</svg>");
+    liveStage.innerHTML = parts.join("");
+    figure.dataset.vizTokens = String(baseColors.series.length);
+    figure.dataset.vizMotion = state.reducedMotion ? "reduce" : "full";
+    updateHud(palette);
+  };
+
+  const scheduleRender = () => {
+    if (pendingFrame) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      render();
+    });
+  };
+
+  const syncButtons = () => {
+    figure.querySelectorAll("[data-viz-action]").forEach((button) => {
+      const action = button.getAttribute("data-viz-action");
+      const value = button.getAttribute("data-viz-value") || "";
+      if (action === "timeframe") {
+        button.setAttribute("aria-pressed", value === state.timeframe ? "true" : "false");
+      }
+      if (action === "scale") {
+        button.setAttribute("aria-pressed", value === state.scale ? "true" : "false");
+      }
+      if (action === "palette") {
+        button.setAttribute("aria-pressed", value === state.palette ? "true" : "false");
+      }
+      if (action === "overlay") {
+        button.setAttribute("aria-pressed", state.overlays[value] ? "true" : "false");
+      }
+      if (action === "explore") {
+        button.setAttribute("aria-pressed", state.explore ? "true" : "false");
+      }
+    });
+  };
+
+  const setExplore = (value) => {
+    state.explore = Boolean(value);
+    if (!state.explore) {
+      state.zoom = 1;
+      state.pan = 0;
+      if (dragPointerId !== null && stage && stage.releasePointerCapture) {
+        stage.releasePointerCapture(dragPointerId);
+      }
+      dragPointerId = null;
+    }
+    if (stage) stage.dataset.vizMode = state.explore ? "explore" : "chart";
+    const doneButton = figure.querySelector('[data-viz-action="done"]');
+    const resetButton = figure.querySelector('[data-viz-action="reset"]');
+    if (doneButton) doneButton.hidden = !state.explore;
+    if (resetButton) resetButton.hidden = !state.explore;
+    syncButtons();
+    announce(
+      state.explore
+        ? "Explore mode. Drag to pan, wheel to zoom, Done or Escape releases control."
+        : "Chart mode. Page scrolling is preserved.",
+    );
+    scheduleRender();
+  };
+
+  const refreshTokens = () => {
+    state.colors = readBaseColors();
+    figure.dataset.vizTokens = String(state.colors.series.length);
+    scheduleRender();
+  };
+
+  const pickIndex = (clientX) => {
+    if (!stage) return state.selected;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0) return state.selected;
+    const win = currentWindow();
+    const count = win.end - win.start;
+    const x = ((clientX - rect.left) / rect.width) * VIEW.width;
+    const ratio = (x - VIEW.left) / (VIEW.right - VIEW.left);
+    const offset = Math.max(0, Math.min(count - 1, Math.floor(ratio * count)));
+    return win.start + offset;
+  };
+
+  figure.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!target || typeof target.closest !== "function") return;
+    const button = target.closest("button[data-viz-action]");
+    if (!button) return;
+    const action = button.getAttribute("data-viz-action");
+    if (action === "explore") {
+      setExplore(true);
+      return;
+    }
+    if (action === "done") {
+      setExplore(false);
+      return;
+    }
+    if (action === "reset") {
+      state.zoom = 1;
+      state.pan = 0;
+      announce("View reset.");
+      scheduleRender();
+      return;
+    }
+    if (action === "timeframe") {
+      state.timeframe = button.getAttribute("data-viz-value") || "ALL";
+      state.zoom = 1;
+      state.pan = 0;
+      state.selected = rows.length - 1;
+      syncButtons();
+      announceRow(state.selected);
+      scheduleRender();
+      return;
+    }
+    if (action === "scale") {
+      state.scale = button.getAttribute("data-viz-value") || "linear";
+      syncButtons();
+      announce(state.scale === "log" ? "Logarithmic price scale." : "Linear price scale.");
+      scheduleRender();
+      return;
+    }
+    if (action === "palette") {
+      state.palette = button.getAttribute("data-viz-value") || "classic";
+      syncButtons();
+      announce(state.palette === "cb-safe" ? "Colorblind-safe palette." : "Classic palette.");
+      scheduleRender();
+      return;
+    }
+    if (action === "overlay") {
+      const overlay = button.getAttribute("data-viz-value") || "";
+      if (overlay === "sma" || overlay === "bollinger") {
+        state.overlays[overlay] = !state.overlays[overlay];
+        syncButtons();
+        announce(
+          (overlay === "sma" ? "SMA 20 " : "Bollinger ") +
+            (state.overlays[overlay] ? "shown." : "hidden."),
+        );
+        scheduleRender();
+      }
+    }
+  });
+
+  figure.addEventListener("keydown", (event) => {
+    const key = event.key;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      event.preventDefault();
+      const win = currentWindow();
+      const direction = key === "ArrowLeft" ? -1 : 1;
+      const base = timeframeStart(state.timeframe);
+      const next = Math.max(base, Math.min(rows.length - 1, state.selected + direction));
+      if (next < win.start) {
+        state.pan = Math.max(0, state.pan + (win.start - next));
+      } else if (next >= win.end) {
+        state.pan = Math.max(0, state.pan - (next - win.end + 1));
+      }
+      state.selected = next;
+      announceRow(next);
+      scheduleRender();
+      return;
+    }
+    if (key === "Escape" && state.explore) {
+      event.preventDefault();
+      setExplore(false);
+    }
+  });
+
+  if (stage) {
+    stage.addEventListener("pointerdown", (event) => {
+      if (!state.explore) return;
+      dragPointerId = event.pointerId;
+      dragStartX = event.clientX;
+      dragStartPan = state.pan;
+      if (stage.setPointerCapture) stage.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (state.explore && dragPointerId === event.pointerId) {
+        const rect = stage.getBoundingClientRect();
+        const win = currentWindow();
+        const plotPx = Math.max(1, rect.width * ((VIEW.right - VIEW.left) / VIEW.width));
+        const shift = ((event.clientX - dragStartX) / plotPx) * win.span;
+        state.pan = Math.max(0, Math.min(win.maxPan, dragStartPan + shift));
+        event.preventDefault();
+        scheduleRender();
+        return;
+      }
+      if (dragPointerId !== null) return;
+      const next = pickIndex(event.clientX);
+      if (next !== state.selected) {
+        state.selected = next;
+        scheduleRender();
+      }
+    });
+    const releasePointer = (event) => {
+      if (dragPointerId !== null && stage.releasePointerCapture) {
+        stage.releasePointerCapture(dragPointerId);
+      }
+      dragPointerId = null;
+      if (event && state.explore) event.preventDefault();
+    };
+    stage.addEventListener("pointerup", releasePointer);
+    stage.addEventListener("pointercancel", releasePointer);
+    stage.addEventListener("pointerleave", () => {
+      if (dragPointerId === null) scheduleRender();
+    });
+    // Explore-mode scroll guard: ordinary wheel events outside Explore scroll the page.
+    stage.addEventListener(
+      "wheel",
+      (event) => {
+        if (!state.explore) return;
+        event.preventDefault();
+        const factor = event.deltaY < 0 ? 1.15 : 0.87;
+        state.zoom = Math.max(1, Math.min(8, state.zoom * factor));
+        const win = currentWindow();
+        state.pan = Math.min(win.maxPan, state.pan);
+        announce("Zoom " + Math.round(state.zoom * 100) + "%, " + win.span + " sessions.");
+        scheduleRender();
+      },
+      { passive: false },
+    );
+  }
+
+  const handleBeforePrint = () => {
+    if (pendingFrame) {
+      cancelAnimationFrame(pendingFrame);
+      pendingFrame = 0;
+    }
+    if (liveStage) liveStage.hidden = true;
+    if (poster) poster.hidden = false;
+    figure.dataset.vizState = "print";
+  };
+  const handleAfterPrint = () => {
+    if (liveStage) liveStage.hidden = false;
+    if (poster) poster.hidden = true;
+    figure.dataset.vizState = "live";
+    render();
+  };
+  window.addEventListener("beforeprint", handleBeforePrint);
+  window.addEventListener("afterprint", handleAfterPrint);
+
+  if (motionQuery.addEventListener) {
+    motionQuery.addEventListener("change", () => {
+      state.reducedMotion = motionQuery.matches;
+      figure.dataset.vizMotion = state.reducedMotion ? "reduce" : "full";
+      scheduleRender();
+    });
+  }
+  if (themeQuery.addEventListener) themeQuery.addEventListener("change", refreshTokens);
+  if (document.fonts && document.fonts.addEventListener) {
+    document.fonts.addEventListener("loadingdone", refreshTokens);
+  }
+  if (typeof MutationObserver === "function") {
+    const observer = new MutationObserver(refreshTokens);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["style", "class", "data-ui-theme", "data-ui-mode", "data-ui-pack"],
+    });
+  }
+  if (typeof ResizeObserver === "function" && stage) {
+    const observer = new ResizeObserver(scheduleRender);
+    observer.observe(stage);
+  }
+
+  figure.dataset.vizMotion = state.reducedMotion ? "reduce" : "full";
+  figure.dataset.vizTokens = String(state.colors.series.length);
+  figure.dataset.vizLive = "true";
+  if (stage) stage.dataset.vizMode = "chart";
+  syncButtons();
+  render();
+  if (liveStage) liveStage.hidden = false;
+  if (poster) poster.hidden = true;
+  figure.dataset.vizState = "live";
+  return {
+    refresh: refreshTokens,
+    render,
+    setExplore,
+    selectIndex: (index) => {
+      state.selected = Math.max(0, Math.min(rows.length - 1, Number(index) || 0));
+      announceRow(state.selected);
+      scheduleRender();
+    },
+    palette: () => state.colors,
+  };
+};
+
+if (typeof document !== "undefined") {
+  initFinanceWorkbench(document);
+}
+`;
+
+/** Build a self-contained local finance workbench `/s/` site recipe. */
+export const buildFinanceSiteRecipe = (options?: VizRecipeOptions): ReadonlyMap<string, string> => {
+  const title = options?.title ?? "Pressbed finance workbench";
+  const pack = options?.pack ?? "index";
+  return new Map([
+    ["index.html", financeIndexHtml(title, pack)],
+    ["workbench.js", FINANCE_WORKBENCH_JS],
+    ["manifest.json", manifestFor("workbench.js", FINANCE_WORKBENCH_JS, "finance-workbench")],
   ]);
 };

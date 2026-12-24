@@ -1,0 +1,713 @@
+// @vitest-environment happy-dom
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { initPbCharts, initPbDecks } from "../src/viz/chart-runtime.ts";
+import { renderPlotFigure, type PlotSpec } from "../src/viz/plot-adapter.ts";
+
+const q = <T extends Element>(parent: ParentNode, selector: string): T => {
+  const node = parent.querySelector<T>(selector);
+  assert.isNotNull(node, `Expected ${selector}`);
+  return node!;
+};
+
+const qAll = <T extends Element>(parent: ParentNode, selector: string): Array<T> => [
+  ...parent.querySelectorAll<T>(selector),
+];
+
+const buttonByText = (parent: ParentNode, text: string): HTMLButtonElement => {
+  const match = qAll<HTMLButtonElement>(parent, "button").find(
+    (node) => node.textContent?.trim() === text,
+  );
+  assert.isDefined(match, `Expected button ${text}`);
+  return match!;
+};
+
+const resetDom = (): void => {
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute("style");
+  delete document.documentElement.dataset.pbChartBooted;
+  delete document.documentElement.dataset.uiMode;
+  window.location.hash = "";
+};
+
+const mount = (html: string): HTMLElement => {
+  const root = document.createElement("div");
+  root.innerHTML = html;
+  document.body.append(root);
+  return root;
+};
+
+const dispatchKey = (target: EventTarget, key: string): KeyboardEvent => {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+};
+
+const dispatchWheel = (target: EventTarget, deltaY: number): WheelEvent => {
+  const event = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+};
+
+const baseRows = (
+  values: readonly [number, number, number] = [40, 55, 48],
+  second: readonly [number, number, number] = [28, 34, 42],
+) => [
+  { id: "n1", label: "Q1", x: 1, y: values[0], series: "North" },
+  { id: "n2", label: "Q2", x: 2, y: values[1], series: "North" },
+  { id: "n3", label: "Q3", x: 3, y: values[2], series: "North" },
+  { id: "s1", label: "Q1", x: 1, y: second[0], series: "South" },
+  { id: "s2", label: "Q2", x: 2, y: second[1], series: "South" },
+  { id: "s3", label: "Q3", x: 3, y: second[2], series: "South" },
+];
+
+const multiLineSpec = (
+  id: string,
+  values: readonly [number, number, number] = [40, 55, 48],
+  second: readonly [number, number, number] = [28, 34, 42],
+): PlotSpec => ({
+  id,
+  title: `Revenue ${id}`,
+  interactive: true,
+  data: baseRows(values, second),
+  marks: [{ type: "line" }],
+});
+
+const timeLineSpec = (id: string, values: readonly [number, number, number]): PlotSpec => ({
+  id,
+  title: `Time ${id}`,
+  xScale: "time",
+  interactive: true,
+  syncGroup: "stocks",
+  data: [
+    { id: "a1", label: "Jan", x: "2026-01-05", y: values[0], series: "North" },
+    { id: "a2", label: "Feb", x: "2026-02-05", y: values[1], series: "North" },
+    { id: "a3", label: "Mar", x: "2026-03-05", y: values[2], series: "North" },
+    { id: "b1", label: "Jan", x: "2026-01-05", y: values[0] / 2, series: "South" },
+    { id: "b2", label: "Feb", x: "2026-02-05", y: values[1] / 2, series: "South" },
+    { id: "b3", label: "Mar", x: "2026-03-05", y: values[2] / 2, series: "South" },
+  ],
+  marks: [{ type: "line" }],
+});
+
+const frameSpec: PlotSpec = {
+  id: "frames",
+  title: "Frame scrubber",
+  interactive: true,
+  data: [],
+  marks: [{ type: "line" }],
+  frames: [
+    {
+      id: "fy25",
+      label: "FY25",
+      data: [
+        { id: "a", label: "Q1", x: 1, y: 10 },
+        { id: "b", label: "Q2", x: 2, y: 20 },
+      ],
+    },
+    {
+      id: "fy26",
+      label: "FY26",
+      data: [
+        { id: "a", label: "Q1", x: 1, y: 300 },
+        { id: "b", label: "Q2", x: 2, y: 600 },
+      ],
+    },
+  ],
+};
+
+const waterfallSpec: PlotSpec = {
+  id: "deck-bridge",
+  title: "FY26 bridge",
+  interactive: true,
+  format: { kind: "currency", currencyCode: "USD", compact: true },
+  data: [
+    { id: "start", label: "FY25", x: "FY25", y: 100, role: "start" },
+    { id: "volume", label: "Volume", x: "Volume", y: 20, role: "delta" },
+    { id: "price", label: "Price", x: "Price", y: -10, role: "delta" },
+    { id: "end", label: "FY26", x: "FY26", y: 110, role: "total" },
+  ],
+  steps: [{ label: "Start", datumCount: 1 }, { label: "Drivers", datumCount: 3 }, { label: "End" }],
+  marks: [{ type: "waterfall" }],
+};
+
+const deckHtml = (figures: ReadonlyArray<string>): string =>
+  `<div data-slot="deck" data-pb-deck="1">${figures
+    .map((figure) => `<section data-slot="slide">${figure}</section>`)
+    .join("")}</div>`;
+
+describe("pb-chart runtime hydration and interaction", () => {
+  it.effect(
+    "hydrates HUD, toolbar, crosshair overlay, legend buttons and restores on teardown",
+    () =>
+      Effect.sync(() => {
+        resetDom();
+        const root = mount(renderPlotFigure(multiLineSpec("hydrate")));
+        const figure = q<HTMLElement>(root, "figure");
+        const stop = initPbCharts(root);
+
+        assert.strictEqual(figure.dataset.pbAnimState, "play");
+        const hud = q<HTMLElement>(figure, "[data-pb-hud]");
+        const items = qAll<HTMLElement>(hud, "[data-pb-hud-item]");
+        assert.isAtLeast(items.length, 3);
+        const hudText = hud.textContent ?? "";
+        assert.include(hudText, "Q3");
+        assert.include(hudText, "North");
+        assert.include(hudText, "South");
+        assert.include(hudText, "48");
+        assert.include(hudText, "42");
+
+        const toolbar = q<HTMLElement>(figure, "[data-pb-toolbar]");
+        assert.isNotNull(buttonByText(toolbar, "Log"));
+        assert.isNotNull(buttonByText(toolbar, "Reset"));
+        assert.isNotNull(buttonByText(toolbar, "Explore"));
+        const explore = buttonByText(toolbar, "Explore");
+        assert.strictEqual(explore.getAttribute("aria-pressed"), "false");
+        const done = buttonByText(toolbar, "Done");
+        assert.isTrue(done.hidden);
+
+        const stage = q<HTMLElement>(figure, "[data-pb-stage]");
+        assert.strictEqual(stage.getAttribute("tabindex"), "0");
+        const svg = q<SVGSVGElement>(figure, "svg.pb-plot");
+        const overlay = q<SVGGElement>(svg, "[data-pb-overlay]");
+        assert.strictEqual(overlay.getAttribute("pointer-events"), "none");
+        assert.isNotNull(q(overlay, '[data-pb-crosshair="x"]'));
+        assert.isNotNull(q(overlay, '[data-pb-crosshair="y"]'));
+        assert.isNotNull(q(overlay, "[data-pb-focus-dot]"));
+        assert.strictEqual(q(overlay, '[data-pb-crosshair="x"]').getAttribute("display"), "none");
+
+        const legend = q<HTMLElement>(figure, "[data-viz-legend]");
+        const legendButtons = qAll<HTMLButtonElement>(legend, "button[data-pb-legend-btn]");
+        assert.lengthOf(legendButtons, 2);
+        assert.deepStrictEqual(
+          legendButtons.map((btn) => btn.dataset.pbLayer),
+          ["mark-0-0", "mark-0-1"],
+        );
+        assert.deepStrictEqual(
+          legendButtons.map((btn) => btn.textContent?.trim()),
+          ["North", "South"],
+        );
+        for (const btn of legendButtons)
+          assert.strictEqual(btn.getAttribute("aria-pressed"), "true");
+
+        stop();
+        assert.isNull(figure.querySelector("[data-pb-toolbar]"));
+        assert.isNull(svg.querySelector("[data-pb-overlay]"));
+        assert.lengthOf(qAll(figure, "[data-pb-legend-btn]"), 0);
+        assert.lengthOf(qAll(figure, "[data-viz-legend] > span[data-pb-layer]"), 2);
+        assert.isUndefined(figure.dataset.pbAnimState);
+        assert.isNull(figure.querySelector("[data-viz-announcer]"));
+        root.remove();
+      }),
+  );
+
+  it.effect("steps keyboard focus across points and announces each value", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(renderPlotFigure(multiLineSpec("keys")));
+      const figure = q<HTMLElement>(root, "figure");
+      const stop = initPbCharts(root);
+      const stage = q<HTMLElement>(figure, "[data-pb-stage]");
+      const svg = q<SVGSVGElement>(figure, "svg.pb-plot");
+      const announcer = q<HTMLElement>(figure, "[data-viz-announcer]");
+      const hud = q<HTMLElement>(figure, "[data-pb-hud]");
+      const vertical = q(svg, '[data-pb-crosshair="x"]');
+      const dot = q(svg, "[data-pb-focus-dot]");
+
+      const right = dispatchKey(stage, "ArrowRight");
+      assert.isTrue(right.defaultPrevented);
+      assert.notStrictEqual(vertical.getAttribute("display"), "none");
+      assert.include(announcer.textContent ?? "", "Q1");
+      assert.include(announcer.textContent ?? "", "40");
+      assert.include(announcer.textContent ?? "", "28");
+      assert.strictEqual(announcer.textContent, "Q1, North 40, South 28");
+      assert.include(hud.textContent ?? "", "North");
+      assert.include(hud.textContent ?? "", "South");
+      assert.isNotNaN(Number(dot.getAttribute("cx")));
+
+      const firstActive = q<SVGElement>(svg, "[data-viz-id][data-pb-active]");
+      assert.strictEqual(firstActive.getAttribute("data-pb-active"), "true");
+
+      assert.isTrue(dispatchKey(stage, "ArrowRight").defaultPrevented);
+      assert.include(announcer.textContent ?? "", "Q2");
+      assert.include(announcer.textContent ?? "", "55");
+      assert.include(announcer.textContent ?? "", "34");
+
+      assert.isTrue(dispatchKey(stage, "End").defaultPrevented);
+      assert.include(announcer.textContent ?? "", "Q3");
+      assert.include(announcer.textContent ?? "", "48");
+      assert.include(announcer.textContent ?? "", "42");
+
+      assert.isTrue(dispatchKey(stage, "ArrowLeft").defaultPrevented);
+      assert.include(announcer.textContent ?? "", "Q2");
+
+      assert.isTrue(dispatchKey(stage, "Home").defaultPrevented);
+      assert.include(announcer.textContent ?? "", "Q1");
+      assert.include(announcer.textContent ?? "", "40");
+
+      assert.isTrue(dispatchKey(stage, "Enter").defaultPrevented);
+      assert.isNotNull(q(svg, '[data-viz-id="s1"][data-pb-dimmed="true"]'));
+      assert.isNull(svg.querySelector('[data-viz-id="n1"][data-pb-dimmed="true"]'));
+
+      stop();
+      root.remove();
+    }),
+  );
+
+  it.effect("toggles legend series visibility and dims hidden layers", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(renderPlotFigure(multiLineSpec("legend")));
+      const figure = q<HTMLElement>(root, "figure");
+      const stop = initPbCharts(root);
+      const svg = q<SVGSVGElement>(figure, "svg.pb-plot");
+      const buttons = qAll<HTMLButtonElement>(figure, "[data-pb-legend-btn]");
+      const northButton = buttons[0]!;
+      const northLayer = q<SVGGElement>(svg, '[data-mark="line"][data-pb-layer="mark-0-0"]');
+      const southLayer = q<SVGGElement>(svg, '[data-mark="line"][data-pb-layer="mark-0-1"]');
+      const announcer = q<HTMLElement>(figure, "[data-viz-announcer]");
+      const hud = q<HTMLElement>(figure, "[data-pb-hud]");
+
+      northButton.click();
+      assert.strictEqual(northButton.getAttribute("aria-pressed"), "false");
+      assert.strictEqual(northLayer.getAttribute("data-pb-hidden"), "true");
+      assert.isNull(southLayer.getAttribute("data-pb-hidden"));
+      assert.strictEqual(announcer.textContent, "North hidden");
+      assert.notInclude(hud.textContent ?? "", "North");
+      assert.include(hud.textContent ?? "", "South");
+
+      northButton.click();
+      assert.strictEqual(northButton.getAttribute("aria-pressed"), "true");
+      assert.isNull(northLayer.getAttribute("data-pb-hidden"));
+      assert.strictEqual(announcer.textContent, "North shown");
+      assert.include(hud.textContent ?? "", "North");
+
+      stop();
+      root.remove();
+    }),
+  );
+
+  it.effect("guards wheel zoom behind Explore mode and exits on Escape", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(renderPlotFigure(multiLineSpec("explore")));
+      const figure = q<HTMLElement>(root, "figure");
+      const stop = initPbCharts(root);
+      const stage = q<HTMLElement>(figure, "[data-pb-stage]");
+      const svg = q<SVGSVGElement>(figure, "svg.pb-plot");
+      const toolbar = q<HTMLElement>(figure, "[data-pb-toolbar]");
+      const trigger = buttonByText(toolbar, "Explore");
+      const done = buttonByText(toolbar, "Done");
+      const before = svg.innerHTML;
+
+      const outside = dispatchWheel(stage, -100);
+      assert.isFalse(outside.defaultPrevented);
+      assert.strictEqual(svg.innerHTML, before);
+
+      trigger.click();
+      assert.strictEqual(stage.dataset.exploring, "true");
+      assert.strictEqual(stage.style.touchAction, "none");
+      assert.strictEqual(trigger.getAttribute("aria-pressed"), "true");
+      assert.isFalse(done.hidden);
+
+      const inside = dispatchWheel(stage, -120);
+      assert.isTrue(inside.defaultPrevented);
+      assert.notStrictEqual(svg.innerHTML, before);
+
+      const escape = dispatchKey(document, "Escape");
+      assert.isTrue(escape.defaultPrevented);
+      assert.isUndefined(stage.dataset.exploring);
+      assert.strictEqual(stage.style.touchAction, "");
+      assert.strictEqual(trigger.getAttribute("aria-pressed"), "false");
+      assert.isTrue(done.hidden);
+
+      const afterEscape = dispatchWheel(stage, -120);
+      assert.isFalse(afterEscape.defaultPrevented);
+
+      trigger.click();
+      assert.strictEqual(stage.dataset.exploring, "true");
+      done.click();
+      assert.isUndefined(stage.dataset.exploring);
+
+      stop();
+      root.remove();
+    }),
+  );
+
+  it.effect("synchronizes crosshair and HUD across a syncGroup without touching other charts", () =>
+    Effect.sync(() => {
+      resetDom();
+      const a = renderPlotFigure(timeLineSpec("sync-a", [40, 55, 48]));
+      const b = renderPlotFigure(timeLineSpec("sync-b", [61, 72, 83]));
+      const c = renderPlotFigure(multiLineSpec("sync-c"));
+      const root = mount(a + b + c);
+      const stop = initPbCharts(root);
+      const figures = qAll<HTMLElement>(root, "figure");
+      const figureA = figures[0]!;
+      const figureB = figures[1]!;
+      const figureC = figures[2]!;
+      const svgA = q<SVGSVGElement>(figureA, "svg.pb-plot");
+      const svgB = q<SVGSVGElement>(figureB, "svg.pb-plot");
+      const svgC = q<SVGSVGElement>(figureC, "svg.pb-plot");
+      const hudA = q<HTMLElement>(figureA, "[data-pb-hud]");
+      const hudB = q<HTMLElement>(figureB, "[data-pb-hud]");
+      const hudC = q<HTMLElement>(figureC, "[data-pb-hud]");
+      const initialC = hudC.textContent;
+
+      const pointA = q<SVGCircleElement>(svgA, '[data-pb-pt][data-viz-id="a2"]');
+      const pointB = q<SVGCircleElement>(svgB, '[data-pb-pt][data-viz-id="a2"]');
+      const xA = Number(pointA.getAttribute("data-pb-x"));
+      const yA = Number(pointA.getAttribute("data-pb-y"));
+      const xB = Number(pointB.getAttribute("data-pb-x"));
+      const yB = Number(pointB.getAttribute("data-pb-y"));
+
+      svgA.dispatchEvent(
+        new PointerEvent("pointermove", {
+          clientX: xA,
+          clientY: yA,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+      const crossA = q<SVGLineElement>(svgA, '[data-pb-crosshair="x"]');
+      const crossB = q<SVGLineElement>(svgB, '[data-pb-crosshair="x"]');
+      const crossBY = q<SVGLineElement>(svgB, '[data-pb-crosshair="y"]');
+      const crossC = q<SVGLineElement>(svgC, '[data-pb-crosshair="x"]');
+      assert.notStrictEqual(crossA.getAttribute("display"), "none");
+      assert.strictEqual(Number(crossA.getAttribute("x1")), xA);
+      assert.notStrictEqual(crossB.getAttribute("display"), "none");
+      assert.strictEqual(Number(crossB.getAttribute("x1")), xB);
+      assert.strictEqual(Number(crossBY.getAttribute("y1")), yB);
+      assert.strictEqual(crossC.getAttribute("display"), "none");
+
+      assert.include(hudA.textContent ?? "", "2026-02-05");
+      assert.include(hudA.textContent ?? "", "55");
+      assert.include(hudB.textContent ?? "", "2026-02-05");
+      assert.include(hudB.textContent ?? "", "72");
+      assert.strictEqual(hudC.textContent, initialC);
+
+      stop();
+      root.remove();
+    }),
+  );
+
+  it.effect("scrubs frames and Reset restores the initial frame", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(renderPlotFigure(frameSpec));
+      const figure = q<HTMLElement>(root, "figure");
+      const stop = initPbCharts(root);
+      const svg = q<SVGSVGElement>(figure, "svg.pb-plot");
+      const playback = q<HTMLElement>(figure, "[data-pb-playback]");
+      assert.strictEqual(playback.parentElement, q(figure, "[data-pb-hud]").parentElement);
+      const slider = q<HTMLInputElement>(playback, "input[data-pb-scrubber]");
+      const label = q<HTMLElement>(playback, "[data-pb-frame]");
+      assert.strictEqual(slider.type, "range");
+      assert.strictEqual(slider.min, "0");
+      assert.strictEqual(slider.max, "1");
+      assert.strictEqual(slider.getAttribute("aria-label"), "Frame");
+      assert.strictEqual(slider.value, "0");
+      assert.strictEqual(label.textContent, "FY25");
+      const initialText = svg.textContent ?? "";
+      assert.include(initialText, "20");
+      assert.notInclude(initialText, "600");
+
+      slider.value = "1";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      assert.strictEqual(slider.value, "1");
+      assert.strictEqual(label.textContent, "FY26");
+      assert.notStrictEqual(svg.textContent, initialText);
+      assert.include(svg.textContent ?? "", "600");
+
+      const reset = buttonByText(q(figure, "[data-pb-toolbar]"), "Reset");
+      reset.click();
+      assert.strictEqual(slider.value, "0");
+      assert.strictEqual(label.textContent, "FY25");
+      assert.strictEqual(svg.textContent, initialText);
+
+      stop();
+      root.remove();
+    }),
+  );
+
+  it.effect("restores the static poster before print and resumes the live view after print", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(renderPlotFigure(multiLineSpec("print")));
+      const figure = q<HTMLElement>(root, "figure");
+      const stop = initPbCharts(root);
+      const svg = q<SVGSVGElement>(figure, "svg.pb-plot");
+      assert.isNotNull(svg.querySelector("[data-pb-overlay]"));
+
+      window.dispatchEvent(new Event("beforeprint"));
+      assert.isNull(svg.querySelector("[data-pb-overlay]"));
+      assert.isNull(svg.querySelector("[data-viz-id][data-pb-active]"));
+      assert.isNotNull(svg.querySelector('[data-mark="line"]'));
+
+      window.dispatchEvent(new Event("afterprint"));
+      assert.isNotNull(svg.querySelector("[data-pb-overlay]"));
+      assert.isNotNull(svg.querySelector('[data-pb-crosshair="x"]'));
+
+      stop();
+      root.remove();
+    }),
+  );
+});
+
+describe("pb-chart deck runtime", () => {
+  it.effect("activates the current slide, waits inactive slides and wires deck controls", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(
+        deckHtml([
+          renderPlotFigure(multiLineSpec("deck-a")),
+          renderPlotFigure(multiLineSpec("deck-b", [11, 22, 33], [5, 7, 9])),
+        ]),
+      );
+      const deck = q<HTMLElement>(root, '[data-slot="deck"]');
+      const stop = initPbDecks(root);
+      const slides = qAll<HTMLElement>(deck, '[data-slot="slide"]');
+      const figureA = q<HTMLElement>(slides[0]!, "figure");
+      const figureB = q<HTMLElement>(slides[1]!, "figure");
+
+      assert.strictEqual(deck.dataset.deckReady, "true");
+      assert.strictEqual(slides[0]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(slides[0]!.getAttribute("aria-hidden"), "false");
+      assert.isNull(slides[1]!.getAttribute("data-slide-active"));
+      assert.strictEqual(slides[1]!.getAttribute("aria-hidden"), "true");
+      assert.strictEqual(figureA.dataset.pbAnimState, "play");
+      assert.strictEqual(figureB.dataset.pbAnimState, "waiting");
+
+      const controls = q<HTMLElement>(deck, "[data-deck-controls]");
+      for (const name of ["Prev", "Next", "Replay R", "Theme T", "Grid G", "HUD H", "Fullscreen F"])
+        assert.isNotNull(buttonByText(controls, name), name);
+      const counter = q<HTMLElement>(deck, "[data-deck-counter]");
+      const announcer = q<HTMLElement>(deck, "[data-deck-announcer]");
+      const dots = qAll<HTMLElement>(deck, "[data-deck-dots] > span");
+      const progress = q<HTMLElement>(deck, "[data-deck-progress]");
+      assert.strictEqual(counter.textContent, "01 / 02");
+      assert.strictEqual(announcer.textContent, "Slide 01 / 02");
+      assert.strictEqual(announcer.getAttribute("aria-live"), "polite");
+      assert.lengthOf(dots, 2);
+      assert.strictEqual(dots[0]!.getAttribute("aria-current"), "true");
+      assert.isNull(dots[1]!.getAttribute("aria-current"));
+      assert.strictEqual(progress.style.inlineSize, "50%");
+      assert.isNotNull(deck.querySelector("[data-deck-blackout-veil]"));
+
+      buttonByText(controls, "Next").click();
+      assert.isNull(slides[0]!.getAttribute("data-slide-active"));
+      assert.strictEqual(slides[0]!.getAttribute("aria-hidden"), "true");
+      assert.strictEqual(slides[1]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(slides[1]!.getAttribute("aria-hidden"), "false");
+      assert.strictEqual(figureA.dataset.pbAnimState, "waiting");
+      assert.strictEqual(figureB.dataset.pbAnimState, "play");
+      assert.strictEqual(counter.textContent, "02 / 02");
+      assert.strictEqual(announcer.textContent, "Slide 02 / 02");
+      assert.strictEqual(dots[1]!.getAttribute("aria-current"), "true");
+      assert.isNull(dots[0]!.getAttribute("aria-current"));
+
+      buttonByText(controls, "Prev").click();
+      assert.strictEqual(slides[0]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(figureA.dataset.pbAnimState, "play");
+      assert.strictEqual(figureB.dataset.pbAnimState, "waiting");
+
+      stop();
+      assert.isNull(deck.querySelector("[data-deck-controls]"));
+      assert.isUndefined(deck.dataset.deckReady);
+      assert.isUndefined(slides[0]!.dataset.slideActive);
+      assert.isNull(slides[0]!.getAttribute("aria-hidden"));
+      assert.isUndefined(figureA.dataset.pbAnimState);
+      assert.isNull(figureA.querySelector("[data-pb-toolbar]"));
+      root.remove();
+    }),
+  );
+
+  it.effect("advances and reverses a 3-step waterfall with deck arrow keys", () =>
+    Effect.sync(() => {
+      resetDom();
+      const root = mount(deckHtml([renderPlotFigure(waterfallSpec)]));
+      const deck = q<HTMLElement>(root, '[data-slot="deck"]');
+      const stop = initPbDecks(root);
+      const figure = q<HTMLElement>(deck, "figure");
+      const announcer = q<HTMLElement>(deck, "[data-deck-announcer]");
+      const progress = q<HTMLElement>(deck, "[data-deck-progress]");
+      const stepNodes = (step: number) => qAll<SVGGElement>(figure, `[data-pb-step="${step}"]`);
+      const hidden = (step: number) =>
+        stepNodes(step).every((node) => node.getAttribute("data-pb-step-hidden") === "true");
+      const visible = (step: number) =>
+        stepNodes(step).every((node) => node.getAttribute("data-pb-step-hidden") === null);
+
+      assert.isAbove(stepNodes(1).length, 0);
+      assert.isAbove(stepNodes(2).length, 0);
+      assert.isAbove(stepNodes(3).length, 0);
+      assert.isTrue(visible(1));
+      assert.isTrue(hidden(2));
+      assert.isTrue(hidden(3));
+      assert.strictEqual(figure.dataset.pbStepsActive, "true");
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 1 of 3");
+      assert.closeTo(Number.parseFloat(progress.style.inlineSize), 33.33, 0.1);
+
+      const forward1 = dispatchKey(window, "ArrowRight");
+      assert.isTrue(forward1.defaultPrevented);
+      assert.isTrue(visible(2));
+      assert.isTrue(hidden(3));
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 2 of 3");
+      assert.closeTo(Number.parseFloat(progress.style.inlineSize), 66.67, 0.1);
+
+      const forward2 = dispatchKey(window, "ArrowRight");
+      assert.isTrue(forward2.defaultPrevented);
+      assert.isTrue(visible(3));
+      assert.isFalse(hidden(2));
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 3 of 3");
+      assert.strictEqual(progress.style.inlineSize, "100%");
+
+      const overflow = dispatchKey(window, "ArrowRight");
+      assert.isTrue(overflow.defaultPrevented);
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 3 of 3");
+      assert.isTrue(visible(3));
+
+      const backward1 = dispatchKey(window, "ArrowLeft");
+      assert.isTrue(backward1.defaultPrevented);
+      assert.isTrue(visible(2));
+      assert.isTrue(hidden(3));
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 2 of 3");
+
+      const backward2 = dispatchKey(window, "ArrowLeft");
+      assert.isTrue(backward2.defaultPrevented);
+      assert.isTrue(visible(1));
+      assert.isTrue(hidden(2));
+      assert.isTrue(hidden(3));
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 1 of 3");
+
+      const underflow = dispatchKey(window, "ArrowLeft");
+      assert.isTrue(underflow.defaultPrevented);
+      assert.strictEqual(announcer.textContent, "Slide 01 / 01, step 1 of 3");
+      assert.isTrue(visible(1));
+
+      stop();
+      root.remove();
+    }),
+  );
+
+  it.effect("starts with the deck HUD hidden for #obs and lets H toggle it back", () =>
+    Effect.sync(() => {
+      resetDom();
+      window.location.hash = "#obs";
+      const root = mount(
+        deckHtml([
+          renderPlotFigure(multiLineSpec("obs-a")),
+          renderPlotFigure(multiLineSpec("obs-b")),
+        ]),
+      );
+      const deck = q<HTMLElement>(root, '[data-slot="deck"]');
+      const stop = initPbDecks(root);
+      assert.strictEqual(deck.dataset.deckHud, "hidden");
+
+      assert.isTrue(dispatchKey(window, "h").defaultPrevented);
+      assert.isUndefined(deck.dataset.deckHud);
+      assert.isTrue(dispatchKey(window, "h").defaultPrevented);
+      assert.strictEqual(deck.dataset.deckHud, "hidden");
+
+      stop();
+      root.remove();
+      window.location.hash = "";
+    }),
+  );
+
+  it.effect("handles H, G, B, T, R, numeric slide jumps and Escape shortcuts", () =>
+    Effect.sync(() => {
+      resetDom();
+      document.documentElement.dataset.uiMode = "light";
+      document.documentElement.style.colorScheme = "light";
+      const root = mount(
+        deckHtml([
+          renderPlotFigure(multiLineSpec("shortcut-a")),
+          renderPlotFigure(multiLineSpec("shortcut-b", [11, 22, 33], [5, 7, 9])),
+        ]),
+      );
+      const deck = q<HTMLElement>(root, '[data-slot="deck"]');
+      const stop = initPbDecks(root);
+      const slides = qAll<HTMLElement>(deck, '[data-slot="slide"]');
+      const figureA = q<HTMLElement>(slides[0]!, "figure");
+      const figureB = q<HTMLElement>(slides[1]!, "figure");
+      const announcer = q<HTMLElement>(deck, "[data-deck-announcer]");
+      const doc = document.documentElement;
+
+      assert.isTrue(dispatchKey(window, "h").defaultPrevented);
+      assert.strictEqual(deck.dataset.deckHud, "hidden");
+      assert.isTrue(dispatchKey(window, "H").defaultPrevented);
+      assert.isUndefined(deck.dataset.deckHud);
+
+      const gridKey = dispatchKey(window, "g");
+      assert.isTrue(gridKey.defaultPrevented);
+      assert.strictEqual(deck.dataset.deckOverview, "open");
+      assert.strictEqual(slides[0]!.getAttribute("aria-hidden"), "false");
+      assert.strictEqual(slides[1]!.getAttribute("aria-hidden"), "false");
+      assert.isUndefined(figureA.dataset.pbAnimState);
+      assert.isUndefined(figureB.dataset.pbAnimState);
+
+      const escapeGrid = dispatchKey(window, "Escape");
+      assert.isTrue(escapeGrid.defaultPrevented);
+      assert.isUndefined(deck.dataset.deckOverview);
+      assert.strictEqual(slides[0]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(figureA.dataset.pbAnimState, "play");
+      assert.strictEqual(figureB.dataset.pbAnimState, "waiting");
+
+      assert.isTrue(dispatchKey(window, "G").defaultPrevented);
+      assert.strictEqual(deck.dataset.deckOverview, "open");
+      slides[1]!.click();
+      assert.isUndefined(deck.dataset.deckOverview);
+      assert.strictEqual(slides[1]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(slides[0]!.getAttribute("aria-hidden"), "true");
+      assert.strictEqual(figureB.dataset.pbAnimState, "play");
+      assert.strictEqual(figureA.dataset.pbAnimState, "waiting");
+      assert.strictEqual(announcer.textContent, "Slide 02 / 02");
+
+      assert.isTrue(dispatchKey(window, "b").defaultPrevented);
+      assert.strictEqual(deck.dataset.deckBlackout, "true");
+      assert.isTrue(dispatchKey(window, "Escape").defaultPrevented);
+      assert.isUndefined(deck.dataset.deckBlackout);
+      assert.isTrue(dispatchKey(window, "b").defaultPrevented);
+      assert.strictEqual(deck.dataset.deckBlackout, "true");
+      assert.isTrue(dispatchKey(window, "b").defaultPrevented);
+      assert.isUndefined(deck.dataset.deckBlackout);
+
+      assert.isTrue(dispatchKey(window, "t").defaultPrevented);
+      assert.strictEqual(doc.dataset.uiMode, "dark");
+      assert.strictEqual(doc.style.colorScheme, "dark");
+      assert.isTrue(dispatchKey(window, "T").defaultPrevented);
+      assert.strictEqual(doc.dataset.uiMode, "light");
+      assert.strictEqual(doc.style.colorScheme, "light");
+
+      figureA.dataset.pbAnimState = "manual";
+      figureB.dataset.pbAnimState = "manual";
+      assert.isTrue(dispatchKey(window, "r").defaultPrevented);
+      assert.strictEqual(figureA.dataset.pbAnimState, "manual");
+      assert.strictEqual(figureB.dataset.pbAnimState, "play");
+
+      const slideOne = dispatchKey(window, "1");
+      assert.isTrue(slideOne.defaultPrevented);
+      assert.strictEqual(slides[0]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(figureA.dataset.pbAnimState, "play");
+      assert.strictEqual(figureB.dataset.pbAnimState, "waiting");
+
+      const slideTwo = dispatchKey(window, "2");
+      assert.isTrue(slideTwo.defaultPrevented);
+      assert.strictEqual(slides[1]!.getAttribute("data-slide-active"), "true");
+      assert.strictEqual(slides[0]!.getAttribute("aria-hidden"), "true");
+      assert.strictEqual(figureB.dataset.pbAnimState, "play");
+      assert.strictEqual(figureA.dataset.pbAnimState, "waiting");
+      assert.strictEqual(announcer.textContent, "Slide 02 / 02");
+
+      figureA.dataset.pbAnimState = "manual";
+      figureB.dataset.pbAnimState = "manual";
+      assert.isTrue(dispatchKey(window, "r").defaultPrevented);
+      assert.strictEqual(figureA.dataset.pbAnimState, "manual");
+      assert.strictEqual(figureB.dataset.pbAnimState, "play");
+
+      stop();
+      root.remove();
+    }),
+  );
+});

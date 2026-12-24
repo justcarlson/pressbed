@@ -1053,6 +1053,20 @@
         "zeroJs": true
       },
       {
+        "slot": "deck",
+        "category": "blocks",
+        "chunk": "deck",
+        "summary": "16:9 Pure-Space slide deck and live-stream stage with presenter controls.",
+        "subslots": [
+          "slide"
+        ],
+        "variants": [
+          "stream"
+        ],
+        "markup": "<div data-slot=\"deck\" data-pb-deck=\"1\"><section data-slot=\"slide\"><h2>Slide title</h2><p>Key finding.</p></section></div>",
+        "zeroJs": true
+      },
+      {
         "slot": "device-frame",
         "category": "wireframes",
         "chunk": "device-frame",
@@ -1458,6 +1472,7 @@
     "decision-reason",
     "decision-title",
     "decisions",
+    "deck",
     "device-frame",
     "device-screen",
     "dialog",
@@ -1520,6 +1535,7 @@
     "signoff-list",
     "signoff-title",
     "skeleton",
+    "slide",
     "source",
     "source-meta",
     "source-title",

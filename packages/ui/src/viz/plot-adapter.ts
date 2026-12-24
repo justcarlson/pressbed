@@ -10,6 +10,16 @@ import * as Plot from "@observablehq/plot";
 import { parseHTML } from "linkedom/worker";
 import { Effect, Option, Schema } from "effect";
 import { DitherStyleSchema, svgDitherPattern } from "../dither.ts";
+import {
+  FINANCE_MARK_TYPES,
+  isFinancePlot,
+  financeIssue,
+  chartAnimation,
+  renderFinancePlot,
+  validColor,
+} from "./finance-marks.ts";
+import { NUMBER_FORMAT_KINDS, formatFinanceValue, formatTimeFull } from "./finance-format.ts";
+import { parseTimeValue } from "./finance-math.ts";
 
 import { htmlEscape } from "../py.ts";
 
@@ -35,6 +45,7 @@ export const PLOT_MARK_TYPES = [
   "ruleX",
   "bandY",
   "bandX",
+  ...FINANCE_MARK_TYPES,
 ] as const;
 export const PlotMarkTypeSchema = Schema.Literals(PLOT_MARK_TYPES);
 export type PlotMarkType = Schema.Schema.Type<typeof PlotMarkTypeSchema>;
@@ -46,6 +57,17 @@ const text = Schema.optionalKey(Schema.String);
 const bounded = (minimum: number, maximum: number) =>
   Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum, maximum })));
 const scaleType = Schema.optionalKey(Schema.Literals(["linear", "log"]));
+const integer = (minimum: number, maximum: number) =>
+  Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum, maximum })));
+const finite = Schema.optionalKey(Schema.Finite);
+const flag = Schema.optionalKey(Schema.Boolean);
+const indicatorOptions = {
+  period: integer(1, 400),
+  fast: integer(1, 200),
+  slow: integer(1, 200),
+  signal: integer(1, 200),
+  step: integer(0, 20),
+};
 export const PlotDatumSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
@@ -59,6 +81,34 @@ export const PlotDatumSchema = Schema.Struct({
   fx: text,
   fy: text,
   series: Schema.optionalKey(Schema.String),
+  open: finite,
+  high: finite,
+  low: finite,
+  close: finite,
+  volume: finite,
+  role: Schema.optionalKey(Schema.Literals(["start", "delta", "subtotal", "total"])),
+  target: finite,
+  ranges: Schema.optionalKey(Schema.Array(Schema.Finite)),
+  p5: finite,
+  p10: finite,
+  p25: finite,
+  p50: finite,
+  p75: finite,
+  p90: finite,
+  p95: finite,
+  row: text,
+  group: text,
+  change: finite,
+  min: finite,
+  q1: finite,
+  median: finite,
+  q3: finite,
+  max: finite,
+  outliers: Schema.optionalKey(Schema.Array(Schema.Finite)),
+  eventKind: Schema.optionalKey(
+    Schema.Literals(["earnings", "dividend", "split", "milestone", "macro"]),
+  ),
+  badge: text,
 });
 export type PlotDatum = Schema.Schema.Type<typeof PlotDatumSchema>;
 
@@ -79,8 +129,66 @@ export const PlotMarkSchema = Schema.Struct({
   annotate: Schema.optionalKey(Schema.Boolean),
   dither: Schema.optionalKey(DitherStyleSchema),
   ditherDensity: bounded(0, 1),
+  ...indicatorOptions,
+  axis: Schema.optionalKey(Schema.Literals(["left", "right"])),
+  stdDev: bounded(0.1, 5),
+  bins: integer(1, 100),
+  scale: Schema.optionalKey(Schema.Literals(["diverging", "sequential"])),
+  baseline: finite,
+  showVolume: flag,
 });
 export type PlotMark = Schema.Schema.Type<typeof PlotMarkSchema>;
+
+export const NumberFormatSchema = Schema.Struct({
+  kind: Schema.Literals(NUMBER_FORMAT_KINDS),
+  currencyCode: text,
+  decimals: integer(0, 6),
+  signed: flag,
+  compact: flag,
+  scale: Schema.optionalKey(Schema.Literals(["percent", "ratio"])),
+});
+export const SubPaneSpecSchema = Schema.Struct({
+  type: Schema.Literals(["volume", "rsi", "macd", "drawdown"]),
+  height: bounded(60, 320),
+  label: text,
+  ...indicatorOptions,
+});
+const animationMode = Schema.Literals(["auto", "draw", "rise", "reveal", "fade", "none"]);
+export const AnimateConfigSchema = Schema.Union([
+  Schema.Boolean,
+  animationMode,
+  Schema.Struct({
+    mode: Schema.optionalKey(animationMode),
+    duration: bounded(150, 2000),
+    stagger: bounded(0, 120),
+    easing: text,
+    trigger: Schema.optionalKey(Schema.Literals(["load", "viewport", "slide", "manual"])),
+  }),
+]);
+export const InteractiveConfigSchema = Schema.Union([
+  Schema.Boolean,
+  Schema.Struct({
+    crosshair: flag,
+    timeframes: Schema.optionalKey(Schema.Union([Schema.Boolean, Schema.Array(Schema.String)])),
+    zoom: flag,
+    scaleToggle: flag,
+    rebaseToggle: flag,
+    legendToggle: flag,
+    syncGroup: text,
+    playback: flag,
+  }),
+]);
+export const PlotStepSchema = Schema.Struct({
+  label: text,
+  marks: Schema.optionalKey(Schema.Array(Schema.Int)),
+  datumCount: Schema.optionalKey(Schema.Int),
+  subPanes: Schema.optionalKey(Schema.Array(Schema.Int)),
+});
+export const PlotFrameSchema = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  data: Schema.Array(PlotDatumSchema),
+});
 
 export const PlotSpecSchema = Schema.Struct({
   id: Schema.String,
@@ -93,8 +201,33 @@ export const PlotSpecSchema = Schema.Struct({
   yUnit: text,
   xDomain: Schema.optionalKey(domain),
   yDomain: Schema.optionalKey(domain),
-  xScale: scaleType,
+  xScale: Schema.optionalKey(Schema.Literals(["linear", "log", "time", "tradingTime"])),
   yScale: scaleType,
+  format: Schema.optionalKey(NumberFormatSchema),
+  xFormat: Schema.optionalKey(NumberFormatSchema),
+  yRight: Schema.optionalKey(
+    Schema.Struct({
+      label: text,
+      unit: text,
+      domain: Schema.optionalKey(domain),
+      scale: scaleType,
+      format: Schema.optionalKey(NumberFormatSchema),
+    }),
+  ),
+  normalize: Schema.optionalKey(Schema.Literals(["none", "base100", "percentChange"])),
+  financePalette: Schema.optionalKey(Schema.Literals(["classic", "cb-safe"])),
+  subPanes: Schema.optionalKey(Schema.Array(SubPaneSpecSchema)),
+  animate: Schema.optionalKey(AnimateConfigSchema),
+  interactive: Schema.optionalKey(InteractiveConfigSchema),
+  syncGroup: text,
+  presentation: Schema.optionalKey(Schema.Literals(["document", "slide", "stream"])),
+  aspectRatio: Schema.optionalKey(Schema.Literals(["auto", "16:9", "16:10", "4:3"])),
+  chrome: Schema.optionalKey(Schema.Literals(["full", "clean", "minimal"])),
+  cameraCorner: Schema.optionalKey(
+    Schema.Literals(["none", "bottom-right", "bottom-left", "top-right"]),
+  ),
+  steps: Schema.optionalKey(Schema.Array(PlotStepSchema)),
+  frames: Schema.optionalKey(Schema.Array(PlotFrameSchema)),
   width: bounded(280, 1200),
   height: bounded(160, 1200),
   compactTicks: Schema.optionalKey(Schema.Boolean),
@@ -170,39 +303,74 @@ export const renderPlotFigureEffect = Effect.fn("renderPlotFigureEffect")(functi
 export const renderPlotJsonEffect = Effect.fn("renderPlotJsonEffect")(function* (json: string) {
   return yield* renderPlotFigureEffect(yield* decodePlotJsonEffect(json));
 });
-const validColor =
-  /^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu;
 const invalidSpec = (spec: PlotSpec) => {
   if (!spec.marks.length) return "Specify at least one mark.";
-  for (const bounds of [spec.xDomain, spec.yDomain])
+  for (const bounds of [spec.xDomain, spec.yDomain, spec.yRight?.domain])
     if (bounds && bounds[0] >= bounds[1]) return "Axis domains must increase.";
+  if (spec.frames && !spec.frames.length) return "Specify at least one frame.";
+  for (const step of spec.steps ?? []) {
+    if (
+      step.marks?.some((i) => i < 0 || i >= spec.marks.length) ||
+      step.subPanes?.some((i) => i < 0 || i >= (spec.subPanes?.length ?? 0)) ||
+      (step.datumCount !== undefined && step.datumCount < 0)
+    )
+      return "Invalid chart step.";
+  }
+  for (const frame of spec.frames ?? []) {
+    if (!frame.data.length) return "Frames require data.";
+    const error = invalidData({ ...spec, data: frame.data });
+    if (error) return error;
+  }
+  return spec.data.length || !spec.frames ? invalidData(spec) : undefined;
+};
+
+const invalidData = (spec: PlotSpec) => {
   const horizontal = spec.marks.some(horizontalMark);
+  const timed = spec.xScale === "time" || spec.xScale === "tradingTime";
+  const histogram = spec.marks.some((m) => m.type === "histogram");
+  if (
+    timed &&
+    spec.data.some((d) => {
+      const ms = d.x === undefined ? undefined : parseTimeValue(d.x);
+      return ms === undefined || Math.abs(ms) > 8.64e15;
+    })
+  )
+    return "Time scales require valid dates in x.";
   const ordinalX =
     !horizontal &&
+    !timed &&
+    !histogram &&
     (spec.marks.some((m) => m.type === "slope") || spec.data.some((d) => typeof d.x !== "number"));
   const limits = horizontal ? spec.xDomain : spec.yDomain;
-  const logValues = (horizontal ? spec.xScale : spec.yScale) === "log";
-  const values = spec.data.flatMap((d) => (d.y2 === undefined ? [d.y] : [d.y, d.y2]));
-  if (limits && values.some((n) => n < limits[0] || n > limits[1]))
-    return "Value domain excludes data.";
-  if (logValues && (values.some((n) => n <= 0) || spec.marks.some(zeroBased)))
-    return "Log scales require positive values and cannot start at zero.";
+  const finance = isFinancePlot(spec);
+  if (!finance) {
+    const logValues = (horizontal ? spec.xScale : spec.yScale) === "log";
+    const values = spec.data.flatMap((d) => (d.y2 === undefined ? [d.y] : [d.y, d.y2]));
+    if (limits && values.some((n) => n < limits[0] || n > limits[1]))
+      return "Value domain excludes data.";
+    if (logValues && (values.some((n) => n <= 0) || spec.marks.some(zeroBased)))
+      return "Log scales require positive values and cannot start at zero.";
+  }
   if (
     (horizontal && spec.yScale === "log") ||
     (!horizontal &&
+      !histogram &&
       spec.xScale === "log" &&
       (spec.data.some((d) => typeof d.x !== "number" || d.x <= 0) ||
         spec.marks.some((m) => m.type === "slope")))
   )
     return "Log scales require positive numeric coordinates.";
-  for (const [scale, bounds, axis] of [
-    [spec.xScale, spec.xDomain, "X"],
-    [spec.yScale, spec.yDomain, "Y"],
+  for (const [scale, bounds] of [
+    [spec.xScale, spec.xDomain],
+    [spec.yScale, spec.yDomain],
+    [spec.yRight?.scale, spec.yRight?.domain],
   ] as const)
-    if (scale === "log" && ((bounds && bounds[0] <= 0) || refs(spec, axis).some((n) => n <= 0)))
+    if (scale === "log" && bounds && bounds[0] <= 0)
       return "Log scales require positive domains and references.";
   if (
     !horizontal &&
+    !histogram &&
+    !timed &&
     spec.xDomain &&
     spec.data.some(
       (d) =>
@@ -218,14 +386,18 @@ const invalidSpec = (spec: PlotSpec) => {
     if (reference(m)) {
       const x = m.type.endsWith("X");
       if (x ? ordinalX : horizontal) return m.type + " requires a numeric axis.";
-      const bounds = x ? spec.xDomain : spec.yDomain;
+      const axis = m.axis === "right" ? spec.yRight : { domain: spec.yDomain, scale: spec.yScale };
+      const bounds = x ? spec.xDomain : axis?.domain;
       const coords = referenceValues(m);
+      if ((x ? spec.xScale : axis?.scale) === "log" && coords.some((n) => n <= 0))
+        return "Log scales require positive references.";
       if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
         return m.type + " is outside the domain.";
     }
     if (horizontal && !reference(m) && !horizontalMark(m))
       return "Do not mix horizontal and vertical marks.";
     if (
+      !finance &&
       stacked(m) &&
       seriesFor(spec, m).some((group) =>
         group.data.some(
@@ -240,7 +412,7 @@ const invalidSpec = (spec: PlotSpec) => {
   for (const key of [spec.facet?.fx, spec.facet?.fy])
     if (key && !spec.data.every((row) => Object.hasOwn(row, key)))
       return "Missing facet field: " + key;
-  return undefined;
+  return finance ? financeIssue(spec) : undefined;
 };
 const reference = (m: PlotMark) => m.type.startsWith("rule") || m.type.startsWith("band");
 const horizontalMark = (m: PlotMark) => !reference(m) && m.type.endsWith("X");
@@ -257,9 +429,6 @@ const link = (label: string, url?: string) =>
     : htmlEscape(label);
 
 const tableMarkup = (spec: PlotSpec) => {
-  const columns = (["x", "y2", "y", "size", "series", "fx", "fy", "note"] as const).filter(
-    (k) => k === "y" || spec.data.some((d) => d[k] !== undefined),
-  );
   const horizontal = spec.marks.some(horizontalMark);
   const pair = spec.marks.find(interval);
   const unit = (horizontal ? spec.xUnit : spec.yUnit) ?? spec.unit;
@@ -272,24 +441,64 @@ const tableMarkup = (spec: PlotSpec) => {
       dimension(pair?.endLabel ?? (horizontal ? spec.xLabel : spec.yLabel), unit) ||
       (horizontal ? "Value" : "Y"),
     size: "Size",
-    note: "Note",
     series: "Series",
     fx: "Column",
     fy: "Row",
+    note: "Note",
+    open: "Open",
+    high: "High",
+    low: "Low",
+    close: "Close",
+    volume: "Volume",
+    role: "Role",
+    target: "Target",
+    ranges: "Ranges",
+    row: "Row",
+    group: "Group",
+    change: "Change",
+    p5: "P5",
+    p10: "P10",
+    p25: "P25",
+    p50: "P50",
+    p75: "P75",
+    p90: "P90",
+    p95: "P95",
+    min: "Min",
+    q1: "Q1",
+    median: "Median",
+    q3: "Q3",
+    max: "Max",
+    outliers: "Outliers",
+    eventKind: "Event",
+    badge: "Badge",
   };
+  type Column = keyof typeof headings;
+  const columns = (Object.keys(headings) as Column[]).filter(
+    (k) => k === "y" || spec.data.some((d) => d[k] !== undefined),
+  );
   const align = (numeric: boolean) => (numeric ? ' data-align="end"' : "");
-  const numeric = (k: (typeof columns)[number]) =>
+  const numeric = (k: Column) =>
     k === "y" ||
-    k === "y2" ||
-    k === "size" ||
-    (k === "x" && spec.data.every((d) => typeof d.x === "number"));
+    spec.data.every((d) => (k !== "x" && d[k] === undefined) || typeof d[k] === "number");
+  const cell = (d: PlotDatum, k: Column) => {
+    const value = d[k];
+    const format = k === "x" ? spec.xFormat : spec.format;
+    const number = (n: number) => (format ? formatFinanceValue(n, format) : String(n));
+    const content =
+      typeof value === "number"
+        ? number(value)
+        : typeof value === "object"
+          ? value.map(number).join(", ")
+          : (value ?? "");
+    return `<td${align(typeof value === "number")}>${htmlEscape(content)}</td>`;
+  };
   const head = columns
     .map((k) => `<th scope="col"${align(numeric(k))}>${htmlEscape(headings[k])}</th>`)
     .join("");
   const body = spec.data
     .map(
       (d) =>
-        `<tr data-viz-id="${htmlEscape(d.id)}"><th scope="row">${link(d.label, d.href)}</th>${columns.map((k) => `<td${align(typeof d[k] === "number")}>${htmlEscape(String(d[k] ?? ""))}</td>`).join("")}</tr>`,
+        `<tr data-viz-id="${htmlEscape(d.id)}"><th scope="row">${link(d.label, d.href)}</th>${columns.map((k) => cell(d, k)).join("")}</tr>`,
     )
     .join("");
   return `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Chart data"><table data-viz-companion><caption>${htmlEscape(spec.title)}</caption><thead><tr><th scope="col">Label</th>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
@@ -893,9 +1102,12 @@ const plotLayers = (
   };
 };
 
-/** Plot owns the scales, axes and geometry. Only the static SVG leaves Node. */
-export const renderPlotFigure = (spec: PlotSpec): string => {
-  const id = safeId(spec.id, "plot");
+/** Plot owns its scales and geometry. Decorate the final elements after facet layout. */
+const renderPlotPoster = (
+  spec: PlotSpec,
+  id: string,
+  motion: ReturnType<typeof chartAnimation>,
+) => {
   const prepared = layersFor(spec, id);
   const { layers, bars, defs } = prepared;
   const scales = chartScales(spec, prepared);
@@ -996,7 +1208,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     marginRight: right,
     marginTop: top,
     marginBottom: bottom,
-    x: { domain: x.domain, type: spec.xScale ?? "linear", insetLeft, insetRight },
+    x: { domain: x.domain, type: spec.xScale === "log" ? "log" : "linear", insetLeft, insetRight },
     y: {
       domain: y.domain,
       type: spec.yScale ?? "linear",
@@ -1012,6 +1224,11 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   svg.setAttribute("font-family", "inherit");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-labelledby", id + "-caption");
+  svg.setAttribute(
+    "data-pb-plot-box",
+    [left, top, width - right, height - bottom, height].join(","),
+  );
+  svg.setAttribute("data-pb-x-mode", spec.xScale ?? "linear");
   if (spec.width) svg.setAttribute("width", String(spec.width));
   svg.setAttribute(
     "style",
@@ -1024,15 +1241,50 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   ] as const) {
     for (const el of svg.querySelectorAll(selector)) el.setAttribute("data-viz-" + hook, "");
   }
-  for (const { className, mark, texture, density } of layers) {
+  const animate = (el: Element, ...args: Parameters<typeof motion.attributes>) => {
+    // CSS fade translates the element. Keep Plot's position on an independent parent.
+    const transform = el.getAttribute("transform");
+    if (transform) {
+      const wrapper = el.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "g");
+      wrapper.setAttribute("transform", transform);
+      el.removeAttribute("transform");
+      el.replaceWith(wrapper);
+      wrapper.append(el);
+    }
+    for (const [name, value] of Object.entries(motion.attributes(...args)))
+      el.setAttribute(name, value);
+  };
+  for (const { className, mark, texture, density, data, dash, line } of layers) {
+    const ordered =
+      motion.enabled && bar(mark)
+        ? [...data].sort((a, b) => scales.pos(a.datum) - scales.pos(b.datum))
+        : [];
     for (const el of svg.querySelectorAll("." + className)) {
       el.setAttribute("data-mark", mark.type);
+      el.setAttribute("data-pb-layer", className);
+      if (mark.step !== undefined) el.setAttribute("data-pb-step", String(mark.step));
+      if (motion.enabled) {
+        const curve = line && el.getAttribute("aria-label") === "line";
+        Array.from(el.querySelectorAll("rect,path,circle,line")).forEach((shape, i) => {
+          if (bar(mark))
+            animate(shape, horizontal ? "rise-x" : "rise-y", i, (ordered[i]?.datum.y ?? 0) < 0);
+          else if (curve) animate(shape, dash === "none" ? "draw" : "reveal");
+          else if (mark.type === "area" || reference(mark)) animate(shape, "reveal");
+          else if (shape.localName === "line")
+            animate(shape, horizontal ? "rise-x" : "rise-y", i, (data[i]?.datum.y ?? 0) < 0);
+          else animate(shape, "fade", i);
+        });
+      }
       if (texture) {
         el.setAttribute("data-dither", texture);
         el.setAttribute("data-dither-density", String(density));
       }
     }
   }
+  if (motion.enabled)
+    Array.from(svg.querySelectorAll("[data-viz-value],[data-viz-annotation]")).forEach((el, i) =>
+      animate(el, "label", i),
+    );
   const notch = truncated
     ? `<path data-viz-break d="M${left - 4} ${height - bottom - 6}l8 -5" stroke="var(--viz-axis)" stroke-width="2"/>`
     : "";
@@ -1044,8 +1296,73 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const note = truncated
     ? `<p data-viz-baseline-note>Scale starts at ${value.domain[0]}, not 0.</p>`
     : "";
+  return { poster, legend, note };
+};
+
+const hudMarkup = (spec: PlotSpec) => {
+  const timed = spec.xScale === "time" || spec.xScale === "tradingTime";
+  const last = timed
+    ? spec.data.reduce<PlotDatum | undefined>(
+        (latest, d) =>
+          !latest || (parseTimeValue(d.x ?? "") ?? 0) >= (parseTimeValue(latest.x ?? "") ?? 0)
+            ? d
+            : latest,
+        undefined,
+      )
+    : spec.data.at(-1);
+  if (!last) return "<div data-pb-hud></div>";
+  const ts = timed ? parseTimeValue(last.x ?? "") : undefined;
+  const name = ts === undefined ? last.label : formatTimeFull(ts, ts % 86400000 !== 0);
+  const item = (key: string, value: string) =>
+    `<span data-pb-hud-item><span>${htmlEscape(key)}</span><strong>${htmlEscape(value)}</strong></span>`;
+  const values = (["open", "high", "low", "close", "volume"] as const).flatMap((k) => {
+    const v = last[k];
+    if (v === undefined) return [];
+    return [
+      item(
+        k === "volume" ? "Volume" : k.charAt(0).toUpperCase(),
+        formatFinanceValue(v, k === "volume" ? { kind: "compact" } : spec.format),
+      ),
+    ];
+  });
+  if (last.close === undefined)
+    values.unshift(item(spec.yLabel ?? "Value", formatFinanceValue(last.y, spec.format)));
+  return `<div data-pb-hud>${item(last.series ?? "", name)}${values.join("")}</div>`;
+};
+
+/** Inert JSON for static charts, a validated JSON data block for pb-chart. */
+export const renderPlotFigure = (spec: PlotSpec): string => {
+  const id = safeId(spec.id, "plot");
+  const interactive = Boolean(spec.interactive || spec.frames?.length || spec.steps?.length);
+  const sync =
+    spec.syncGroup ??
+    (typeof spec.interactive === "object" ? spec.interactive.syncGroup : undefined);
+  const motion = chartAnimation(spec.animate);
+  const initial =
+    !spec.data.length && spec.frames?.[0] ? { ...spec, data: spec.frames[0].data } : spec;
+  const { poster, legend, note } = isFinancePlot(spec)
+    ? renderFinancePlot(initial, id, motion, interactive)
+    : renderPlotPoster(initial, id, motion);
+  const attr = (name: string, value: string | undefined) =>
+    value ? ` data-${name}="${htmlEscape(value)}"` : "";
+  const hooks = [
+    attr("finance-palette", spec.financePalette),
+    attr("pb-presentation", spec.presentation),
+    attr("pb-aspect-ratio", spec.aspectRatio),
+    attr("pb-chrome", spec.chrome),
+    attr("pb-camera-corner", spec.cameraCorner),
+    motion.figure,
+    interactive ? ' data-pb-chart="1"' + attr("pb-sync-group", sync) : "",
+  ].join("");
+  const stage = interactive
+    ? `${hudMarkup(initial)}<div data-plot-scroll data-pb-stage tabindex="0" role="group" aria-label="${htmlEscape(spec.title)}">${poster}</div>`
+    : `<div data-plot-scroll>${poster}</div>`;
+  const payload = `id="${id}-data" data-viz-data>${jsonForTemplate(spec)}`;
+  const data = interactive
+    ? `<script type="application/json" ${payload}</script>`
+    : `<template ${payload}</template>`;
   const source = spec.source
     ? `<p data-slot="chart-source">${link(spec.source.label, spec.source.href)}</p>`
     : "";
-  return `<figure data-slot="viz" data-viz-tier="2" id="${id}"><figcaption id="${id}-caption">${htmlEscape(spec.title)}${spec.caption ? ` <span>${htmlEscape(spec.caption)}</span>` : ""}</figcaption>${legend}<div data-plot-scroll>${poster}</div>${note}${source}<template id="${id}-data" data-viz-data>${jsonForTemplate(spec)}</template>${tableMarkup(spec)}</figure>`;
+  return `<figure data-slot="viz" data-viz-tier="2" id="${id}"${hooks}><figcaption id="${id}-caption">${htmlEscape(spec.title)}${spec.caption ? ` <span>${htmlEscape(spec.caption)}</span>` : ""}</figcaption>${legend}${stage}${note}${source}${data}${tableMarkup(initial)}</figure>`;
 };

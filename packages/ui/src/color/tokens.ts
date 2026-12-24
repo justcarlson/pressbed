@@ -73,8 +73,22 @@ export const ACCENT_KEYS: ReadonlyArray<string> = [
 const range = (count: number): ReadonlyArray<number> => Array.from({ length: count }, (_, i) => i);
 export const CHART_KEYS: ReadonlyArray<string> = range(CHART_SLOTS).map((i) => `chart-${i + 1}`);
 const instruments = ["viz-grid", "viz-axis", "viz-track", "viz-label"];
+export const FINANCE_KEYS: ReadonlyArray<string> = [
+  "viz-up",
+  "viz-down",
+  "viz-flat",
+  "viz-up-soft",
+  "viz-down-soft",
+  "viz-crosshair",
+  "viz-annotation",
+  "viz-up-cb",
+  "viz-down-cb",
+  "viz-up-cb-soft",
+  "viz-down-cb-soft",
+];
 export const VIZ_KEYS: ReadonlyArray<string> = [
   ...instruments,
+  ...FINANCE_KEYS,
   ...CHART_KEYS,
   ...range(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
   ...range(RAMP_SLOTS).map((i) => `div-${i + 1}`),
@@ -379,13 +393,15 @@ export const vizTokens = (
   vizId: string,
   mode: S.Mode,
   contrast: S.Contrast = "normal",
+  financePalette: "classic" | "cb-safe" = "classic",
 ): Tokens =>
-  memo(vizCache, `${kind}|${ident}|${vizId}|${mode}|${contrast}`, () => {
+  memo(vizCache, `${kind}|${ident}|${vizId}|${mode}|${contrast}|${financePalette}`, () => {
     const spec = ref(vizSets(), vizId);
     const neutral = neutralTokens(kind, ident, mode, contrast);
     const against = [ref(neutral, "background"), ref(neutral, "card")];
     const toward: S.Mode = mode === S.LIGHT ? S.DARK : S.LIGHT;
     const generated = Predicate.isNotUndefined(spec.generator) && spec.generator.length > 0;
+    const wire = generated || (kind === "surface" && ref(surfaces(), ident).ramp === "wire");
     const charts = generated
       ? monoScale(against, mode)
       : spread(
@@ -397,12 +413,61 @@ export const vizTokens = (
     const ink = ref(neutral, "foreground");
     const bg = ref(neutral, "background");
     const more = contrast === "more";
+    const textTarget = more ? S.MORE_SOLVE : S.TEXT_TARGET;
+    const edgeTarget = more ? S.TEXT_TARGET : S.EDGE_TARGET;
     const track = S.mixOklab(bg, ink, more ? 0.13 : mode === S.LIGHT ? 0.05 : 0.07);
+    const fin = primitives().finance;
+    const finSeedL = mode === S.LIGHT ? 0.5 : 0.74;
+    const solveFinanceTone = (
+      entry: { readonly hue: number; readonly chroma: number },
+      monoBias = 0,
+    ): { readonly color: string; readonly soft: string } => {
+      const seed = S.oklchHex(
+        Math.max(0.18, Math.min(0.92, finSeedL + (wire ? monoBias : 0))),
+        wire ? 0 : entry.chroma,
+        wire ? 0 : entry.hue,
+      );
+      const soft = S.mixOklab(bg, seed, mode === S.LIGHT ? 0.13 : 0.22);
+      const color = S.solveLightness(seed, [...against, soft], textTarget, { toward });
+      return { color, soft };
+    };
+    const monoDownBias = mode === S.LIGHT ? -0.14 : 0.14;
+    const classicUp = solveFinanceTone(fin.classic.up);
+    const classicDown = solveFinanceTone(fin.classic.down, monoDownBias);
+    const cbUp = solveFinanceTone(fin["cb-safe"].up);
+    const cbDown = solveFinanceTone(fin["cb-safe"].down, monoDownBias);
+    const activeUp = financePalette === "cb-safe" ? cbUp : classicUp;
+    const activeDown = financePalette === "cb-safe" ? cbDown : classicDown;
+    const annSpec =
+      financePalette === "cb-safe" ? fin["cb-safe"].annotation : fin.classic.annotation;
+    const annotation = S.solveLightness(
+      S.oklchHex(finSeedL, wire ? 0 : annSpec.chroma, wire ? 0 : annSpec.hue),
+      against,
+      textTarget,
+      { toward },
+    );
+    const crosshair = S.solveLightness(
+      S.mixOklab(bg, ink, more ? 0.65 : 0.48),
+      against,
+      edgeTarget,
+      { toward },
+    );
     const out: Record<string, string> = {
       "viz-grid": S.mixOklab(bg, ink, more ? 0.36 : 0.17),
       "viz-track": against.includes(track) ? S.mixOklab(track, ink, 0.035) : track,
       "viz-axis": more ? ink : ref(neutral, "muted-foreground"),
       "viz-label": ref(neutral, "muted-foreground"),
+      "viz-up": activeUp.color,
+      "viz-down": activeDown.color,
+      "viz-flat": more ? ink : ref(neutral, "muted-foreground"),
+      "viz-up-soft": activeUp.soft,
+      "viz-down-soft": activeDown.soft,
+      "viz-crosshair": crosshair,
+      "viz-annotation": annotation,
+      "viz-up-cb": cbUp.color,
+      "viz-down-cb": cbDown.color,
+      "viz-up-cb-soft": cbUp.soft,
+      "viz-down-cb-soft": cbDown.soft,
     };
     charts.forEach((c, i) => {
       out[`chart-${i + 1}`] = c;
@@ -441,6 +506,7 @@ export const modeTokens = (
     readonly accent?: AccentSpec | undefined;
     readonly viz?: string | undefined;
     readonly contrast?: S.Contrast;
+    readonly financePalette?: "classic" | "cb-safe";
   } = {},
 ): Tokens => {
   const contrast = options.contrast ?? "normal";
@@ -452,7 +518,7 @@ export const modeTokens = (
   return {
     ...neutralTokens(kind, ident, mode, contrast),
     ...accentTokens(kind, ident, spec, mode, contrast),
-    ...vizTokens(kind, ident, viz, mode, contrast),
+    ...vizTokens(kind, ident, viz, mode, contrast, options.financePalette),
   };
 };
 
@@ -520,7 +586,13 @@ export const contrastDecls = (
   return declarations(
     light,
     dark,
-    [...INK_KEYS, ...(withViz ? instruments : []), "primary-ink", "accent-foreground", "ring"],
+    [
+      ...INK_KEYS,
+      ...(withViz ? [...instruments, ...FINANCE_KEYS] : []),
+      "primary-ink",
+      "accent-foreground",
+      "ring",
+    ],
     pinned,
   );
 };

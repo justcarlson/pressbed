@@ -73,6 +73,11 @@ const RampModeSchema = Schema.Struct({
 });
 
 const HueChromaSchema = Schema.Struct({ hue: Schema.Finite, chroma: Schema.Finite });
+const FinanceToneSchema = Schema.Struct({
+  up: HueChromaSchema,
+  down: HueChromaSchema,
+  annotation: HueChromaSchema,
+});
 
 export const PrimitivesSchema = Schema.Struct({
   schemaVersion: Schema.Finite,
@@ -97,6 +102,10 @@ export const PrimitivesSchema = Schema.Struct({
     warning: HueChromaSchema,
     success: HueChromaSchema,
     info: HueChromaSchema,
+  }),
+  finance: Schema.Struct({
+    classic: FinanceToneSchema,
+    "cb-safe": FinanceToneSchema,
   }),
   accents: Schema.Record(
     Schema.String,

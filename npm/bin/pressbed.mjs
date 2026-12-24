@@ -46,7 +46,7 @@ var init_Pipeable = __esm({
 function pipe(a2, ...args2) {
   return pipeArguments(a2, args2);
 }
-function flow(ab, bc, cd, de, ef, fg, gh, hi, ij) {
+function flow(ab, bc, cd, de, ef, fg2, gh, hi, ij) {
   switch (arguments.length) {
     case 1:
       return ab;
@@ -68,19 +68,19 @@ function flow(ab, bc, cd, de, ef, fg, gh, hi, ij) {
       };
     case 6:
       return function() {
-        return fg(ef(de(cd(bc(ab.apply(this, arguments))))));
+        return fg2(ef(de(cd(bc(ab.apply(this, arguments))))));
       };
     case 7:
       return function() {
-        return gh(fg(ef(de(cd(bc(ab.apply(this, arguments)))))));
+        return gh(fg2(ef(de(cd(bc(ab.apply(this, arguments)))))));
       };
     case 8:
       return function() {
-        return hi(gh(fg(ef(de(cd(bc(ab.apply(this, arguments))))))));
+        return hi(gh(fg2(ef(de(cd(bc(ab.apply(this, arguments))))))));
       };
     case 9:
       return function() {
-        return ij(hi(gh(fg(ef(de(cd(bc(ab.apply(this, arguments)))))))));
+        return ij(hi(gh(fg2(ef(de(cd(bc(ab.apply(this, arguments)))))))));
       };
   }
   return;
@@ -3435,7 +3435,7 @@ var init_Array = __esm({
       }
       return out2;
     });
-    range = (start, end3) => start <= end3 ? makeBy2(end3 - start + 1, (i) => start + i) : [start];
+    range = (start, end4) => start <= end4 ? makeBy2(end4 - start + 1, (i) => start + i) : [start];
     replicate = /* @__PURE__ */ dual(2, (a2, n) => makeBy2(n, () => a2));
     fromIterable2 = (collection) => Array2.isArray(collection) ? collection : Array2.from(collection);
     ensure = (self) => Array2.isArray(self) ? self : [self];
@@ -5333,15 +5333,15 @@ var init_tracer = __esm({
         captureStackTrace: spanCleaner(() => traceError.stack)
       };
     };
-    makeStackCleaner = (line4) => (stack2) => {
+    makeStackCleaner = (line5) => (stack3) => {
       let cache3;
       return () => {
         if (cache3 !== void 0) return cache3;
-        const trace3 = stack2();
+        const trace3 = stack3();
         if (!trace3) return void 0;
         const lines2 = trace3.split("\n");
-        if (lines2[line4] !== void 0) {
-          cache3 = lines2[line4].trim();
+        if (lines2[line5] !== void 0) {
+          cache3 = lines2[line5].trim();
           return cache3;
         }
       };
@@ -5534,8 +5534,8 @@ var init_effect = __esm({
         if (typeof original.stack === "string") {
           error2.stack = cleanErrorStack(original.stack, error2, annotations2);
         } else {
-          const stack2 = `${error2.name}: ${error2.message}`;
-          error2.stack = annotations2 ? addStackAnnotations(stack2, annotations2) : stack2;
+          const stack3 = `${error2.name}: ${error2.message}`;
+          error2.stack = annotations2 ? addStackAnnotations(stack3, annotations2) : stack3;
         }
         if (options3?.includeCauseInStack) {
           error2.stack = renderPrettyError(error2);
@@ -5548,8 +5548,8 @@ var init_effect = __esm({
         }
       } else {
         error2 = new globalThis.Error(!original ? `Unknown error: ${original}` : kind === "string" ? original : formatJson(original));
-        const stack2 = `${error2.name}: ${error2.message}`;
-        error2.stack = annotations2 ? addStackAnnotations(stack2, annotations2) : stack2;
+        const stack3 = `${error2.name}: ${error2.message}`;
+        error2.stack = annotations2 ? addStackAnnotations(stack3, annotations2) : stack3;
       }
       return error2;
     };
@@ -5565,9 +5565,9 @@ var init_effect = __esm({
       return formatJson(u);
     };
     locationRegExp = /\((.*)\)/g;
-    cleanErrorStack = (stack2, error2, annotations2) => {
+    cleanErrorStack = (stack3, error2, annotations2) => {
       const message2 = `${error2.name}: ${error2.message}`;
-      const lines2 = (stack2.startsWith(message2) ? stack2.slice(message2.length) : stack2).split("\n");
+      const lines2 = (stack3.startsWith(message2) ? stack3.slice(message2.length) : stack3).split("\n");
       const out2 = [message2];
       for (let i = 1; i < lines2.length; i++) {
         if (/Generator\.next|~effect\/(?:Effect|Utils)/.test(lines2[i])) {
@@ -5577,13 +5577,13 @@ var init_effect = __esm({
       }
       return annotations2 ? addStackAnnotations(out2.join("\n"), annotations2) : out2.join("\n");
     };
-    addStackAnnotations = (stack2, annotations2) => {
+    addStackAnnotations = (stack3, annotations2) => {
       const frame2 = annotations2?.get(StackTraceKey);
       if (frame2) {
-        stack2 = `${stack2}
+        stack3 = `${stack3}
 ${currentStackTrace(frame2)}`;
       }
-      return stack2;
+      return stack3;
     };
     interruptCauseStack = (error2, interrupts) => {
       const out2 = [`${error2.name}: ${error2.message}`];
@@ -5600,16 +5600,16 @@ ${currentStackTrace(frame2)}`;
       let current = frame2;
       let i = 0;
       while (current && i < 10) {
-        const stack2 = current.stack();
-        if (stack2) {
-          const locationMatchAll = stack2.matchAll(locationRegExp);
+        const stack3 = current.stack();
+        if (stack3) {
+          const locationMatchAll = stack3.matchAll(locationRegExp);
           let match10 = false;
           for (const [, location2] of locationMatchAll) {
             match10 = true;
             out2.push(`    at ${current.name} (${location2})`);
           }
           if (!match10) {
-            out2.push(`    at ${current.name} (${stack2.replace(/^at /, "")})`);
+            out2.push(`    at ${current.name} (${stack3.replace(/^at /, "")})`);
           }
         } else {
           out2.push(`    at ${current.name}`);
@@ -5625,17 +5625,17 @@ ${renderErrorCause(e.cause, "  ")}
 }` : e.stack;
     renderErrorCause = (cause, prefix) => {
       const lines2 = cause.stack.split("\n");
-      let stack2 = `${prefix}[cause]: ${lines2[0]}`;
+      let stack3 = `${prefix}[cause]: ${lines2[0]}`;
       for (let i = 1, len = lines2.length; i < len; i++) {
-        stack2 += `
+        stack3 += `
 ${prefix}${lines2[i]}`;
       }
       if (cause.cause) {
-        stack2 += ` {
+        stack3 += ` {
 ${renderErrorCause(cause.cause, `${prefix}  `)}
 ${prefix}}`;
       }
-      return stack2;
+      return stack3;
     };
     FiberTypeId = "~effect/Fiber";
     fiberVariance = {
@@ -7366,13 +7366,13 @@ ${prefix}}`;
     iterateEager = () => (options3) => {
       const onItem = options3.onItem;
       const step3 = options3.step;
-      const resumeSequential = (state, items, index3, end3, effect2) => flatMap4(exit(effect2), (itemExit) => step3(state, items[index3], itemExit, index3) ?? runSequential(state, items, index3 + 1, end3) ?? void_3);
-      const runSequential = (state, items, index3 = 0, end3 = items.length) => {
-        for (; index3 < end3; index3++) {
+      const resumeSequential = (state, items, index3, end4, effect2) => flatMap4(exit(effect2), (itemExit) => step3(state, items[index3], itemExit, index3) ?? runSequential(state, items, index3 + 1, end4) ?? void_3);
+      const runSequential = (state, items, index3 = 0, end4 = items.length) => {
+        for (; index3 < end4; index3++) {
           const item = items[index3];
           const effect2 = onItem(state, item, index3);
           if (!effectIsExit(effect2)) {
-            return resumeSequential(state, items, index3, end3, effect2);
+            return resumeSequential(state, items, index3, end4, effect2);
           }
           const terminal = step3(state, item, effect2, index3);
           if (terminal) return terminal._tag === "Failure" ? terminal : void 0;
@@ -7385,7 +7385,7 @@ ${prefix}}`;
       const step3 = options3.step;
       return (state, items, opts2) => {
         let index3 = 0;
-        const end3 = opts2.end ?? items.length;
+        const end4 = opts2.end ?? items.length;
         const concurrency = opts2.concurrency;
         let done5 = false;
         let parentFiber;
@@ -7401,7 +7401,7 @@ ${prefix}}`;
         };
         const go = () => {
           let paused = false;
-          for (; !terminal && index3 < end3; index3++) {
+          for (; !terminal && index3 < end4; index3++) {
             const item = items[index3];
             const eff = effect2 ?? onItem(state, item, index3);
             if (effectIsExit(eff)) {
@@ -7852,11 +7852,11 @@ ${prefix}}`;
       }
       return (self) => flatMap4(makeSpanScoped(name, options3), (span3) => withParentSpan(self, span3, options3));
     };
-    provideSpanStackFrame = (name, stack2) => {
-      stack2 = typeof stack2 === "function" ? stack2 : constUndefined;
+    provideSpanStackFrame = (name, stack3) => {
+      stack3 = typeof stack3 === "function" ? stack3 : constUndefined;
       return updateService(CurrentStackFrame, (parent) => ({
         name,
-        stack: stack2,
+        stack: stack3,
         parent
       }));
     };
@@ -7905,10 +7905,10 @@ ${prefix}}`;
       const dataFirst = typeof arguments[0] !== "string";
       const name = dataFirst ? arguments[1] : arguments[0];
       const captured = addSpanStackTrace(arguments[2]).captureStackTrace;
-      const stack2 = typeof captured === "function" ? captured : constUndefined;
+      const stack3 = typeof captured === "function" ? captured : constUndefined;
       const frame2 = (parent, span3) => ({
         name: span3.name,
-        stack: stack2,
+        stack: stack3,
         parent
       });
       if (dataFirst) {
@@ -8165,8 +8165,8 @@ ${prefix}}`;
     };
     formatLabel = (key6) => key6.replace(/[\s="]/g, "_");
     formatLogSpan = (self, now2) => {
-      const label = formatLabel(self[0]);
-      return `${label}=${now2 - self[1]}ms`;
+      const label2 = formatLabel(self[0]);
+      return `${label2}=${now2 - self[1]}ms`;
     };
     logWithLevel = (level) => (...message2) => {
       let cause = void 0;
@@ -8882,11 +8882,11 @@ var init_Layer = __esm({
       }
       return (self) => provide2(provideStackFrame(self), parentSpanLayer);
     };
-    provideSpanStackFrame2 = (name, stack2) => {
-      stack2 = typeof stack2 === "function" ? stack2 : constUndefined;
+    provideSpanStackFrame2 = (name, stack3) => {
+      stack3 = typeof stack3 === "function" ? stack3 : constUndefined;
       return updateService2(CurrentStackFrame2, (parent) => ({
         name,
-        stack: stack2,
+        stack: stack3,
         parent
       }));
     };
@@ -9693,26 +9693,26 @@ var init_Cron = __esm({
     next = (cron2, now2) => {
       return stepCron(cron2, now2, "next");
     };
-    stepCron = (cron2, now2, direction) => {
+    stepCron = (cron2, now2, direction2) => {
       const start = now2 ?? /* @__PURE__ */ new Date();
       const useHostZone = isNone2(cron2.tz) && !(isDateTime(start) && isZoned(start)) && !(typeof start === "object" && "timeZoneId" in start);
       const zoned = makeZonedUnsafe(start, {
         timeZone: useHostZone ? zoneMakeLocal() : getOrUndefined(cron2.tz)
       });
       if (cron2.onDstOverlap !== "both") {
-        return searchCron(cron2, zoned, direction, cron2.onDstOverlap);
+        return searchCron(cron2, zoned, direction2, cron2.onDstOverlap);
       }
-      const earlier = searchCron(cron2, zoned, direction, "earlier");
-      const later = searchCron(cron2, zoned, direction, "later");
-      if (direction === "next") {
+      const earlier = searchCron(cron2, zoned, direction2, "earlier");
+      const later = searchCron(cron2, zoned, direction2, "later");
+      if (direction2 === "next") {
         return earlier <= later ? earlier : later;
       }
       return earlier >= later ? earlier : later;
     };
-    searchCron = (cron2, zoned, direction, onDstOverlap) => {
-      const reverse3 = direction === "prev";
-      const tick2 = reverse3 ? -1 : 1;
-      const table2 = cron2[direction];
+    searchCron = (cron2, zoned, direction2, onDstOverlap) => {
+      const reverse3 = direction2 === "prev";
+      const tick3 = reverse3 ? -1 : 1;
+      const table2 = cron2[direction2];
       const boundary = reverse3 ? cron2.last : cron2.first;
       const needsStep = reverse3 ? (next2, current) => next2 < current : (next2, current) => next2 > current;
       const utc = isTimeZoneNamed(zoned.zone) && zoned.zone.id === "UTC";
@@ -9741,7 +9741,7 @@ var init_Cron = __esm({
           }));
           foldSeconds = Math.floor((offsetAt(zoned.epochMilliseconds - 864e5) - offsetAt(zoned.epochMilliseconds + 864e5)) / 1e3);
         }
-        const after2 = (seconds3) => current.getTime() + tick2 * seconds3 * 1e3;
+        const after2 = (seconds3) => current.getTime() + tick3 * seconds3 * 1e3;
         let outOfRange = 0;
         let inRange = 1;
         if (foldSeconds > 0 && !isOutOfRange(after2(foldSeconds))) {
@@ -9762,14 +9762,14 @@ var init_Cron = __esm({
         if (reverse3 ? shift > 0 : shift < 0) {
           current.setTime(current.getTime() + shift);
         }
-        const offset2 = reverse3 && current.getUTCMilliseconds() > 0 ? 0 : tick2;
+        const offset2 = reverse3 && current.getUTCMilliseconds() > 0 ? 0 : tick3;
         current.setUTCSeconds(current.getUTCSeconds() + offset2, 0);
         for (let i = 0; i < 1e4; i++) {
           if (cron2.seconds.size !== 0) {
             const currentSecond = current.getUTCSeconds();
             const nextSecond = table2.second[currentSecond];
             if (nextSecond === void 0) {
-              current.setUTCMinutes(current.getUTCMinutes() + tick2, boundary.second);
+              current.setUTCMinutes(current.getUTCMinutes() + tick3, boundary.second);
               adjustDst(current);
               continue;
             }
@@ -9783,7 +9783,7 @@ var init_Cron = __esm({
             const currentMinute = current.getUTCMinutes();
             const nextMinute = table2.minute[currentMinute];
             if (nextMinute === void 0) {
-              current.setUTCHours(current.getUTCHours() + tick2, boundary.minute, boundary.second);
+              current.setUTCHours(current.getUTCHours() + tick3, boundary.minute, boundary.second);
               adjustDst(current);
               continue;
             }
@@ -9797,7 +9797,7 @@ var init_Cron = __esm({
             const currentHour = current.getUTCHours();
             const nextHour = table2.hour[currentHour];
             if (nextHour === void 0) {
-              current.setUTCDate(current.getUTCDate() + tick2);
+              current.setUTCDate(current.getUTCDate() + tick3);
               current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
               adjustDst(current);
               continue;
@@ -9813,7 +9813,7 @@ var init_Cron = __esm({
               const matchesDay = cron2.days.size === 0 || cron2.days.has(current.getUTCDate());
               const matchesWeekday = cron2.weekdays.size === 0 || cron2.weekdays.has(current.getUTCDay());
               if (!matchesDay || !matchesWeekday) {
-                current.setUTCDate(current.getUTCDate() + tick2);
+                current.setUTCDate(current.getUTCDate() + tick3);
                 current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
                 adjustDst(current);
                 continue;
@@ -9876,7 +9876,7 @@ var init_Cron = __esm({
               return reverse3 ? maxDayInMonth : 1;
             };
             if (nextMonth === void 0) {
-              current.setUTCFullYear(current.getUTCFullYear() + tick2);
+              current.setUTCFullYear(current.getUTCFullYear() + tick3);
               current.setUTCMonth(boundary.month, clampBoundaryDay(boundary.month));
               current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
               adjustDst(current);
@@ -10355,8 +10355,8 @@ var init_Schedule = __esm({
         }));
       }));
     };
-    fixed = (interval2) => {
-      const window4 = toMillis(fromInputUnsafe(interval2));
+    fixed = (interval3) => {
+      const window4 = toMillis(fromInputUnsafe(interval3));
       return fromStepWithMetadata(sync(() => {
         let start = 0;
         let lastRun = 0;
@@ -10454,8 +10454,8 @@ var init_Schedule = __esm({
         return flatMap4(isEffect(eff) ? eff : succeed3(eff), (check3) => check3 ? succeed3(result4) : done2(output));
       });
     })));
-    windowed = (interval2) => {
-      const window4 = toMillis(fromInputUnsafe(interval2));
+    windowed = (interval3) => {
+      const window4 = toMillis(fromInputUnsafe(interval3));
       return fromStepWithMetadata(succeed3((meta) => sync(() => {
         if (window4 === 0) return [meta.attempt - 1, zero];
         const delay3 = millis(window4 - meta.elapsed % window4);
@@ -11685,8 +11685,8 @@ var init_Effect = __esm({
       return newAnnotations;
     }));
     annotateLogsScoped2 = annotateLogsScoped;
-    withLogSpan = /* @__PURE__ */ dual(2, (effect2, label) => flatMap4(currentTimeMillis, (now2) => updateService(effect2, CurrentLogSpans2, (spans) => {
-      const span3 = [label, now2];
+    withLogSpan = /* @__PURE__ */ dual(2, (effect2, label2) => flatMap4(currentTimeMillis, (now2) => updateService(effect2, CurrentLogSpans2, (spans) => {
+      const span3 = [label2, now2];
       return [span3, ...spans];
     })));
     track = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => onExit2(self, (exit3) => {
@@ -12778,9 +12778,9 @@ var init_BigDecimal = __esm({
       return self.normalized;
     };
     trailingZeros = (digits) => {
-      let end3 = digits.length;
-      while (digits[end3 - 1] === "0") end3--;
-      return digits.length - end3;
+      let end4 = digits.length;
+      while (digits[end4 - 1] === "0") end4--;
+      return digits.length - end4;
     };
     MAX_COMPARISON_SCALE_ALIGNMENT = 100;
     comparisonPowersOfTen = [bigint12];
@@ -12829,10 +12829,10 @@ var init_BigDecimal = __esm({
       }
       let digits;
       let offset2;
-      const dot3 = base.search(/\./);
-      if (dot3 !== -1) {
-        const lead = base.slice(0, dot3);
-        const trail = base.slice(dot3 + 1);
+      const dot4 = base.search(/\./);
+      if (dot4 !== -1) {
+        const lead = base.slice(0, dot4);
+        const trail = base.slice(dot4 + 1);
         if (!/^\d*$/.test(trail)) {
           return none2();
         }
@@ -13310,22 +13310,22 @@ var init_CryptoError = __esm({
 function isBytes(a2) {
   return a2 instanceof Uint8Array || ArrayBuffer.isView(a2) && a2.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a2 && a2.BYTES_PER_ELEMENT === 1;
 }
-function abool(value4, title2 = "") {
+function abool(value4, title3 = "") {
   if (typeof value4 !== "boolean") {
-    throw new TypeError(atitle(title2) + "expected boolean, got type=" + typeof value4);
+    throw new TypeError(atitle(title3) + "expected boolean, got type=" + typeof value4);
   }
   return value4;
 }
-function anumber(n, title2 = "") {
+function anumber(n, title3 = "") {
   if (typeof n !== "number") {
-    throw new TypeError(atitle(title2) + "expected number, got " + typeof n);
+    throw new TypeError(atitle(title3) + "expected number, got " + typeof n);
   }
   if (!Number.isSafeInteger(n) || n < 0) {
-    throw new RangeError(atitle(title2) + "expected integer >= 0, got " + n);
+    throw new RangeError(atitle(title3) + "expected integer >= 0, got " + n);
   }
   return n;
 }
-function abytes(value4, length4, title2 = "") {
+function abytes(value4, length4, title3 = "") {
   if (isBytes(value4) && (length4 === void 0 || value4.length === length4)) {
     return value4;
   }
@@ -13333,7 +13333,7 @@ function abytes(value4, length4, title2 = "") {
   const bytes2 = isBytes(value4);
   const ofLen = length4 !== void 0 ? ` of length ${length4}` : "";
   const got = bytes2 ? `length=${value4.length}` : `type=${typeof value4}`;
-  const message2 = atitle(title2) + "expected Uint8Array" + ofLen + ", got " + got;
+  const message2 = atitle(title3) + "expected Uint8Array" + ofLen + ", got " + got;
   if (!bytes2) throw new TypeError(message2);
   throw new RangeError(message2);
 }
@@ -13662,10 +13662,10 @@ function computeTag(fn3, key6, nonce, ciphertext, AAD) {
 var atitle, aobject, isLE, swap32IfBE, encodeStr, sigma16_32, sigma32_32, BLOCK_LEN, BLOCK_LEN32, MAX_COUNTER, U32_EMPTY, Poly1305, chacha20, xchacha20, ZEROS16, updatePadded, ZEROS32, _poly1305_aead, chacha20Poly1305, xchacha20Poly1305;
 var init_chacha = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/internal/chacha.js"() {
-    atitle = (title2) => title2 ? `"${title2}" ` : "";
-    aobject = (value4, label) => {
+    atitle = (title3) => title3 ? `"${title3}" ` : "";
+    aobject = (value4, label2) => {
       if (value4 === null || typeof value4 !== "object" || Array.isArray(value4)) {
-        throw new TypeError(label === "object" ? "expected valid options object" : `"${label}" expected object, got type=${typeof value4}`);
+        throw new TypeError(label2 === "object" ? "expected valid options object" : `"${label2}" expected object, got type=${typeof value4}`);
       }
     };
     isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
@@ -14073,11 +14073,11 @@ var init_key = __esm({
     MaterialId = /* @__PURE__ */ Symbol("~effect/crypto/Key/material");
     copyBytes2 = (bytes2) => new Uint8Array(bytes2);
     material = (key6) => key6[MaterialId];
-    redactedProto = (typeId, label) => ({
+    redactedProto = (typeId, label2) => ({
       [typeId]: typeId,
       toJSON() {
         return {
-          _id: label,
+          _id: label2,
           algorithm: this.algorithm.name
         };
       },
@@ -14431,14 +14431,14 @@ var init_asymmetric = __esm({
       }
       return `Expected a ${seedLength}-byte ${name} ${role} key, not ${bytes2.length} bytes`;
     };
-    checkPoint = (curve) => (bytes2) => {
-      const length4 = 1 + 2 * coordinateSizes[curve];
-      if (bytes2.length !== length4) return `Expected a ${length4}-byte uncompressed ${curve} point, not ${bytes2.length} bytes`;
-      return bytes2[0] === 4 ? void 0 : `Expected an uncompressed ${curve} point, starting with 0x04`;
+    checkPoint = (curve2) => (bytes2) => {
+      const length4 = 1 + 2 * coordinateSizes[curve2];
+      if (bytes2.length !== length4) return `Expected a ${length4}-byte uncompressed ${curve2} point, not ${bytes2.length} bytes`;
+      return bytes2[0] === 4 ? void 0 : `Expected an uncompressed ${curve2} point, starting with 0x04`;
     };
-    checkNamedCurve = (curve) => (algorithm) => {
+    checkNamedCurve = (curve2) => (algorithm) => {
       const namedCurve = algorithm.namedCurve;
-      return namedCurve === curve ? void 0 : `Expected a ${curve} key, not ${namedCurve}`;
+      return namedCurve === curve2 ? void 0 : `Expected a ${curve2} key, not ${namedCurve}`;
     };
     checkHash = (hash2) => (algorithm) => {
       const keyHash = algorithm.hash?.name;
@@ -14580,8 +14580,8 @@ var init_Base64Url = __esm({
           message: padded ? `Padded length should be a multiple of 4, but is ${length4}` : `Unpadded length should not be 1 more than a multiple of 4, but is ${length4}`
         }));
       }
-      const end3 = !padded ? length4 : stripped.charCodeAt(length4 - 2) === 61 ? length4 - 2 : length4 - 1;
-      const decodedLength = Math.floor(end3 * 3 / 4);
+      const end4 = !padded ? length4 : stripped.charCodeAt(length4 - 2) === 61 ? length4 - 2 : length4 - 1;
+      const decodedLength = Math.floor(end4 * 3 / 4);
       const native = decodeNative(stripped, decodedLength, nativeDecodeOptions);
       if (native) return succeed2(native);
       if (!/^[-_A-Z0-9]*?={0,2}$/i.test(stripped)) {
@@ -14592,7 +14592,7 @@ var init_Base64Url = __esm({
           message: "Invalid input"
         }));
       }
-      const fullEnd = end3 & ~3;
+      const fullEnd = end4 & ~3;
       const result4 = new Uint8Array(decodedLength);
       let j = 0;
       for (let i = 0; i < fullEnd; i += 4) {
@@ -14604,11 +14604,11 @@ var init_Base64Url = __esm({
         result4[j++] = b << 4 | c3 >> 2;
         result4[j++] = c3 << 6 | d;
       }
-      if (end3 > fullEnd) {
+      if (end4 > fullEnd) {
         const a2 = codes[stripped.charCodeAt(fullEnd)];
         const b = codes[stripped.charCodeAt(fullEnd + 1)];
         result4[j++] = a2 << 2 | b >> 4;
-        if (end3 - fullEnd === 3) result4[j] = b << 4 | codes[stripped.charCodeAt(fullEnd + 2)] >> 2;
+        if (end4 - fullEnd === 3) result4[j] = b << 4 | codes[stripped.charCodeAt(fullEnd + 2)] >> 2;
       }
       return succeed2(result4);
     };
@@ -14843,19 +14843,19 @@ var init_Base64 = __esm({
 var read, readOnly, children, slice, length2, encode4, sequence, octetString, integer, objectIdentifier, equals4;
 var init_der = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/internal/der.js"() {
-    read = (bytes2, offset2, end3 = bytes2.length) => {
-      if (offset2 + 2 > end3) return void 0;
+    read = (bytes2, offset2, end4 = bytes2.length) => {
+      if (offset2 + 2 > end4) return void 0;
       const tag2 = bytes2[offset2];
       const first2 = bytes2[offset2 + 1];
       let start = offset2 + 2;
       let length4 = first2;
       if (first2 >= 128) {
         const size9 = first2 & 127;
-        if (size9 === 0 || size9 > 3 || start + size9 > end3) return void 0;
+        if (size9 === 0 || size9 > 3 || start + size9 > end4) return void 0;
         length4 = 0;
         for (let i = 0; i < size9; i++) length4 = length4 * 256 + bytes2[start++];
       }
-      return start + length4 > end3 ? void 0 : {
+      return start + length4 > end4 ? void 0 : {
         tag: tag2,
         offset: offset2,
         start,
@@ -15234,21 +15234,21 @@ var init_KeyFormat = __esm({
       jwk: ""
     };
     pemPattern = /^-----BEGIN ([A-Z0-9 ]+)-----\r?\n([A-Za-z0-9+/=\r\n]+)-----END ([A-Z0-9 ]+)-----$/;
-    fromPem = (label, text5) => {
+    fromPem = (label2, text5) => {
       const match10 = pemPattern.exec(text5.trim());
-      if (match10 === null || match10[1] !== label || match10[3] !== label) {
-        return `Expected exactly one PEM block labelled ${label}`;
+      if (match10 === null || match10[1] !== label2 || match10[3] !== label2) {
+        return `Expected exactly one PEM block labelled ${label2}`;
       }
       const der = decode3(match10[2].replace(/\r?\n/g, ""));
-      return isSuccess2(der) ? der.success : `The ${label} PEM block is not valid base64`;
+      return isSuccess2(der) ? der.success : `The ${label2} PEM block is not valid base64`;
     };
-    toPem = (label, der) => {
+    toPem = (label2, der) => {
       const base64 = encode3(der);
       const lines2 = [];
       for (let i = 0; i < base64.length; i += 64) lines2.push(base64.slice(i, i + 64));
-      return `-----BEGIN ${label}-----
+      return `-----BEGIN ${label2}-----
 ${lines2.join("\n")}
------END ${label}-----
+-----END ${label2}-----
 `;
     };
     rsaEncryption = /* @__PURE__ */ Uint8Array.of(48, 13, 6, 9, 42, 134, 72, 134, 247, 13, 1, 1, 1, 5, 0);
@@ -15258,7 +15258,7 @@ ${lines2.join("\n")}
       "P-384": /* @__PURE__ */ Uint8Array.of(6, 5, 43, 129, 4, 0, 34),
       "P-521": /* @__PURE__ */ Uint8Array.of(6, 5, 43, 129, 4, 0, 35)
     };
-    ecAlgorithm = (curve) => encode4(sequence, ecPublicKey, curveOids[curve]);
+    ecAlgorithm = (curve2) => encode4(sequence, ecPublicKey, curveOids[curve2]);
     version0 = /* @__PURE__ */ Uint8Array.of(2, 1, 0);
     missingPoint = {
       reason: "Unsupported",
@@ -15268,7 +15268,7 @@ ${lines2.join("\n")}
       reason: "InvalidKey",
       description: "Malformed PKCS#1 RSAPrivateKey"
     } : encode4(sequence, version0, rsaEncryption, encode4(octetString, pkcs1));
-    sec1ToPkcs8 = (sec1, curve) => {
+    sec1ToPkcs8 = (sec1, curve2) => {
       const malformed = {
         reason: "InvalidKey",
         description: "Malformed SEC1 ECPrivateKey"
@@ -15283,25 +15283,25 @@ ${lines2.join("\n")}
       if (params2 !== void 0) {
         const oid = read(sec1, params2.start, params2.end);
         if (oid === void 0 || oid.tag !== objectIdentifier || oid.end !== params2.end) return malformed;
-        if (!equals4(slice(sec1, oid), curveOids[curve])) {
+        if (!equals4(slice(sec1, oid), curveOids[curve2])) {
           return {
             reason: "InvalidKey",
-            description: `Expected a ${curve} key`
+            description: `Expected a ${curve2} key`
           };
         }
       }
       if (point3 === void 0) return missingPoint;
       const ecPrivateKey = encode4(sequence, slice(sec1, version), slice(sec1, privateKey3), slice(sec1, point3));
-      return encode4(sequence, version0, ecAlgorithm(curve), encode4(octetString, ecPrivateKey));
+      return encode4(sequence, version0, ecAlgorithm(curve2), encode4(octetString, ecPrivateKey));
     };
-    checkEcPkcs8 = (pkcs8, curve) => {
+    checkEcPkcs8 = (pkcs8, curve2) => {
       const outer = readOnly(pkcs8, sequence);
       const fields2 = outer === void 0 ? void 0 : children(pkcs8, outer);
       if (fields2 === void 0 || fields2.length < 3) return void 0;
-      if (!equals4(slice(pkcs8, fields2[1]), ecAlgorithm(curve))) {
+      if (!equals4(slice(pkcs8, fields2[1]), ecAlgorithm(curve2))) {
         return {
           reason: "InvalidKey",
-          description: `Expected a ${curve} EC private key`
+          description: `Expected a ${curve2} EC private key`
         };
       }
       const octets = fields2[2];
@@ -17128,10 +17128,10 @@ var init_Headers = __esm({
       while (true) {
         while (isLinkWhitespace(input[i]) || input[i] === ",") i++;
         if (input[i] !== "<") break;
-        const end3 = input.indexOf(">", i + 1);
-        if (end3 === -1) break;
-        const target = input.slice(i + 1, end3);
-        i = end3 + 1;
+        const end4 = input.indexOf(">", i + 1);
+        if (end4 === -1) break;
+        const target = input.slice(i + 1, end4);
+        i = end4 + 1;
         const plain2 = /* @__PURE__ */ new Map();
         const extended = /* @__PURE__ */ new Map();
         while (true) {
@@ -17383,8 +17383,8 @@ var init_UrlParams = __esm({
       const start = authority[0].length;
       const special = authority[1] !== void 0 || !authority[0].includes(":");
       const rest = normalized.slice(start);
-      const end3 = rest.search(special ? specialAuthorityEnd : authorityEnd);
-      const userinfoEnd = (end3 === -1 ? rest : rest.slice(0, end3)).lastIndexOf("@");
+      const end4 = rest.search(special ? specialAuthorityEnd : authorityEnd);
+      const userinfoEnd = (end4 === -1 ? rest : rest.slice(0, end4)).lastIndexOf("@");
       return userinfoEnd === -1 ? url : url.slice(0, offsets[start]) + "REDACTED:REDACTED" + url.slice(offsets[start + userinfoEnd]);
     };
     redactQuery = (query4, redactedNames2) => query4.split("&").map((part) => {
@@ -19615,15 +19615,15 @@ function segmentTemplateLiteralParts(ast, input, options3) {
     } else {
       const maximumEnd = inputLength - ast.suffixLengths[i + 1];
       const anchor2 = literals2[i + 1];
-      let end3 = anchor2 === void 0 ? maximumEnd : input.lastIndexOf(anchor2, maximumEnd);
-      while (end3 >= pos) {
-        const s2 = input.slice(pos, end3);
-        if (part.matchPart(s2, options3) !== void 0 && go(i + 1, end3)) {
+      let end4 = anchor2 === void 0 ? maximumEnd : input.lastIndexOf(anchor2, maximumEnd);
+      while (end4 >= pos) {
+        const s2 = input.slice(pos, end4);
+        if (part.matchPart(s2, options3) !== void 0 && go(i + 1, end4)) {
           out2[i] = s2;
           return true;
         }
-        if (end3 === 0) break;
-        end3 = anchor2 === void 0 ? end3 - 1 : input.lastIndexOf(anchor2, end3 - 1);
+        if (end4 === 0) break;
+        end4 = anchor2 === void 0 ? end4 - 1 : input.lastIndexOf(anchor2, end4 - 1);
       }
     }
     failures ??= /* @__PURE__ */ new Set();
@@ -19716,7 +19716,7 @@ function isStringTreeLeaf(u) {
 }
 function isTree(u, isLeaf) {
   const cache3 = /* @__PURE__ */ new WeakMap();
-  const stack2 = [];
+  const stack3 = [];
   outer: while (true) {
     if (typeof u !== "object" || u === null) {
       if (!isLeaf(u)) {
@@ -19737,15 +19737,15 @@ function isTree(u, isLeaf) {
           }
         }
         cache3.set(value4, false);
-        stack2.push({
+        stack3.push({
           value: value4,
           keys: isArray5 ? value4.length : Object.keys(value4),
           index: 0
         });
       }
     }
-    while (stack2.length > 0) {
-      const frame2 = stack2[stack2.length - 1];
+    while (stack3.length > 0) {
+      const frame2 = stack3[stack3.length - 1];
       const keys6 = frame2.keys;
       if (typeof keys6 === "number") {
         if (frame2.index < keys6) {
@@ -19757,7 +19757,7 @@ function isTree(u, isLeaf) {
         continue outer;
       }
       cache3.set(frame2.value, true);
-      stack2.pop();
+      stack3.pop();
     }
     return true;
   }
@@ -20341,10 +20341,10 @@ var init_SchemaAST = __esm({
             const terminal = stepArray(state, item, exit3, start++);
             if (terminal) return terminal;
           }
-          const end3 = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen);
-          const eff = concurrency === 1 ? parseArray(state, input, start, end3) : parseArrayConcurrent(state, input, {
+          const end4 = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen);
+          const eff = concurrency === 1 ? parseArray(state, input, start, end4) : parseArrayConcurrent(state, input, {
             concurrency,
-            end: end3
+            end: end4
           });
           if (!eff) return finish2(state);
           if (effectIsExit(eff)) return flatMapEager2(eff, () => finish2(state));
@@ -21025,12 +21025,12 @@ function compileTransformationUnsafe(transformation) {
     case "Passthrough":
       return (result4, current) => isSameExit(result4) ? succeed7(current) : result4;
     case "Transform": {
-      const transform7 = (value4) => value4 === missing ? missingExit : succeed7(getter.transform(value4));
-      return (result4, current) => flatMapTransformation(result4, current, transform7);
+      const transform8 = (value4) => value4 === missing ? missingExit : succeed7(getter.transform(value4));
+      return (result4, current) => flatMapTransformation(result4, current, transform8);
     }
     case "TransformOptional": {
-      const transform7 = (value4) => fromOptionExit(getter.transform(toOption2(value4)));
-      return (result4, current) => flatMapTransformation(result4, current, transform7);
+      const transform8 = (value4) => fromOptionExit(getter.transform(toOption2(value4)));
+      return (result4, current) => flatMapTransformation(result4, current, transform8);
     }
     case "TransformEffect":
       return (result4, current, options3) => flatMapTransformation(result4, current, (value4) => value4 === missing ? missingExit : getter.transform(value4, options3));
@@ -21039,13 +21039,13 @@ function compileTransformationUnsafe(transformation) {
   }
 }
 function makeConstructorParser(descriptor, compile4) {
-  const transform7 = compileTransformation(descriptor.link.transformation);
+  const transform8 = compileTransformation(descriptor.link.transformation);
   let sourceParser;
   return (input, options3) => {
     if (input === missing) return missingExit;
     if (descriptor.isConstructed(input)) return sameExit;
     const result4 = (sourceParser ??= compile4(descriptor.link.to))(input, options3);
-    return transform7(result4, input, options3);
+    return transform8(result4, input, options3);
   };
 }
 function withDefault2(ast, parser) {
@@ -21714,7 +21714,7 @@ function toDocumentDraft07WithDefinitionsPath(document2, definitionsPath) {
     ...convertDocument(document2, draft07Adapter, void 0, definitionsPath)
   };
 }
-function transformSchema(node, transform7) {
+function transformSchema(node, transform8) {
   return walk4(node, false, true);
   function walk4(node2, inheritedResource, isRoot2 = false) {
     if (!isObject(node2)) return node2;
@@ -21735,7 +21735,7 @@ function transformSchema(node, transform7) {
       }
       assignProperty(out2, key6, transformed);
     }
-    transform7(out2, inEmbeddedResource);
+    transform8(out2, inEmbeddedResource);
     return out2;
   }
 }
@@ -21777,17 +21777,17 @@ function runConverter(adapter2, options3, use2) {
   }
   function finish2() {
     for (const [out3, value4, sourceResource] of references) {
-      let reference2 = value4;
+      let reference3 = value4;
       const resolved = resolveUrl(value4, sourceResource);
       if (resolved !== void 0) {
         const sourcePointer = parseUriFragment(resolved.hash);
         resolved.hash = "";
         if (sourcePointer !== void 0) {
           const targetPath = locations.get(locationKey(resolved.href, sourcePointer));
-          if (targetPath !== void 0) reference2 = relocateReference(value4, targetPath);
+          if (targetPath !== void 0) reference3 = relocateReference(value4, targetPath);
         }
       }
-      assignProperty(out3, "$ref", reference2);
+      assignProperty(out3, "$ref", reference3);
     }
   }
   const out2 = use2(convert);
@@ -21857,10 +21857,10 @@ function resolveResourceUri(value4, base) {
   url.hash = "";
   return url.href;
 }
-function relocateReference(reference2, targetPath) {
-  const index3 = reference2.indexOf("#");
-  if (index3 === -1 && targetPath.length === 0) return reference2;
-  const uri = index3 === -1 ? reference2 : reference2.slice(0, index3);
+function relocateReference(reference3, targetPath) {
+  const index3 = reference3.indexOf("#");
+  if (index3 === -1 && targetPath.length === 0) return reference3;
+  const uri = index3 === -1 ? reference3 : reference3.slice(0, index3);
   return `${uri}${formatUriFragment(targetPath)}`;
 }
 function locationKey(resource, pointer3) {
@@ -21907,7 +21907,7 @@ function convertMetaSchemaKeyword(out2, value4, context3, targetUri, targetDiale
 function draft07Adapter(source, context3) {
   rejectKeywordCollisions(source, DRAFT_07_TARGET_COLLISIONS, "Draft-07", "Draft 2020-12");
   const out2 = {};
-  let reference2 = void 0;
+  let reference3 = void 0;
   let prefixItems = void 0;
   let items = void 0;
   for (const key6 of Object.keys(source)) {
@@ -21915,7 +21915,7 @@ function draft07Adapter(source, context3) {
     if (convertSubschemaKeyword(out2, key6, value4, context3, JSON_SCHEMA_SINGLE_KEYWORDS)) continue;
     switch (key6) {
       case "$ref":
-        reference2 = value4;
+        reference3 = value4;
         break;
       case "$schema":
         convertMetaSchemaKeyword(out2, value4, context3, META_SCHEMA_URI_DRAFT_07, "Draft-07");
@@ -21969,7 +21969,7 @@ function draft07Adapter(source, context3) {
   if (Array.isArray(source.enum) && source.enum.length === 0) appendAllOf(out2, {
     not: {}
   });
-  convertReference(out2, reference2, context3);
+  convertReference(out2, reference3, context3);
   return out2;
 }
 function convertTuple(out2, prefixItems, items, context3) {
@@ -21982,14 +21982,14 @@ function convertTuple(out2, prefixItems, items, context3) {
     assignProperty(out2, "additionalItems", context3.schema(items, "items", "additionalItems"));
   }
 }
-function convertReference(out2, reference2, context3) {
-  if (reference2 === void 0) return;
-  if (typeof reference2 === "string" && Object.keys(out2).length > 0) {
+function convertReference(out2, reference3, context3) {
+  if (reference3 === void 0) return;
+  if (typeof reference3 === "string" && Object.keys(out2).length > 0) {
     const referenceSchema = {};
-    context3.reference(referenceSchema, reference2);
+    context3.reference(referenceSchema, reference3);
     appendAllOf(out2, referenceSchema);
   } else {
-    context3.reference(out2, reference2);
+    context3.reference(out2, reference3);
   }
 }
 function convertDependencies(source, out2, context3, targetDialect) {
@@ -22780,10 +22780,10 @@ function compileJsonSchema(representations, rootPaths, references, options3) {
         };
       }
       case "Enum": {
-        const types3 = representation.enums.map(([title2, literal]) => ({
+        const types3 = representation.enums.map(([title3, literal]) => ({
           type: typeof literal,
           enum: [literal],
-          title: title2
+          title: title3
         }));
         return types3.length === 0 ? {
           not: {}
@@ -23174,15 +23174,15 @@ function toRepresentations(asts, options3) {
     usedReferences.add(candidate);
     return candidate;
   }
-  function annotateReference(ast, candidate, reference2) {
+  function annotateReference(ast, candidate, reference3) {
     const fallback = candidate.fallback;
     if (fallback !== void 0) {
       return resolveIdentifierFallback(ast) === fallback ? ast : annotate2(ast, {
         [IDENTIFIER_FALLBACK_KEY]: fallback
       });
     }
-    return reference2 === candidate.identifier ? ast : annotate2(ast, {
-      identifier: reference2
+    return reference3 === candidate.identifier ? ast : annotate2(ast, {
+      identifier: reference3
     });
   }
   function getCandidate(input, encodingLength = input.encoding?.length ?? 0) {
@@ -23263,17 +23263,17 @@ function toRepresentations(asts, options3) {
   }
   function recurCandidate(candidate) {
     const ast = candidate.ast;
-    const reference2 = candidate.reference;
-    if (reference2 !== void 0) {
+    const reference3 = candidate.reference;
+    if (reference3 !== void 0) {
       if (!candidate.emitted) {
         candidate.emitted = true;
-        const annotated = candidate.identifier === void 0 ? ast : annotateReference(ast, candidate, reference2);
+        const annotated = candidate.identifier === void 0 ? ast : annotateReference(ast, candidate, reference3);
         const representation = on(annotated, candidate.content);
-        assignProperty(references, reference2, representation);
+        assignProperty(references, reference3, representation);
       }
       return {
         _tag: "Reference",
-        $ref: reference2
+        $ref: reference3
       };
     }
     return on(ast, candidate.content);
@@ -23646,7 +23646,7 @@ function applyOperation(doc, op) {
   const {
     lastToken,
     parent,
-    stack: stack2
+    stack: stack3
   } = resolved;
   if (Array.isArray(parent)) {
     if (lastToken === "-" && op.op !== "add") {
@@ -23659,7 +23659,7 @@ function applyOperation(doc, op) {
     if (op.op === "add") updated.splice(index3, 0, op.value);
     else if (op.op === "remove") updated.splice(index3, 1);
     else updated[index3] = op.value;
-    return rebuildFromStack(stack2, updated);
+    return rebuildFromStack(stack3, updated);
   }
   if (isJsonObject(parent)) {
     if (op.op !== "add" && !Object.hasOwn(parent, lastToken)) {
@@ -23670,7 +23670,7 @@ function applyOperation(doc, op) {
     };
     if (op.op === "remove") delete updated[lastToken];
     else assignProperty(updated, lastToken, op.value);
-    return rebuildFromStack(stack2, updated);
+    return rebuildFromStack(stack3, updated);
   }
   throw new Error(`Cannot ${op.op} at "${op.path}" (parent not found or not a container).`);
 }
@@ -23678,14 +23678,14 @@ function resolveParent(doc, pointer3) {
   const tokens = tokenize(pointer3);
   if (tokens.length === 0) return null;
   const lastToken = tokens[tokens.length - 1];
-  const stack2 = [];
+  const stack3 = [];
   let cur = doc;
   for (let i = 0; i < tokens.length - 1; i++) {
     const token2 = tokens[i];
     if (Array.isArray(cur)) {
       const idx = toJsonPointerArrayIndex(token2);
       if (idx >= cur.length) return null;
-      stack2.push({
+      stack3.push({
         container: cur,
         token: idx
       });
@@ -23694,7 +23694,7 @@ function resolveParent(doc, pointer3) {
     }
     if (isJsonObject(cur)) {
       if (!Object.hasOwn(cur, token2)) return null;
-      stack2.push({
+      stack3.push({
         container: cur,
         token: token2
       });
@@ -23704,18 +23704,18 @@ function resolveParent(doc, pointer3) {
     return null;
   }
   return {
-    stack: stack2,
+    stack: stack3,
     parent: cur,
     lastToken
   };
 }
-function rebuildFromStack(stack2, newParent) {
+function rebuildFromStack(stack3, newParent) {
   let acc = newParent;
-  for (let i = stack2.length - 1; i >= 0; i--) {
+  for (let i = stack3.length - 1; i >= 0; i--) {
     const {
       container,
       token: token2
-    } = stack2[i];
+    } = stack3[i];
     if (Array.isArray(container)) {
       const copy6 = container.slice();
       copy6[token2] = acc;
@@ -23944,9 +23944,9 @@ var init_toEquivalence = __esm({
       return recur(toType(ast));
     };
     recur = /* @__PURE__ */ memoize((ast) => {
-      const annotation2 = resolve(ast)?.["toEquivalence"];
-      if (annotation2) {
-        return annotation2(isDeclaration(ast) ? ast.typeParameters.map(recur) : []);
+      const annotation3 = resolve(ast)?.["toEquivalence"];
+      if (annotation3) {
+        return annotation3(isDeclaration(ast) ? ast.typeParameters.map(recur) : []);
       }
       switch (ast._tag) {
         case "Never":
@@ -24096,9 +24096,9 @@ function toFormatter(ast, options3) {
     return formatter2;
   }
   function compile4(ast2) {
-    const annotation2 = resolve(ast2)?.["toFormatter"];
-    if (typeof annotation2 === "function") {
-      return annotation2(isDeclaration(ast2) ? ast2.typeParameters.map(recur2) : []);
+    const annotation3 = resolve(ast2)?.["toFormatter"];
+    if (typeof annotation3 === "function") {
+      return annotation3(isDeclaration(ast2) ? ast2.typeParameters.map(recur2) : []);
     }
     if (options3?.onBefore) {
       const onBefore = options3.onBefore(ast2, recur2);
@@ -25198,12 +25198,12 @@ var init_NetAddress = __esm({
       let scopeId = 0;
       const bracketed = input.startsWith("[");
       if (bracketed) {
-        const end3 = input.indexOf("]");
-        if (end3 < 0 || input[end3 + 1] !== ":" || input.indexOf("]", end3 + 1) !== -1) {
+        const end4 = input.indexOf("]");
+        if (end4 < 0 || input[end4 + 1] !== ":" || input.indexOf("]", end4 + 1) !== -1) {
           return addressError(input, "expected [IPv6]:port");
         }
-        host = input.slice(1, end3);
-        portText = input.slice(end3 + 2);
+        host = input.slice(1, end4);
+        portText = input.slice(end4 + 2);
         const scopeSeparator = host.indexOf("%");
         if (scopeSeparator !== -1) {
           const scopeText = host.slice(scopeSeparator + 1);
@@ -25294,10 +25294,10 @@ var init_Host = __esm({
       if (relative3.length === 0) return "domain name must not be empty";
       if (relative3.length > 253) return "domain name must be at most 253 characters";
       const labels2 = relative3.split(".");
-      for (const label of labels2) {
-        if (label.length === 0) return "domain name labels must not be empty";
-        if (label.length > 63) return "domain name labels must be at most 63 characters";
-        if (!labelPattern.test(label)) {
+      for (const label2 of labels2) {
+        if (label2.length === 0) return "domain name labels must not be empty";
+        if (label2.length > 63) return "domain name labels must be at most 63 characters";
+        if (!labelPattern.test(label2)) {
           return "domain name labels must contain only letters, digits, hyphens, or underscores and must not start or end with a hyphen";
         }
       }
@@ -25361,10 +25361,10 @@ var init_Host = __esm({
       let hostText;
       let portText;
       if (input.startsWith("[")) {
-        const end3 = input.indexOf("]");
-        if (end3 === -1 || input[end3 + 1] !== ":") return hostError(input, "expected [IPv6]:port");
-        hostText = input.slice(1, end3);
-        portText = input.slice(end3 + 2);
+        const end4 = input.indexOf("]");
+        if (end4 === -1 || input[end4 + 1] !== ":") return hostError(input, "expected [IPv6]:port");
+        hostText = input.slice(1, end4);
+        portText = input.slice(end4 + 2);
         if (!hostText.includes(":")) return hostError(input, "only IPv6 addresses use brackets");
       } else {
         const separator = input.lastIndexOf(":");
@@ -25827,24 +25827,24 @@ var init_SemVer = __esm({
         return error2;
       }
     });
-    tryParse = (label, input, parse12) => mapError(attempt(() => parse12(input)), (error2) => new SemVerError({
-      message: `Invalid ${label} ${JSON.stringify(input)}: ${error2.message}`,
+    tryParse = (label2, input, parse12) => mapError(attempt(() => parse12(input)), (error2) => new SemVerError({
+      message: `Invalid ${label2} ${JSON.stringify(input)}: ${error2.message}`,
       input
     }));
     numericPattern = /^(?:0|[1-9]\d*)$/;
     digitsPattern = /^\d+$/;
     identifierPattern = /^[0-9A-Za-z-]+$/;
-    checkComponent = (value4, label) => {
+    checkComponent = (value4, label2) => {
       if (!Number.isSafeInteger(value4) || value4 < 0) {
-        return invalid4(`${label} must be a non-negative safe integer, received ${value4}`);
+        return invalid4(`${label2} must be a non-negative safe integer, received ${value4}`);
       }
       return value4;
     };
-    parseComponent = (value4, label) => {
+    parseComponent = (value4, label2) => {
       if (!numericPattern.test(value4)) {
-        return invalid4(`${label} must be a non-negative integer without leading zeros, received ${JSON.stringify(value4)}`);
+        return invalid4(`${label2} must be a non-negative integer without leading zeros, received ${JSON.stringify(value4)}`);
       }
-      return checkComponent(Number(value4), label);
+      return checkComponent(Number(value4), label2);
     };
     prereleaseIdentifier = (identifier2) => {
       if (typeof identifier2 === "number") return checkComponent(identifier2, "numeric pre-release identifier");
@@ -28436,21 +28436,21 @@ function OptionFromOptionalNullOr(schema2, options3) {
   })));
 }
 function Redacted(value4, options3) {
-  const label = typeof options3?.label === "string" ? options3.label : void 0;
+  const label2 = typeof options3?.label === "string" ? options3.label : void 0;
   const disallowJsonEncode = options3?.disallowJsonEncode === true;
-  const normalizedOptions = label !== void 0 ? disallowJsonEncode ? {
-    label,
+  const normalizedOptions = label2 !== void 0 ? disallowJsonEncode ? {
+    label: label2,
     disallowJsonEncode: true
   } : {
-    label
+    label: label2
   } : disallowJsonEncode ? {
     disallowJsonEncode: true
   } : void 0;
-  const decodeLabel = label !== void 0 ? decodeUnknownEffect(Literal2(label)) : void 0;
+  const decodeLabel = label2 !== void 0 ? decodeUnknownEffect(Literal2(label2)) : void 0;
   const schema2 = declareConstructor()([value4], ([value5]) => (input, ast, poptions) => {
     if (isRedacted(input)) {
-      const label2 = decodeLabel !== void 0 ? mapErrorEager2(decodeLabel(input.label, poptions), (issue2) => new Pointer(["label"], issue2)) : void_5;
-      return flatMapEager2(label2, () => mapBothEager2(decodeUnknownEffect(value5)(value2(input), poptions), {
+      const label3 = decodeLabel !== void 0 ? mapErrorEager2(decodeLabel(input.label, poptions), (issue2) => new Pointer(["label"], issue2)) : void_5;
+      return flatMapEager2(label3, () => mapBothEager2(decodeUnknownEffect(value5)(value2(input), poptions), {
         onSuccess: (value6) => make22(value6, {
           label: input.label
         }),
@@ -28468,7 +28468,7 @@ function Redacted(value4, options3) {
     expected: "Redacted",
     toCodecJson: ([value5]) => link()(value5, {
       decode: transform2((e) => make22(e, {
-        label
+        label: label2
       })),
       encode: disallowJsonEncode ? forbidden((oe) => "Cannot serialize Redacted" + (isSome2(oe) && typeof oe.value.label === "string" ? ` with label: "${oe.value.label}"` : "")) : transform2(value2)
     }),
@@ -31532,9 +31532,9 @@ var init_Channel = __esm({
         return pipeArguments(this, arguments);
       }
     };
-    fromTransform = (transform7) => {
+    fromTransform = (transform8) => {
       const self = Object.create(ChannelProto);
-      self.transform = (upstream, scope3) => catchCause3(transform7(upstream, scope3), (cause) => succeed6(failCause4(cause)));
+      self.transform = (upstream, scope3) => catchCause3(transform8(upstream, scope3), (cause) => succeed6(failCause4(cause)));
       return self;
     };
     transformPull = (self, f) => fromTransform((upstream, scope3) => flatMap6(toTransform(self)(upstream, scope3), (pull) => f(pull, scope3)));
@@ -32483,9 +32483,9 @@ var init_Sink = __esm({
     fromChannel2 = (channel) => fromTransform2((upstream, scope3) => toTransform(channel)(upstream, scope3).pipe(flatMap6(forever4({
       disableYield: true
     })), catchDone(succeed6)));
-    fromTransform2 = (transform7) => {
+    fromTransform2 = (transform8) => {
       const self = Object.create(SinkProto);
-      self.transform = transform7;
+      self.transform = transform8;
       return self;
     };
     toChannel = (self) => fromTransform((upstream, scope3) => succeed6(flatMap6(self.transform(upstream, scope3), done2)));
@@ -33085,12 +33085,12 @@ __export(Stream_exports, {
   zipWithPreviousAndNext: () => zipWithPreviousAndNext
 });
 function* concatChannels(self, that) {
-  const stack2 = [that, self];
-  while (stack2.length > 0) {
-    const stream2 = stack2.pop();
+  const stack3 = [that, self];
+  while (stack3.length > 0) {
+    const stream2 = stack3.pop();
     const parts2 = concatParts.get(stream2);
     if (parts2 !== void 0) {
-      stack2.push(parts2[1], parts2[0]);
+      stack3.push(parts2[1], parts2[0]);
       continue;
     }
     const evaluate3 = suspendedStreams.get(stream2);
@@ -33099,9 +33099,9 @@ function* concatChannels(self, that) {
       continue;
     }
     try {
-      stack2.push(evaluate3());
+      stack3.push(evaluate3());
     } catch (defect) {
-      stack2.push(die6(defect));
+      stack3.push(die6(defect));
     }
     yield empty13;
   }
@@ -33167,10 +33167,10 @@ var init_Stream = __esm({
         return pull;
       });
     }));
-    tick = (interval2) => fromPull2(sync3(() => {
+    tick = (interval3) => fromPull2(sync3(() => {
       let first2 = true;
       const effect2 = succeed6(of(void 0));
-      const delayed = delay2(effect2, interval2);
+      const delayed = delay2(effect2, interval3);
       return suspend3(() => {
         if (first2) {
           first2 = false;
@@ -34908,49 +34908,49 @@ var Pending = class {
 };
 var outside = /* @__PURE__ */ new Pending(-1);
 var linkBaseline = -2;
-var compileRule = (rule2) => {
+var compileRule = (rule3) => {
   const pending = [];
-  for (let depth = 0; depth <= rule2.scope.length; depth++) {
+  for (let depth = 0; depth <= rule3.scope.length; depth++) {
     pending.push(new Pending(depth));
   }
   return {
-    include: rule2._tag === "Include",
-    inherit: rule2.subtree === "inherit",
-    barrier: rule2.subtree === "barrier",
-    directoryOnly: rule2.directoryOnly,
-    scope: rule2.scope,
-    incremental: incrementals.get(rule2.matcher) ?? fromMatcher(rule2.matcher),
+    include: rule3._tag === "Include",
+    inherit: rule3.subtree === "inherit",
+    barrier: rule3.subtree === "barrier",
+    directoryOnly: rule3.directoryOnly,
+    scope: rule3.scope,
+    incremental: incrementals.get(rule3.matcher) ?? fromMatcher(rule3.matcher),
     pending
   };
 };
-var advance = (rule2, state, name, explicit) => {
-  const step3 = explicit ? rule2.incremental.stepExplicit : rule2.incremental.step;
+var advance = (rule3, state, name, explicit) => {
+  const step3 = explicit ? rule3.incremental.stepExplicit : rule3.incremental.step;
   if (!(state instanceof Pending)) {
     return step3 === void 0 ? outside : step3(state, name);
   }
   if (state === outside) {
     return outside;
   }
-  if (state.depth < rule2.scope.length) {
-    return rule2.scope[state.depth] === name ? rule2.pending[state.depth + 1] : outside;
+  if (state.depth < rule3.scope.length) {
+    return rule3.scope[state.depth] === name ? rule3.pending[state.depth + 1] : outside;
   }
-  return step3 === void 0 ? outside : step3(rule2.incremental.initial, name);
+  return step3 === void 0 ? outside : step3(rule3.incremental.initial, name);
 };
-var accepted = (rule2, state, directory) => !(state instanceof Pending) && (directory || !rule2.directoryOnly) && rule2.incremental.accepts(state, directory);
-var reachable = (rule2, state) => {
+var accepted = (rule3, state, directory) => !(state instanceof Pending) && (directory || !rule3.directoryOnly) && rule3.incremental.accepts(state, directory);
+var reachable = (rule3, state) => {
   if (!(state instanceof Pending)) {
-    return rule2.incremental.matchesBelow(state);
+    return rule3.incremental.matchesBelow(state);
   }
   if (state === outside) {
     return false;
   }
-  return state.depth < rule2.scope.length || rule2.incremental.matchesBelow(rule2.incremental.initial);
+  return state.depth < rule3.scope.length || rule3.incremental.matchesBelow(rule3.incremental.initial);
 };
-var literals = (rule2, state) => {
-  if (state instanceof Pending && state.depth < rule2.scope.length) {
-    return [rule2.scope[state.depth]];
+var literals = (rule3, state) => {
+  if (state instanceof Pending && state.depth < rule3.scope.length) {
+    return [rule3.scope[state.depth]];
   }
-  return rule2.incremental.literals?.(state instanceof Pending ? rule2.incremental.initial : state);
+  return rule3.incremental.literals?.(state instanceof Pending ? rule3.incremental.initial : state);
 };
 var isUnlisted = (name) => name === "." || name === "..";
 var prunedBelow = {
@@ -34972,12 +34972,12 @@ var make37 = (rules2, defaultExcluded) => {
     let reached = false;
     let candidates2 = [];
     for (let i = Math.max(inherited + 1, 0); i < compiled.length; i++) {
-      const rule2 = compiled[i];
-      if (!rule2.include || !reachable(rule2, states2[i])) {
+      const rule3 = compiled[i];
+      if (!rule3.include || !reachable(rule3, states2[i])) {
         continue;
       }
       reached = true;
-      const names = candidates2 && literals(rule2, states2[i]);
+      const names = candidates2 && literals(rule3, states2[i]);
       candidates2 = names && candidates2.concat(names.filter((name) => !isUnlisted(name)));
     }
     return {
@@ -34999,11 +34999,11 @@ var make37 = (rules2, defaultExcluded) => {
     let decision = state.inherited;
     let inherited = state.inherited;
     for (let i = 0; i < compiled.length; i++) {
-      const rule3 = compiled[i];
-      const value4 = advance(rule3, state.rules[i], name, false);
+      const rule4 = compiled[i];
+      const value4 = advance(rule4, state.rules[i], name, false);
       next2[i] = value4;
-      if (accepted(rule3, value4, directory)) {
-        if (rule3.inherit && i > inherited && rule3.include === excluded(decision)) {
+      if (accepted(rule4, value4, directory)) {
+        if (rule4.inherit && i > inherited && rule4.include === excluded(decision)) {
           inherited = i;
         }
         if (i > decision) {
@@ -35011,9 +35011,9 @@ var make37 = (rules2, defaultExcluded) => {
         }
       }
     }
-    const rule2 = compiled[decision];
+    const rule3 = compiled[decision];
     const isExcluded = excluded(decision);
-    if (isExcluded && rule2?.barrier) {
+    if (isExcluded && rule3?.barrier) {
       return {
         state: {
           rules: next2,
@@ -35027,7 +35027,7 @@ var make37 = (rules2, defaultExcluded) => {
     }
     let children3 = next2;
     if (link6) {
-      children3 = compiled.map((rule3, i) => rule3.include ? advance(rule3, state.rules[i], name, true) : next2[i]);
+      children3 = compiled.map((rule4, i) => rule4.include ? advance(rule4, state.rules[i], name, true) : next2[i]);
       if (inherited >= 0 && compiled[inherited].include && !(inherited !== state.inherited && accepted(compiled[inherited], children3[inherited], directory))) {
         inherited = linkBaseline;
       }
@@ -35044,14 +35044,14 @@ var make37 = (rules2, defaultExcluded) => {
     };
   };
   const initial = {
-    rules: compiled.map((rule2) => rule2.pending[0]),
+    rules: compiled.map((rule3) => rule3.pending[0]),
     inherited: -1,
     barrier: -1
   };
   return {
     initial,
     root: below(initial.rules, -1),
-    needsDirectory: compiled.some((rule2) => rule2.directoryOnly || rule2.incremental.directory),
+    needsDirectory: compiled.some((rule3) => rule3.directoryOnly || rule3.incremental.directory),
     step: step3,
     excluded
   };
@@ -35084,7 +35084,7 @@ var evaluate2 = (evaluator2, segments2, directory) => {
 var maxExpansions = 1e4;
 var maxExpandedLength = 2 ** 22;
 var maxBraceDepth = 64;
-var compile2 = (patterns, dot3) => {
+var compile2 = (patterns, dot4) => {
   const nodes = [];
   const starts2 = /* @__PURE__ */ new Set();
   for (const pattern2 of patterns) {
@@ -35095,14 +35095,14 @@ var compile2 = (patterns, dot3) => {
       }
     }
   }
-  return fromNodes(nodes, starts2, dot3);
+  return fromNodes(nodes, starts2, dot4);
 };
-var fromNodes = (nodes, starts2, dot3) => {
+var fromNodes = (nodes, starts2, dot4) => {
   const initial = closure(nodes, starts2);
   return {
     nodes,
     initial,
-    dot: dot3,
+    dot: dot4,
     masks: nodes.length <= 32 ? compileMasks(nodes, initial) : void 0
   };
 };
@@ -35112,7 +35112,7 @@ var compileMasks = (nodes, initial) => {
     start |= 1 << state;
   }
   let globstar = 0;
-  let end3 = 0;
+  let end4 = 0;
   let endFile = 0;
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
@@ -35120,7 +35120,7 @@ var compileMasks = (nodes, initial) => {
     if (node._tag === "Globstar") {
       globstar |= bit;
     } else if (node._tag === "End") {
-      end3 |= bit;
+      end4 |= bit;
       if (!node.directoryOnly) {
         endFile |= bit;
       }
@@ -35129,7 +35129,7 @@ var compileMasks = (nodes, initial) => {
   return {
     initial: start,
     globstar,
-    end: end3,
+    end: end4,
     endFile
   };
 };
@@ -35384,7 +35384,7 @@ var expandBraces = (pattern2) => {
 };
 var matchBraceGroups = (chars) => {
   const groups = /* @__PURE__ */ new Map();
-  const stack2 = [];
+  const stack3 = [];
   let classes = true;
   for (let i = 0; i < chars.length; i++) {
     const char = chars[i];
@@ -35400,14 +35400,14 @@ var matchBraceGroups = (chars) => {
         i = parsed.end;
       }
     } else if (char === "{") {
-      stack2.push({
+      stack3.push({
         open: i,
         commas: []
       });
     } else if (char === ",") {
-      stack2[stack2.length - 1]?.commas.push(i);
+      stack3[stack3.length - 1]?.commas.push(i);
     } else if (char === "}") {
-      const group5 = stack2.pop();
+      const group5 = stack3.pop();
       if (group5 !== void 0 && group5.commas.length > 0) {
         groups.set(group5.open, {
           commas: group5.commas,
@@ -35418,16 +35418,16 @@ var matchBraceGroups = (chars) => {
   }
   return groups;
 };
-var parseBraceSequence = (chars, start, end3, groups, depth) => {
+var parseBraceSequence = (chars, start, end4, groups, depth) => {
   if (depth > maxBraceDepth) {
     return void 0;
   }
   const parts2 = [];
   let text5 = "";
-  for (let i = start; i < end3; i++) {
+  for (let i = start; i < end4; i++) {
     const group5 = groups.get(i);
     if (group5 === void 0) {
-      if (chars[i] === "\\" && i + 1 < end3) {
+      if (chars[i] === "\\" && i + 1 < end4) {
         text5 += chars[i++];
       }
       text5 += chars[i];
@@ -35501,8 +35501,8 @@ var matchToken = (token2, code) => {
   }
 };
 var width2 = (code) => code > 65535 ? 2 : 1;
-var matchWildcard = (node, name, dot3) => {
-  if (name === "." || name === ".." || name.startsWith(".") && !dot3 && !node.leadingDot) {
+var matchWildcard = (node, name, dot4) => {
+  if (name === "." || name === ".." || name.startsWith(".") && !dot4 && !node.leadingDot) {
     return false;
   }
   if (node.affixes !== void 0) {
@@ -35957,17 +35957,17 @@ var fromInput5 = (input) => {
   return makeFilter3(toRules(items, false), selects ? "exclude" : "include", []);
 };
 var select = (rules2, options3) => makeFilter3(toRules(typeof rules2 === "string" ? [rules2] : Array.from(rules2), options3?.dot ?? false), "exclude", []);
-var toRules = (items, dot3) => items.map((item) => typeof item !== "string" ? item : item.startsWith("!") ? exclude(item.slice(1)) : include(item, {
-  dot: dot3
+var toRules = (items, dot4) => items.map((item) => typeof item !== "string" ? item : item.startsWith("!") ? exclude(item.slice(1)) : include(item, {
+  dot: dot4
 }));
-var toMatcher = (pattern2, dot3) => {
+var toMatcher = (pattern2, dot4) => {
   if (typeof pattern2 !== "string") {
     return pattern2;
   }
   if (!isRelativePattern(pattern2)) {
     throw new Error(`PathFilter patterns must be relative, without ".." segments or escaped "/": ${pattern2}`);
   }
-  return pathMatcher(compile2([pattern2], dot3 ?? true));
+  return pathMatcher(compile2([pattern2], dot4 ?? true));
 };
 var exclude = (pattern2, options3) => ({
   _tag: "Exclude",
@@ -36032,13 +36032,13 @@ var toMatch = (filter17, decision) => {
   if (decision < 0) {
     return none3;
   }
-  const rule2 = filter17.rules[decision];
-  return rule2._tag === "Exclude" ? {
+  const rule3 = filter17.rules[decision];
+  return rule3._tag === "Exclude" ? {
     _tag: "Exclude",
-    rule: rule2
+    rule: rule3
   } : {
     _tag: "Include",
-    rule: rule2
+    rule: rule3
   };
 };
 var excludes = /* @__PURE__ */ dual((args2) => isPathFilter(args2[0]), (self, path2, options3) => {
@@ -36342,8 +36342,8 @@ function makeProvider(load2, mapInput3) {
   self.mapInput = mapInput3;
   return self;
 }
-function makeSource(get15, transform7) {
-  return makeProvider((path2) => get15(transform7(path2)), (f) => makeSource(get15, (path2) => f(transform7(path2))));
+function makeSource(get15, transform8) {
+  return makeProvider((path2) => get15(transform8(path2)), (f) => makeSource(get15, (path2) => f(transform8(path2))));
 }
 function make46(get15) {
   return makeSource(get15, identityPath);
@@ -36739,11 +36739,11 @@ var assert = (condition, ...args2) => consoleWith((console2) => sync(() => {
 var clear4 = /* @__PURE__ */ consoleWith((console2) => sync(() => {
   console2.clear();
 }));
-var count = (label) => consoleWith((console2) => sync(() => {
-  console2.count(label);
+var count = (label2) => consoleWith((console2) => sync(() => {
+  console2.count(label2);
 }));
-var countReset = (label) => consoleWith((console2) => sync(() => {
-  console2.countReset(label);
+var countReset = (label2) => consoleWith((console2) => sync(() => {
+  console2.countReset(label2);
 }));
 var debug = (...args2) => consoleWith((console2) => sync(() => {
   console2.debug(...args2);
@@ -36775,13 +36775,13 @@ var log2 = (...args2) => consoleWith((console2) => sync(() => {
 var table = (tabularData, properties) => consoleWith((console2) => sync(() => {
   console2.table(tabularData, properties);
 }));
-var time = (label) => consoleWith((console2) => acquireRelease(sync(() => {
-  console2.time(label);
+var time = (label2) => consoleWith((console2) => acquireRelease(sync(() => {
+  console2.time(label2);
 }), () => sync(() => {
-  console2.timeEnd(label);
+  console2.timeEnd(label2);
 })));
-var timeLog = (label, ...args2) => consoleWith((console2) => sync(() => {
-  console2.timeLog(label, ...args2);
+var timeLog = (label2, ...args2) => consoleWith((console2) => sync(() => {
+  console2.timeLog(label2, ...args2);
 }));
 var trace = (...args2) => consoleWith((console2) => sync(() => {
   console2.trace(...args2);
@@ -36798,10 +36798,10 @@ var withGroup = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, optio
 }), () => self, () => sync(() => {
   console2.groupEnd();
 }))));
-var withTime = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, label) => consoleWith((console2) => acquireUseRelease(sync(() => {
-  console2.time(label);
+var withTime = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, label2) => consoleWith((console2) => acquireUseRelease(sync(() => {
+  console2.time(label2);
 }), () => self, () => sync(() => {
-  console2.timeEnd(label);
+  console2.timeEnd(label2);
 }))));
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/index.js
@@ -40201,7 +40201,7 @@ var makeTempDirectoryScoped = /* @__PURE__ */ (() => {
     force: true
   })));
 })();
-var openFlagBits = (flag2) => {
+var openFlagBits = (flag3) => {
   const {
     O_APPEND,
     O_CREAT,
@@ -40211,7 +40211,7 @@ var openFlagBits = (flag2) => {
     O_TRUNC,
     O_WRONLY
   } = NFS.constants;
-  switch (flag2) {
+  switch (flag3) {
     case "r":
       return O_RDONLY;
     case "r+":
@@ -40234,7 +40234,7 @@ var openFlagBits = (flag2) => {
       return O_APPEND | O_CREAT | O_RDWR | O_EXCL;
   }
 };
-var noFollowFlags = (method, flag2) => suspend3(() => {
+var noFollowFlags = (method, flag3) => suspend3(() => {
   const {
     O_NOFOLLOW
   } = NFS.constants;
@@ -40245,7 +40245,7 @@ var noFollowFlags = (method, flag2) => suspend3(() => {
       description: "noFollow is not supported on this platform"
     }));
   }
-  return succeed6(openFlagBits(flag2) | O_NOFOLLOW);
+  return succeed6(openFlagBits(flag3) | O_NOFOLLOW);
 });
 var openFactory = (method) => {
   const nodeOpen = effectify(NFS.open, handleErrnoException("FileSystem", method), handleBadArgument(method));
@@ -40869,7 +40869,7 @@ var make56 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
         input: stdin2,
         escapeCodeTimeout: 50
       });
-      const onLine = (line4) => offerUnsafe(lines2, line4);
+      const onLine = (line5) => offerUnsafe(lines2, line5);
       const onClose = () => {
         readlineActive = false;
         endUnsafe(lines2);
@@ -41266,9 +41266,9 @@ var writeCounters = (dir2, counters) => atomicWrite(countersPath(dir2), `${JSON.
 var checkWith = (pattern2, what) => (value4) => pattern2.test(value4) ? Effect_exports.void : Effect_exports.fail(fail17(`The ${what} is not valid.`));
 var checkShareId = checkWith(SHARE_ID_RE, "share id");
 var checkSlug = checkWith(PUBLIC_SLUG_RE, "slug");
-var writeEnvelope = (dir2, envelope) => checkShareId(envelope.shareId).pipe(
+var writeEnvelope = (dir2, envelope2) => checkShareId(envelope2.shareId).pipe(
   Effect_exports.andThen(
-    writeJson(envelopePath(dir2, envelope.shareId), PbEnvelopeJson, envelope, "envelope")
+    writeJson(envelopePath(dir2, envelope2.shareId), PbEnvelopeJson, envelope2, "envelope")
   )
 );
 var readEnvelope = (dir2, shareId) => checkShareId(shareId).pipe(
@@ -41445,7 +41445,7 @@ var resolvePagesTarget = (loaded, env = process.env, apiBase) => Effect_exports.
       "project name": project2
     }).filter(([, value4]) => value4 === void 0);
     return yield* fail18(
-      `The Cloudflare Pages ${missing3.map(([label]) => label).join(", ")} not set. See the README for the three sources.`
+      `The Cloudflare Pages ${missing3.map(([label2]) => label2).join(", ")} not set. See the README for the three sources.`
     );
   }
   if (!/^[A-Za-z0-9_-]+$/u.test(accountId) || !/^[a-z0-9][a-z0-9-]*$/u.test(project2)) {
@@ -41576,8 +41576,8 @@ var deriveKeys = (input) => {
       );
       const base = await subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
       const hkdf = { name: "HKDF", hash: "SHA-256", salt: toBytes12(input.salt) };
-      const bits2 = (label) => subtle.deriveBits(
-        { ...hkdf, info: utf8(`pressbed-e2ee-v1:${label}:${input.shareId}`) },
+      const bits2 = (label2) => subtle.deriveBits(
+        { ...hkdf, info: utf8(`pressbed-e2ee-v1:${label2}:${input.shareId}`) },
         base,
         256
       );
@@ -41633,7 +41633,7 @@ var AAD_KEYS = [
   "passphrase",
   "contentType"
 ];
-var aadOf = (envelope) => canonicalJson(Struct_exports.pick(envelope, AAD_KEYS));
+var aadOf = (envelope2) => canonicalJson(Struct_exports.pick(envelope2, AAD_KEYS));
 var PAYLOAD_KEYS = [
   "salt",
   "pbkdf2Salt",
@@ -41642,7 +41642,7 @@ var PAYLOAD_KEYS = [
   "padded",
   "ciphertext"
 ];
-var payloadSha256Of = (envelope) => sha256Hex(canonicalJson(Struct_exports.pick(envelope, PAYLOAD_KEYS)));
+var payloadSha256Of = (envelope2) => sha256Hex(canonicalJson(Struct_exports.pick(envelope2, PAYLOAD_KEYS)));
 var signBytes = (data, signer) => importPrivateKey(signer.privateKeyPem).pipe(
   Effect_exports.flatMap(
     (key6) => attempt2(
@@ -41717,46 +41717,46 @@ var encryptEnvelope = (input) => Effect_exports.gen(function* () {
   return { ...aadFields, ...body, manifest, signature, kid: input.signer.kid };
 });
 var BOUND_KEYS = ["shareId", "version", "mode", "expiresAt", "kid"];
-var verifyEnvelope = (envelope, publicKeys) => Effect_exports.gen(function* () {
-  const { manifest } = envelope;
-  const bound = BOUND_KEYS.every((key6) => manifest[key6] === envelope[key6]) && manifest.aadSha256 === sha256Hex(aadOf(envelope)) && manifest.payloadSha256 === payloadSha256Of(envelope);
+var verifyEnvelope = (envelope2, publicKeys) => Effect_exports.gen(function* () {
+  const { manifest } = envelope2;
+  const bound = BOUND_KEYS.every((key6) => manifest[key6] === envelope2[key6]) && manifest.aadSha256 === sha256Hex(aadOf(envelope2)) && manifest.payloadSha256 === payloadSha256Of(envelope2);
   if (!bound) return yield* fail19("signature", "The manifest does not match the envelope.");
-  const entry = publicKeys.find((candidate) => candidate.kid === envelope.kid);
+  const entry = publicKeys.find((candidate) => candidate.kid === envelope2.kid);
   if (entry === void 0) return yield* fail19("signature", "No public key matches the key id.");
   const data = utf8(canonicalJson(manifest));
-  const valid = yield* verifyBytes(data, envelope.signature, entry.publicKey);
+  const valid = yield* verifyBytes(data, envelope2.signature, entry.publicKey);
   if (!valid) return yield* fail19("signature", "The signature is not valid.");
 });
 var decodeArchive = Schema_exports.decodeUnknownEffect(Schema_exports.fromJsonString(ArchivePayloadV1));
 var decryptEnvelope = (input) => Effect_exports.gen(function* () {
-  const { envelope } = input;
-  yield* verifyEnvelope(envelope, input.publicKeys);
+  const { envelope: envelope2 } = input;
+  yield* verifyEnvelope(envelope2, input.publicKeys);
   const now2 = (input.now ?? /* @__PURE__ */ new Date()).getTime();
-  if (envelope.expiresAt !== null && !(now2 <= Date.parse(envelope.expiresAt))) {
+  if (envelope2.expiresAt !== null && !(now2 <= Date.parse(envelope2.expiresAt))) {
     return yield* fail19("expired", "This share has expired.");
   }
   const docKey = yield* decodeDocKey(input.docKey);
-  if (envelope.passphrase && input.passphrase === void 0) {
+  if (envelope2.passphrase && input.passphrase === void 0) {
     return yield* fail19("passphrase", "This share needs a passphrase.");
   }
-  const salt = yield* decodeB64(envelope.salt, "The salt");
-  const iv = yield* decodeB64(envelope.iv, "The iv");
-  const sealed = yield* decodeB64(envelope.ciphertext, "The ciphertext");
-  const pbkdf2Salt = envelope.pbkdf2Salt === void 0 ? void 0 : yield* decodeB64(envelope.pbkdf2Salt, "The PBKDF2 salt");
+  const salt = yield* decodeB64(envelope2.salt, "The salt");
+  const iv = yield* decodeB64(envelope2.iv, "The iv");
+  const sealed = yield* decodeB64(envelope2.ciphertext, "The ciphertext");
+  const pbkdf2Salt = envelope2.pbkdf2Salt === void 0 ? void 0 : yield* decodeB64(envelope2.pbkdf2Salt, "The PBKDF2 salt");
   const keys6 = yield* deriveKeys({
     docKey,
-    shareId: envelope.shareId,
+    shareId: envelope2.shareId,
     salt,
-    passphrase: envelope.passphrase ? input.passphrase : void 0,
+    passphrase: envelope2.passphrase ? input.passphrase : void 0,
     pbkdf2Salt,
-    pbkdf2Iterations: envelope.pbkdf2Iterations
+    pbkdf2Iterations: envelope2.pbkdf2Iterations
   });
-  const reason = envelope.passphrase ? "passphrase" : "key";
+  const reason = envelope2.passphrase ? "passphrase" : "key";
   const packed = yield* attempt2(
-    async () => new Uint8Array(await subtle.decrypt(gcm(iv, aadOf(envelope)), keys6.content, sealed)),
+    async () => new Uint8Array(await subtle.decrypt(gcm(iv, aadOf(envelope2)), keys6.content, sealed)),
     fail19(reason, "The key or passphrase is wrong, or the data changed.")
   );
-  const plaintext = yield* unpadAndDecompress(packed, envelope.padded);
+  const plaintext = yield* unpadAndDecompress(packed, envelope2.padded);
   const text5 = yield* attemptSync(
     () => decoder4.decode(plaintext),
     fail19("format", "The archive is not UTF-8.")
@@ -41959,13 +41959,13 @@ var Preprocessor = class {
     return this.droppedBufferSize + this.codePointStart;
   }
   getError(code, cpOffset) {
-    const { line: line4, col, offset: offset2 } = this;
+    const { line: line5, col, offset: offset2 } = this;
     const startCol = col + cpOffset;
     const startOffset = offset2 + cpOffset;
     return {
       code,
-      startLine: line4,
-      endLine: line4,
+      startLine: line5,
+      endLine: line5,
       startCol,
       endCol: startCol,
       startOffset,
@@ -42330,13 +42330,13 @@ function findSlotHtml(text5, start, length4) {
 function isMidMatchHtml(slot, text5, start, length4) {
   let wordIndex = htmlSlotMidOff[slot];
   let index3 = start + 2;
-  const end3 = start + length4 - 2;
-  while (index3 + 1 < end3) {
+  const end4 = start + length4 - 2;
+  while (index3 + 1 < end4) {
     if ((text5.charCodeAt(index3) | text5.charCodeAt(index3 + 1) << 16) !== htmlMiddles[wordIndex++])
       return false;
     index3 += 2;
   }
-  return index3 === end3 || text5.charCodeAt(index3) === (htmlMiddles[wordIndex] & 65535);
+  return index3 === end4 || text5.charCodeAt(index3) === (htmlMiddles[wordIndex] & 65535);
 }
 var numericDigits = /* @__PURE__ */ (() => {
   const digits = new Uint8Array(128).fill(255);
@@ -42725,13 +42725,13 @@ function findBufferedHtmlSlot(buffer4, length4) {
 function isBufferedMiddle(slot, buffer4, length4) {
   let wordIndex = htmlSlotMidOff[slot];
   let index3 = 2;
-  const end3 = length4 - 2;
-  while (index3 + 1 < end3) {
+  const end4 = length4 - 2;
+  while (index3 + 1 < end4) {
     if ((buffer4[index3] | buffer4[index3 + 1] << 16) !== htmlMiddles[wordIndex++])
       return false;
     index3 += 2;
   }
-  return index3 === end3 || buffer4[index3] === (htmlMiddles[wordIndex] & 65535);
+  return index3 === end4 || buffer4[index3] === (htmlMiddles[wordIndex] & 65535);
 }
 function findBufferedLegacySlot(buffer4, length4) {
   let legacy = htmlLengthBits[pairIndex(buffer4[0], buffer4[1])] >>> 16 & 31;
@@ -43481,20 +43481,20 @@ var Tokenizer = class {
   getCharacterTokenEndLocation(location2) {
     const endOffset = this.getCharacterTokenEndOffset();
     const html = this.preprocessor.html.slice(location2.startOffset - this.preprocessor.droppedBufferSize, endOffset - this.preprocessor.droppedBufferSize);
-    let line4 = location2.startLine;
+    let line5 = location2.startLine;
     let lastLineBreak = -1;
     for (let i = html.indexOf("\n"); i !== -1; i = html.indexOf("\n", i + 1)) {
-      line4++;
+      line5++;
       lastLineBreak = i;
     }
     for (let i = html.indexOf("\r"); i !== -1; i = html.indexOf("\r", i + 1)) {
       if (html.charCodeAt(i + 1) !== CODE_POINTS.LINE_FEED) {
-        line4++;
+        line5++;
         lastLineBreak = Math.max(lastLineBreak, i);
       }
     }
     return {
-      startLine: line4,
+      startLine: line5,
       startCol: lastLineBreak === -1 ? location2.startCol + html.length : html.length - lastLineBreak,
       startOffset: endOffset,
       endLine: -1,
@@ -43505,7 +43505,7 @@ var Tokenizer = class {
   // Return the input boundary before any unfinished token or buffered delimiter.
   getCharacterTokenEndOffset() {
     var _a2;
-    const end3 = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1;
+    const end4 = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1;
     const tokenLocation = (_a2 = this.currentToken) === null || _a2 === void 0 ? void 0 : _a2.location;
     switch (this.state) {
       case State.TAG_OPEN:
@@ -43514,7 +43514,7 @@ var Tokenizer = class {
       case State.SCRIPT_DATA_LESS_THAN_SIGN:
       case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN:
       case State.CDATA_SECTION_BRACKET: {
-        return end3 - 1;
+        return end4 - 1;
       }
       case State.END_TAG_OPEN:
       case State.MARKUP_DECLARATION_OPEN:
@@ -43527,7 +43527,7 @@ var Tokenizer = class {
       case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN:
       case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME:
       case State.CDATA_SECTION_END: {
-        return end3 - 2;
+        return end4 - 2;
       }
       case State.CHARACTER_REFERENCE: {
         return this._isCharacterReferenceInAttribute() && tokenLocation ? tokenLocation.startOffset : this.preprocessor.droppedBufferSize + this.entityStartPos;
@@ -43540,7 +43540,7 @@ var Tokenizer = class {
         if (tokenLocation && (this.state === State.TAG_NAME || this.state >= State.BEFORE_ATTRIBUTE_NAME && this.state <= State.BOGUS_COMMENT || this.state >= State.COMMENT_START && this.state <= State.BOGUS_DOCTYPE)) {
           return tokenLocation.startOffset;
         }
-        return end3;
+        return end4;
       }
     }
   }
@@ -50539,8 +50539,8 @@ var SECRET_NAMES = [
 var isExcludedDirName = (name) => EXCLUDED_DIRS.has(name.toLowerCase());
 var isSecretFileName = (name) => SECRET_NAMES.some((pattern2) => pattern2.test(name));
 var SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
-var resolveRef = (from, reference2) => {
-  const trimmed = reference2.trim();
+var resolveRef = (from, reference3) => {
+  const trimmed = reference3.trim();
   if (trimmed.length === 0 || trimmed.startsWith("#") || trimmed.startsWith("//")) return void 0;
   if (SCHEME.test(trimmed)) return void 0;
   const bare = (trimmed.split(/[?#]/u)[0] ?? "").replaceAll("%2e", ".").replaceAll("%2E", ".");
@@ -50636,8 +50636,8 @@ var inlineCss = (css, from, files, seen2 = /* @__PURE__ */ new Set([from]), budg
   const imported = css.replaceAll(
     CSS_IMPORT,
     (_rule, quoted1, quoted2, bare, quoted3, quoted4, conditions) => {
-      const reference2 = quoted1 ?? quoted2 ?? bare ?? quoted3 ?? quoted4 ?? "";
-      const target = resolveRef(from, reference2);
+      const reference3 = quoted1 ?? quoted2 ?? bare ?? quoted3 ?? quoted4 ?? "";
+      const target = resolveRef(from, reference3);
       const bytes2 = target === void 0 ? void 0 : files.get(target);
       if (target === void 0 || bytes2 === void 0 || seen2.has(target) || seen2.size >= MAX_IMPORT_DEPTH) {
         return "";
@@ -50658,9 +50658,9 @@ var inlineCss = (css, from, files, seen2 = /* @__PURE__ */ new Set([from]), budg
   return imported.replaceAll(
     CSS_URL,
     (_call, quoted1, quoted2, bare) => {
-      const reference2 = (quoted1 ?? quoted2 ?? bare ?? "").trim();
-      if (reference2.startsWith("#") || /^data:/iu.test(reference2)) return `url("${reference2}")`;
-      const target = resolveRef(from, reference2);
+      const reference3 = (quoted1 ?? quoted2 ?? bare ?? "").trim();
+      if (reference3.startsWith("#") || /^data:/iu.test(reference3)) return `url("${reference3}")`;
+      const target = resolveRef(from, reference3);
       const bytes2 = target === void 0 ? void 0 : files.get(target);
       if (target === void 0 || bytes2 === void 0 || !spend(budget, 0, dataUriSize(target, bytes2))) {
         return 'url("")';
@@ -50683,8 +50683,8 @@ var rewriteHtml = (html, from, options3) => {
   for (const element of elements) {
     const range7 = rangeOf(element);
     if (range7 === void 0) continue;
-    const [start, end3] = range7;
-    const remove11 = { start, end: end3, text: "" };
+    const [start, end4] = range7;
+    const remove11 = { start, end: end4, text: "" };
     const tag2 = element.tagName;
     if (tag2 === "base") {
       edits.push(remove11);
@@ -50699,7 +50699,7 @@ var rewriteHtml = (html, from, options3) => {
         edits.push(
           bytes2 === void 0 ? remove11 : {
             start,
-            end: end3,
+            end: end4,
             text: `<script${keepAttrs(element)}>${escapeScript(decoder5.decode(bytes2))}</script>`
           }
         );
@@ -50714,7 +50714,7 @@ var rewriteHtml = (html, from, options3) => {
       edits.push(
         sheet !== void 0 ? {
           start,
-          end: end3,
+          end: end4,
           text: `<style>${escapeStyle(inlineCss(decoder5.decode(sheet), target ?? from, flatten10, void 0, budget))}</style>`
         } : remove11
       );
@@ -50830,6 +50830,11 @@ var RampModeSchema = Schema_exports.Struct({
   "code-background": Schema_exports.Finite
 });
 var HueChromaSchema = Schema_exports.Struct({ hue: Schema_exports.Finite, chroma: Schema_exports.Finite });
+var FinanceToneSchema = Schema_exports.Struct({
+  up: HueChromaSchema,
+  down: HueChromaSchema,
+  annotation: HueChromaSchema
+});
 var PrimitivesSchema = Schema_exports.Struct({
   schemaVersion: Schema_exports.Finite,
   surfaces: Schema_exports.Record(
@@ -50853,6 +50858,10 @@ var PrimitivesSchema = Schema_exports.Struct({
     warning: HueChromaSchema,
     success: HueChromaSchema,
     info: HueChromaSchema
+  }),
+  finance: Schema_exports.Struct({
+    classic: FinanceToneSchema,
+    "cb-safe": FinanceToneSchema
   }),
   accents: Schema_exports.Record(
     Schema_exports.String,
@@ -50922,14 +50931,14 @@ var pyRoundN = (x2, n) => {
   const abs4 = Math.abs(x2);
   const digits = Math.min(100, n + 40);
   const long = abs4.toFixed(digits);
-  const dot3 = long.indexOf(".");
-  const tail2 = long.slice(dot3 + 1 + n);
+  const dot4 = long.indexOf(".");
+  const tail2 = long.slice(dot4 + 1 + n);
   const half = /^50*$/.test(tail2);
-  const up = Number(abs4.toFixed(n));
-  if (!half) return sign4 * up;
-  const down = Number(long.slice(0, dot3 + 1 + n));
-  const lastDigit = Number(long.charAt(dot3 + n));
-  return sign4 * (lastDigit % 2 === 0 ? down : up);
+  const up2 = Number(abs4.toFixed(n));
+  if (!half) return sign4 * up2;
+  const down2 = Number(long.slice(0, dot4 + 1 + n));
+  const lastDigit = Number(long.charAt(dot4 + n));
+  return sign4 * (lastDigit % 2 === 0 ? down2 : up2);
 };
 var pyMod = (x2, y2) => {
   const r = x2 % y2;
@@ -51178,11 +51187,11 @@ var solveLightness = (start, against, target, options3 = {}) => {
   const [L0, startChroma, H] = hexToOklch(start);
   const C0 = options3.chroma ?? startChroma;
   const toward = options3.toward ?? (isLight(against[0] ?? "#ffffff") ? DARK : LIGHT);
-  const end3 = toward === DARK ? 0 : 1;
+  const end4 = toward === DARK ? 0 : 1;
   const color3 = (L2) => oklchHex(L2, C0, H, 1);
-  if (minContrast(color3(end3), against) < target) return toward === DARK ? "#000000" : "#ffffff";
+  if (minContrast(color3(end4), against) < target) return toward === DARK ? "#000000" : "#ffffff";
   let lo = L0;
-  let hi = end3;
+  let hi = end4;
   for (let i = 0; i < 30; i++) {
     const mid2 = (lo + hi) / 2;
     if (minContrast(color3(mid2), against) >= target) hi = mid2;
@@ -51287,7 +51296,12 @@ var hueEnvelopeCss = (fallbackHue) => {
 // packages/ui/src/contract.ts
 var DESIGN_CONTRACT_VERSION = 2;
 var VIZ_SLOT = "viz";
+var DECK_SLOT = "deck";
 var VIZ_TOKEN_SLOTS = 8;
+var FINANCE_PALETTES = ["classic", "cb-safe"];
+var FinancePaletteSchema = Schema_exports.Literals(FINANCE_PALETTES);
+var PRESENTATION_MODES = ["document", "slide", "stream"];
+var PresentationModeSchema = Schema_exports.Literals(PRESENTATION_MODES);
 var HexColor2 = Schema_exports.String.check(Schema_exports.isPattern(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/));
 var LAUNCH_PACK_IDS = ["press", "grid", "studio", "index"];
 var PACK_IDS = [...LAUNCH_PACK_IDS, "warm-editorial"];
@@ -51764,8 +51778,22 @@ var ACCENT_KEYS = [
 var range4 = (count3) => Array.from({ length: count3 }, (_, i) => i);
 var CHART_KEYS = range4(CHART_SLOTS).map((i) => `chart-${i + 1}`);
 var instruments = ["viz-grid", "viz-axis", "viz-track", "viz-label"];
+var FINANCE_KEYS = [
+  "viz-up",
+  "viz-down",
+  "viz-flat",
+  "viz-up-soft",
+  "viz-down-soft",
+  "viz-crosshair",
+  "viz-annotation",
+  "viz-up-cb",
+  "viz-down-cb",
+  "viz-up-cb-soft",
+  "viz-down-cb-soft"
+];
 var VIZ_KEYS = [
   ...instruments,
+  ...FINANCE_KEYS,
   ...CHART_KEYS,
   ...range4(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
   ...range4(RAMP_SLOTS).map((i) => `div-${i + 1}`)
@@ -51842,41 +51870,41 @@ var neutralCache = /* @__PURE__ */ new Map();
 var neutralTokens = (kind, ident, mode2, contrast2 = "normal") => memo(neutralCache, `${kind}|${ident}|${mode2}|${contrast2}`, () => {
   const raw2 = contextRaw(kind, ident, mode2);
   const target = contrast2 === "more" ? MORE_SOLVE : TEXT_TARGET;
-  const bg = normalizeHex(raw2.background);
+  const bg2 = normalizeHex(raw2.background);
   const card = normalizeHex(raw2.card);
   const muted = normalizeHex(raw2.muted);
   const toward = mode2 === LIGHT ? DARK : LIGHT;
-  const planes = [bg, card, muted];
+  const planes = [bg2, card, muted];
   const ink = (value4, against = planes) => solveLightness(value4, against, target, { toward });
-  const fg = ink(raw2.foreground);
+  const fg2 = ink(raw2.foreground);
   const codeBg = normalizeHex(raw2["code-background"]);
   const border = normalizeHex(raw2.border);
   const out2 = {
-    background: bg,
-    foreground: fg,
+    background: bg2,
+    foreground: fg2,
     card,
-    "card-foreground": fg,
+    "card-foreground": fg2,
     popover: card,
-    "popover-foreground": fg,
+    "popover-foreground": fg2,
     muted,
     "muted-foreground": ink(raw2["muted-foreground"]),
     secondary: muted,
-    "secondary-foreground": fg,
+    "secondary-foreground": fg2,
     border,
-    "border-subtle": mixOklab(border, bg, 0.5),
+    "border-subtle": mixOklab(border, bg2, 0.5),
     "border-strong": normalizeHex(raw2["border-strong"]),
     input: normalizeHex(raw2["border-strong"]),
     "code-background": codeBg,
     "code-foreground": ink(raw2["code-foreground"], [codeBg]),
     heading: ink(raw2.heading ?? raw2.foreground),
-    text: fg,
+    text: fg2,
     surface: muted
   };
   for (const key6 of STATUS_KEYS) {
     const seed = normalizeHex(raw2[key6]);
-    const surface = softSurface(bg, seed, mode2);
+    const surface = softSurface(bg2, seed, mode2);
     out2[`${key6}-surface`] = surface;
-    out2[key6] = ink(seed, [bg, card, surface]);
+    out2[key6] = ink(seed, [bg2, card, surface]);
   }
   return out2;
 });
@@ -51973,12 +52001,13 @@ var spread = (start, against, options3 = {}) => {
   return colors3;
 };
 var vizCache = /* @__PURE__ */ new Map();
-var vizTokens = (kind, ident, vizId, mode2, contrast2 = "normal") => memo(vizCache, `${kind}|${ident}|${vizId}|${mode2}|${contrast2}`, () => {
+var vizTokens = (kind, ident, vizId, mode2, contrast2 = "normal", financePalette = "classic") => memo(vizCache, `${kind}|${ident}|${vizId}|${mode2}|${contrast2}|${financePalette}`, () => {
   const spec2 = ref(vizSets(), vizId);
   const neutral = neutralTokens(kind, ident, mode2, contrast2);
   const against = [ref(neutral, "background"), ref(neutral, "card")];
   const toward = mode2 === LIGHT ? DARK : LIGHT;
   const generated = Predicate_exports.isNotUndefined(spec2.generator) && spec2.generator.length > 0;
+  const wire = generated || kind === "surface" && ref(surfaces(), ident).ramp === "wire";
   const charts = generated ? monoScale(against, mode2) : spread(
     (spec2[mode2] ?? []).map(
       (c3) => solveLightness(normalizeHex(c3), against, EDGE_TARGET, { toward })
@@ -51986,14 +52015,59 @@ var vizTokens = (kind, ident, vizId, mode2, contrast2 = "normal") => memo(vizCac
     against
   );
   const ink = ref(neutral, "foreground");
-  const bg = ref(neutral, "background");
+  const bg2 = ref(neutral, "background");
   const more = contrast2 === "more";
-  const track2 = mixOklab(bg, ink, more ? 0.13 : mode2 === LIGHT ? 0.05 : 0.07);
+  const textTarget = more ? MORE_SOLVE : TEXT_TARGET;
+  const edgeTarget = more ? TEXT_TARGET : EDGE_TARGET;
+  const track3 = mixOklab(bg2, ink, more ? 0.13 : mode2 === LIGHT ? 0.05 : 0.07);
+  const fin = primitives().finance;
+  const finSeedL = mode2 === LIGHT ? 0.5 : 0.74;
+  const solveFinanceTone = (entry, monoBias = 0) => {
+    const seed = oklchHex(
+      Math.max(0.18, Math.min(0.92, finSeedL + (wire ? monoBias : 0))),
+      wire ? 0 : entry.chroma,
+      wire ? 0 : entry.hue
+    );
+    const soft2 = mixOklab(bg2, seed, mode2 === LIGHT ? 0.13 : 0.22);
+    const color3 = solveLightness(seed, [...against, soft2], textTarget, { toward });
+    return { color: color3, soft: soft2 };
+  };
+  const monoDownBias = mode2 === LIGHT ? -0.14 : 0.14;
+  const classicUp = solveFinanceTone(fin.classic.up);
+  const classicDown = solveFinanceTone(fin.classic.down, monoDownBias);
+  const cbUp = solveFinanceTone(fin["cb-safe"].up);
+  const cbDown = solveFinanceTone(fin["cb-safe"].down, monoDownBias);
+  const activeUp = financePalette === "cb-safe" ? cbUp : classicUp;
+  const activeDown = financePalette === "cb-safe" ? cbDown : classicDown;
+  const annSpec = financePalette === "cb-safe" ? fin["cb-safe"].annotation : fin.classic.annotation;
+  const annotation3 = solveLightness(
+    oklchHex(finSeedL, wire ? 0 : annSpec.chroma, wire ? 0 : annSpec.hue),
+    against,
+    textTarget,
+    { toward }
+  );
+  const crosshair = solveLightness(
+    mixOklab(bg2, ink, more ? 0.65 : 0.48),
+    against,
+    edgeTarget,
+    { toward }
+  );
   const out2 = {
-    "viz-grid": mixOklab(bg, ink, more ? 0.36 : 0.17),
-    "viz-track": against.includes(track2) ? mixOklab(track2, ink, 0.035) : track2,
+    "viz-grid": mixOklab(bg2, ink, more ? 0.36 : 0.17),
+    "viz-track": against.includes(track3) ? mixOklab(track3, ink, 0.035) : track3,
     "viz-axis": more ? ink : ref(neutral, "muted-foreground"),
-    "viz-label": ref(neutral, "muted-foreground")
+    "viz-label": ref(neutral, "muted-foreground"),
+    "viz-up": activeUp.color,
+    "viz-down": activeDown.color,
+    "viz-flat": more ? ink : ref(neutral, "muted-foreground"),
+    "viz-up-soft": activeUp.soft,
+    "viz-down-soft": activeDown.soft,
+    "viz-crosshair": crosshair,
+    "viz-annotation": annotation3,
+    "viz-up-cb": cbUp.color,
+    "viz-down-cb": cbDown.color,
+    "viz-up-cb-soft": cbUp.soft,
+    "viz-down-cb-soft": cbDown.soft
   };
   charts.forEach((c3, i) => {
     out2[`chart-${i + 1}`] = c3;
@@ -52026,7 +52100,7 @@ var modeTokens = (kind, ident, mode2, options3 = {}) => {
   return {
     ...neutralTokens(kind, ident, mode2, contrast2),
     ...accentTokens(kind, ident, spec2, mode2, contrast2),
-    ...vizTokens(kind, ident, viz, mode2, contrast2)
+    ...vizTokens(kind, ident, viz, mode2, contrast2, options3.financePalette)
   };
 };
 var cssValue = (light, dark, pinned) => {
@@ -52061,7 +52135,13 @@ var contrastDecls = (kind, ident, accent = void 0, pinned = void 0, contrast2 = 
   return declarations(
     light,
     dark,
-    [...INK_KEYS, ...withViz ? instruments : [], "primary-ink", "accent-foreground", "ring"],
+    [
+      ...INK_KEYS,
+      ...withViz ? [...instruments, ...FINANCE_KEYS] : [],
+      "primary-ink",
+      "accent-foreground",
+      "ring"
+    ],
     pinned
   );
 };
@@ -52195,8 +52275,8 @@ var HtmlParser = class {
     this.feed(data);
     this.close();
   }
-  setSupportCdata(flag2) {
-    this.supportCdata = flag2;
+  setSupportCdata(flag3) {
+    this.supportCdata = flag3;
   }
   setCdataMode(elem, escapable) {
     this.cdataElem = elem.toLowerCase();
@@ -52250,7 +52330,7 @@ var HtmlParser = class {
     return this.convertCharrefs && this.escapable ? unescape(slice5) : slice5;
   }
   /** A character or entity reference at `i` when `convert_charrefs` is off. -1 stops the scan. */
-  parseRef(i, end3) {
+  parseRef(i, end4) {
     const rawdata = this.rawdata;
     const n = rawdata.length;
     const numeric = rawdata.startsWith("&#", i);
@@ -52262,7 +52342,7 @@ var HtmlParser = class {
       return rawdata.startsWith(";", k2 - 1) ? k2 : k2 - 1;
     }
     if (matchAt(numeric ? INCOMPLETE_CHARREF : INCOMPLETE, rawdata, i) !== null) {
-      if (!end3) return -1;
+      if (!end4) return -1;
       if (numeric) this.handleCharref(rawdata.slice(i + 2));
       else this.handleEntityref(rawdata.slice(i + 1));
       return n;
@@ -52294,14 +52374,14 @@ var HtmlParser = class {
     }
   }
   /** The end of the markup at `i`, or -1 when it is not complete yet. */
-  parseMarkup(i, end3) {
+  parseMarkup(i, end4) {
     const rawdata = this.rawdata;
     if (matchAt(STARTTAG_OPEN, rawdata, i) !== null) return this.parseStartTag(i);
     if (rawdata.startsWith("</", i)) return this.parseEndTag(i);
     if (rawdata.startsWith("<!--", i)) return this.parseComment(i);
     if (rawdata.startsWith("<?", i)) return this.parseToGt(i, (text5) => this.handlePi(text5));
     if (rawdata.startsWith("<!", i)) return this.parseHtmlDeclaration(i);
-    if (i + 1 >= rawdata.length && !end3) return -1;
+    if (i + 1 >= rawdata.length && !end4) return -1;
     this.handleData("<");
     return i + 1;
   }
@@ -52319,7 +52399,7 @@ var HtmlParser = class {
     if (found !== null) return found.index;
     return Predicate_exports.isNotUndefined(this.cdataElem) ? -1 : n;
   }
-  goahead(end3) {
+  goahead(end4) {
     const rawdata = this.rawdata;
     let i = 0;
     const n = rawdata.length;
@@ -52334,20 +52414,20 @@ var HtmlParser = class {
       if (i === n) break;
       this.tokenStart = this.consumed + i;
       if (rawdata.startsWith("<", i)) {
-        let k2 = this.parseMarkup(i, end3);
-        if (k2 < 0 && !end3) break;
+        let k2 = this.parseMarkup(i, end4);
+        if (k2 < 0 && !end4) break;
         if (k2 < 0) {
           this.flushUnclosed(i);
           k2 = n;
         }
         i = this.updatepos(i, k2);
       } else {
-        const k2 = this.parseRef(i, end3);
+        const k2 = this.parseRef(i, end4);
         if (k2 < 0) break;
         i = this.updatepos(i, k2);
       }
     }
-    if (end3 && i < n && !this.halted) {
+    if (end4 && i < n && !this.halted) {
       this.tokenStart = this.consumed + i;
       this.handleData(this.text(rawdata.slice(i, n)));
       i = this.updatepos(i, n);
@@ -52449,6 +52529,10 @@ var HtmlParser = class {
   }
 };
 
+// packages/ui/src/viz/chart-runtime-bundle.ts
+var PB_CHART_RUNTIME_JS = '"use strict";(()=>{var it=(e,n,t)=>Number.isFinite(e)?Math.min(t,Math.max(n,e)):n,ot=e=>{let n=it(e,0,1);return n<=.04045?n/12.92:((n+.055)/1.055)**2.4};var qt=e=>{if(!/^[0-9a-f]+$/u.test(e)||![3,4,6,8].includes(e.length))return[0,0,0,0];let n=e.length<5?[...e].map(o=>o+o).join(""):e,t=Number.parseInt(n.slice(0,6),16);return[t>>16&255,t>>8&255,t&255,n.length===8?Number.parseInt(n.slice(6),16)/255:1]},rt=(e,n)=>it(e.endsWith("%")?Number.parseFloat(e)*2.55:Number.parseFloat(e)*(n?255:1),0,255),Wt=e=>e===void 0?1:it(e.endsWith("%")?Number.parseFloat(e)/100:Number.parseFloat(e),0,1),Gt=e=>e.replaceAll("/"," ").split(/[\\s,]+/u).filter(n=>n.length>0),Tt=(e,n)=>{let t=Gt(e);return[rt(t[0]??"0",n),rt(t[1]??"0",n),rt(t[2]??"0",n),Wt(t[3])]},Kt=e=>{let n=e.trim().toLowerCase();if(n==="transparent")return[0,0,0,0];if(n.startsWith("#"))return qt(n.slice(1));let t=n.match(/^rgba?\\(([^)]*)\\)$/u);if(t!==null)return Tt(t[1]??"",!1);let o=n.match(/^color\\(\\s*srgb\\s+([^)]*)\\)$/u);return o!==null?Tt(o[1]??"",!0):[0,0,0,0]},q=(e,n,t,o)=>(e.addEventListener(n,t,o),()=>e.removeEventListener(n,t,o)),Te=(e,n,t)=>{let d=getComputedStyle(e).getPropertyValue(n).trim();if(typeof document>"u")return d||"rgb(0, 0, 0)";let i=document.createElement("span");i.style.cssText=`position:absolute;visibility:hidden;pointer-events:none;color:var(${n}${t===void 0?"":`, var(${t})`})`,e.appendChild(i);let s=getComputedStyle(i).color;return i.remove(),s.length>0&&s!=="transparent"&&s!=="rgba(0, 0, 0, 0)"?s:d||"rgb(0, 0, 0)"},St=e=>typeof window<"u"&&typeof window.matchMedia=="function"?window.matchMedia(e):void 0,Mt=e=>{let n=getComputedStyle(e),t=Te(e,"--background"),o=[];for(let x=1;x<=8;x++)o.push(Te(e,`--viz-${x}`,`--chart-${x}`));let[d,i,s]=Kt(t),r=.2126*ot(d/255)+.7152*ot(i/255)+.0722*ot(s/255)<.3,u=n.getPropertyValue("--mono").trim();return{background:t,Y:Te(e,"--foreground"),B:Te(e,"--muted-foreground"),M:Te(e,"--primary"),border:Te(e,"--border"),viz:o,fontFamily:n.fontFamily,_:u.length>0?u:"ui-monospace, SFMono-Regular, Menlo, monospace",colorScheme:r?"dark":"light",q:r,E:St("(prefers-reduced-motion: reduce)")?.matches===!0}};var Et=(e,n={})=>{let t=!1,o=!1,d=-1,i=0,s=0,r=l=>{l!==t&&(t=l,t?e.setAttribute("data-exploring","true"):e.removeAttribute("data-exploring"),e.style.touchAction=t?"none":"",n.m?.setAttribute("aria-pressed",t?"true":"false"),n.s!==void 0&&(n.s.hidden=!t),n.C?.(t))},u=l=>{t&&(l.preventDefault(),n.p?.(Math.exp(-l.deltaY*.0025)))},x=l=>{t&&(l.preventDefault(),o=!0,d=l.pointerId,i=l.clientX,s=l.clientY,n.v?.(l.clientX,l.clientY,"down"))},y=l=>{!t||!o||l.pointerId!==d||(l.preventDefault(),n.A?.(l.clientX-i,l.clientY-s),i=l.clientX,s=l.clientY,n.v?.(l.clientX,l.clientY,"move"))},m=l=>{!o||l.pointerId!==d||(o=!1,d=-1,t&&n.v?.(l.clientX,l.clientY,"up"))},h=l=>{l.key==="Escape"&&t&&(l.preventDefault(),r(!1))},w=[q(e,"wheel",u,{passive:!1}),q(e,"pointerdown",x),q(e,"pointermove",y),q(e,"pointerup",m),q(e,"pointercancel",m),q(e,"keydown",h)];return typeof document<"u"&&w.push(q(document,"keydown",h)),n.m!==void 0&&w.push(q(n.m,"click",()=>r(!t))),n.s!==void 0&&w.push(q(n.s,"click",()=>r(!1))),{get W(){return t},enter:()=>r(!0),exit:()=>r(!1),T:()=>r(!t),G:h,n:()=>{r(!1);for(let l of w)l()}}},Xt="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0",jt=e=>{let n=e.querySelector("[data-viz-announcer]");if(n!==null)return n;let t=document.createElement("span");return t.setAttribute("data-viz-announcer",""),t.setAttribute("aria-live","polite"),t.setAttribute("aria-atomic","true"),t.setAttribute("style",Xt),e.appendChild(t),t},Ct=(e,n,t={})=>{let o=[],d=1,i=()=>{d=typeof window>"u"?1:Math.min(window.devicePixelRatio||1,2);let l=n.getBoundingClientRect();t.N?.({width:l.width>0?l.width:n.clientWidth,height:l.height>0?l.height:n.clientHeight,R:d})};if(i(),typeof ResizeObserver<"u"){let l=new ResizeObserver(i);l.observe(n),o.push(()=>l.disconnect())}else typeof window<"u"&&o.push(q(window,"resize",i));if(typeof IntersectionObserver<"u"){let l=new IntersectionObserver(p=>{let T=p[p.length-1];T!==void 0&&t.F?.(T.isIntersecting)});l.observe(n),o.push(()=>l.disconnect())}let s=(l,p)=>{let T=St(l);T!==void 0&&o.push(q(T,"change",A=>p(A.matches)))};if(s("(prefers-reduced-motion: reduce)",l=>t.P?.(l)),s("(prefers-color-scheme: dark)",l=>t.k?.(l)),typeof window<"u"){let l=p=>()=>{t.L?.(p),t.D?.()};o.push(q(window,"beforeprint",l(!0)),q(window,"afterprint",l(!1)))}let r=l=>{l.preventDefault(),t.K?.(),t.D?.()},u=()=>{t.X?.()},x=[n];typeof n.querySelectorAll=="function"&&x.push(...n.querySelectorAll("canvas"));for(let l of x)o.push(q(l,"webglcontextlost",r),q(l,"webglcontextrestored",u));let y=typeof document<"u"?jt(e):void 0,m=l=>{y!==void 0&&(y.textContent=l)},h={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},w=l=>{let p=l.key;t.H?.(p,l);let T=h[p];if(T!==void 0){t.A?.(T[0],T[1]),l.preventDefault();return}if(p==="+"||p==="="){t.p?.(1.25),l.preventDefault();return}if(p==="-"){t.p?.(.8),l.preventDefault();return}if(p==="r"||p==="R"){t.I?.(),l.preventDefault();return}p==="Escape"&&t.j?.()};return o.push(q(n,"keydown",w)),{l:m,R:()=>d,n:()=>{for(let l of o)l();o.length=0}}};var Ve=e=>Number.isFinite(e)?Math.max(1,Math.floor(e)):1,at=(e,n)=>{let t=Ve(n),o=[],d=0;for(let i=0;i<e.length;i+=1)d+=e[i]??0,i>=t&&(d-=e[i-t]??0),o.push(i>=t-1?d/t:null);return o},Ue=(e,n)=>{let t=Ve(n),o=Array.from({length:e.length},()=>null);if(e.length<t)return o;let d=0;for(let r=0;r<t;r+=1)d+=e[r]??0;let i=d/t;o[t-1]=i;let s=2/(t+1);for(let r=t;r<e.length;r+=1){let u=o[r-1]??i;o[r]=(e[r]??0)*s+u*(1-s)}return o},Nt=e=>{let n=0,t=0;return e.map(o=>{let d=(o.high+o.low+o.close)/3,i=o.volume??0;return n+=d*i,t+=i,t>0?n/t:null})},Rt=(e,n=20,t=2)=>{let o=Ve(n),d=at(e,o);return e.map((i,s)=>{let r=d[s];if(r==null)return{middle:null,upper:null,lower:null};let u=0;for(let y=s-o+1;y<=s;y+=1){let m=(e[y]??0)-r;u+=m*m}let x=Math.sqrt(u/o);return{middle:r,upper:r+t*x,lower:r-t*x}})},At=(e,n)=>n===0&&e===0?50:n===0?100:100-100/(1+e/n),Ft=(e,n=14)=>{let t=Ve(n),o=Array.from({length:e.length},()=>null);if(e.length<=t)return o;let d=0,i=0;for(let u=1;u<=t;u+=1){let x=(e[u]??0)-(e[u-1]??0);x>0&&(d+=x),x<0&&(i-=x)}let s=d/t,r=i/t;o[t]=At(s,r);for(let u=t+1;u<e.length;u+=1){let x=(e[u]??0)-(e[u-1]??0),y=x>0?x:0,m=x<0?-x:0;s=(s*(t-1)+y)/t,r=(r*(t-1)+m)/t,o[u]=At(s,r)}return o};var Pt=e=>{let n=-1/0;return e.map(t=>(n=Math.max(n,t),n>0?(t-n)/n*100:0))},kt=(e,n)=>{if(n==="none")return e.slice();let t=e.find(o=>Number.isFinite(o)&&o!==0);return t===void 0?n==="percentChange"?e.map(()=>0):e.slice():n==="base100"?e.map(o=>o/t*100):e.map(o=>(o-t)/Math.abs(t)*100)},Lt=e=>{let n=0;return e.map(t=>{let o=t.role??"delta";if(o==="delta"){let d=n,i=n+t.y;return n=i,{start:d,end:i,delta:t.y,role:o}}return n=t.y,{start:0,end:t.y,delta:t.y,role:o}})};var Qt={USD:"$",EUR:"\u20AC",GBP:"\xA3",JPY:"\xA5",CAD:"CA$",AUD:"A$",CHF:"CHF "},Zt=[{c:"T",i:1e12},{c:"B",i:1e9},{c:"M",i:1e6},{c:"k",i:1e3}],Oe=e=>String(e).padStart(2,"0"),Dt=e=>{let n=Math.round(e);return Math.abs(e-n)<1e-9},Jt=e=>{let n=e.replace(/0+$/u,"");return n.length>0?n:"0"},en=(e,n,t)=>{let o=e.toFixed(n),[d="0",i]=o.split("."),s=d.replace(/\\B(?=(\\d{3})+(?!\\d))/gu,",");if(i===void 0)return s;let r=t?Jt(i):i;return r==="0"&&t?s:`${s}.${r}`},tn=e=>{let n=e.toUpperCase();return Qt[n]??`${e} `},nn=(e,n,t)=>{let o=t==="compact"||n.compact===!0,d=1,i="";if(o){let y=Zt.find(m=>e>=m.i);y!==void 0&&(d=y.i,i=y.c)}let s=e/d,r=n.decimals!==void 0&&Number.isFinite(n.decimals),u;return r&&n.decimals!==void 0?u=Math.max(0,Math.floor(n.decimals)):o?u=2:t==="percent"?u=Dt(s)?0:1:t==="percentChange"?u=2:t==="bps"?u=0:t==="multiple"?u=1:t==="currency"?u=2:u=Dt(s)?0:2,{z:en(s,u,o&&!r),V:i}},pe=(e,n={kind:"number"})=>{if(!Number.isFinite(e))return"\u2014";let{kind:t}=n,o=t==="percent"||t==="percentChange",d=o&&n.scale==="ratio"?100:1,i=e*d,s=Math.abs(i),{z:r,V:u}=nn(s,n,t),x=n.signed===!0||t==="percentChange",y=i<0?"\u2212":x&&i>0?"+":"",m="";(t==="currency"||t==="compact"&&n.currencyCode!==void 0)&&(m=tn(n.currencyCode??"USD"));let h=u;return o&&(h+="%"),t==="bps"&&(h+=" bps"),t==="multiple"&&(h+="x"),`${y}${m}${r}${h}`},st=(e,n={kind:"number"})=>pe(e,{...n,signed:!0});var lt=(e,n)=>{if(!Number.isFinite(e))return"";let t=new Date(e),o=`${t.getUTCFullYear()}-${Oe(t.getUTCMonth()+1)}-${Oe(t.getUTCDate())}`;return n===!0?`${o} ${Oe(t.getUTCHours())}:${Oe(t.getUTCMinutes())} UTC`:o};var{min:he,max:ae,abs:ne,round:$e}=Math,It=\'figure[data-slot="viz"][data-pb-chart]\',_e=\'[data-slot="slide"]\',on=\'[data-slot="deck"]\',R=e=>e.dataset,qe=e=>e.getBoundingClientRect(),ge=(e,n)=>e.querySelector(n),J=(e,n)=>Array.from(e.querySelectorAll(n)),se=(e,n,t=0)=>ae(t,he(e,n)),V=(e,n,t)=>{t===!1||t===void 0?e.removeAttribute(n):e.setAttribute(n,String(t))},ve=(e,n)=>V(e,"aria-pressed",String(n)),W=(e,n,t="")=>{let o=document.createElement(e);return n&&V(o,"data-"+n,""),o.textContent=t,o},oe=(e,n,t)=>{let o=W("button","",n);return o.type="button",t&&o.addEventListener("click",t),e.append(o),o},zt=()=>{let e=new AbortController;return{on:(t,o,d,i=!1)=>{t.addEventListener(o,d,{capture:i,signal:e.signal})},S:()=>e.abort()}},Ye=e=>{R(e).pbAnimState="waiting",qe(e),R(e).pbAnimState="play"},rn=(e,n)=>{let t=1;return e.stepCount=ae(1,n,...J(e,"[data-pb-step]").map(o=>Number(R(o).pbStep)||0)),e.setStep=o=>{if(e.stepCount!==1){t=o,R(e).pbStepsActive="true";for(let d of J(e,"[data-pb-step]")){let i=Number(R(d).pbStep)>o;if(!i&&R(d).pbStepHidden){let s=d.style.display;d.style.display="none",qe(d),d.style.display=s}V(d,"data-pb-step-hidden",i)}}},()=>{R(e).pbStepsActive&&e.setStep?.(t)}},an=e=>{let n=J(e,_e),t=e.dataset,o=window.location.hash;/^#(?:obs|present)\\b|obs=1/u.test(o)&&(t.deckHud="hidden"),t.deckReady="true";let d=Ot(e),{on:i,S:s}=zt(),r=W("div","deck-controls"),u=W("span","deck-counter"),x=W("span","deck-dots"),y=W("div","deck-progress"),m=W("div","deck-blackout-veil"),h=W("span","deck-announcer");V(h,"aria-live","polite"),h.style.cssText="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden";let w=n.map(f=>J(f,It+",figure[data-pb-animate]")),l=w.map(f=>ae(1,...f.map(N=>N.stepCount??1))),p=0,T=1,A=()=>w[p],B=()=>t.deckOverview==="open",H=f=>String(f).padStart(2,"0"),le=()=>{let f=l[p];for(let N of A())N.setStep?.(T);u.textContent=H(p+1)+" / "+H(n.length),y.style.inlineSize=(p+T/f)/n.length*100+"%",h.textContent="Slide "+u.textContent+(f>1?", step "+T+" of "+f:""),[...x.children].forEach((N,z)=>V(N,"aria-current",z===p))},Q=(f,N=!1)=>{n[f]&&(delete t.deckOverview,p=f,T=N?l[f]:1,n.forEach((z,c)=>{let S=p===c;V(z,"data-slide-active",S),V(z,"aria-hidden",String(!S));for(let C of w[c])R(C).pbAnimState="waiting";!S&&z.contains(document.activeElement)&&document.activeElement?.blur()}),le(),A().forEach(Ye))},U=f=>{let N=T+f;if(!B()&&N>=1&&N<=l[p]){T=N,le();return}Q(p+f,f<0)},Z=()=>{for(let f of w.flat())delete R(f).pbAnimState,delete R(f).pbStepsActive},$=()=>{if(B()){Q(p);return}t.deckOverview="open";for(let f of n)V(f,"aria-hidden","false");Z()},Y=document.documentElement,O=()=>U(-1),_=()=>U(1),re={arrowleft:O,pageup:O,arrowright:_,pagedown:_," ":_,home:()=>Q(0),end:()=>Q(n.length-1),r:()=>A().forEach(f=>f.dispatchEvent(new CustomEvent("pb:replay"))),g:$,o:$,h:()=>V(e,"data-deck-hud",t.deckHud!=="hidden"&&"hidden"),b:()=>V(e,"data-deck-blackout",t.deckBlackout!=="true"),t:()=>{let f=(R(Y).uiMode||getComputedStyle(Y).colorScheme)==="dark"?"light":"dark";R(Y).uiMode=f,Y.style.colorScheme=f},f:()=>{(document.fullscreenElement?document.exitFullscreen?.():Y.requestFullscreen?.())?.then(void 0,()=>{h.textContent="Fullscreen unavailable"})},escape:()=>{delete t.deckBlackout,B()&&$()}};oe(r,"Prev",O),r.append(u,x);for(let f of n)x.append(W("span"));oe(r,"Next",_);for(let f of["Replay R","Theme T","Grid G","HUD H","Fullscreen F"])oe(r,f,re[f.slice(-1).toLowerCase()]);e.append(r,y,m,h),t.deckReady="true",Q(se(Number(/^#(?:slide-)?(\\d+)/u.exec(o)?.[1]??1)-1,n.length-1)),i(window,"keydown",f=>{let N=f.target;if(f.defaultPrevented||f.ctrlKey||f.altKey||f.metaKey||N.closest?.("input,textarea,select,[contenteditable=true]"))return;let z=f.key.toLowerCase();if(N.closest?.("[data-pb-stage]")&&z.startsWith("arrow"))return;let c=/^[1-9]$/u.test(z)?()=>Q(Number(z)-1):Object.hasOwn(re,z)&&re[z];c&&(f.preventDefault(),c())}),i(e,"click",f=>{let N=f.target.closest(_e);!N||!B()||(f.preventDefault(),f.stopPropagation(),Q(n.indexOf(N)))},!0);let ce;return i(e,"touchstart",f=>{ce=f.target.closest(\'[data-exploring="true"]\')||f.touches.length!==1?void 0:f.touches[0]}),i(e,"touchend",f=>{let N=f.changedTouches[0];if(!ce||!N)return;let z=ce.clientX-N.clientX;ne(z)>ae(50,ne(ce.clientY-N.clientY))&&U(Math.sign(z)),ce=void 0}),()=>{d(),s();for(let f of[r,y,m,h])f.remove();for(let f of["deckReady","deckHud","deckOverview","deckBlackout"])delete t[f];for(let f of n)f.removeAttribute("aria-hidden"),delete R(f).slideActive;Z()}},sn=(e=document)=>{let n=J(e,on).filter(t=>!R(t).deckReady&&ge(t,_e)).map(an);return()=>n.forEach(t=>t())},ct=new Map,Be={kind:"percentChange"},We=e=>e.close??e.p50??e.median??e.y,Vt=/^(line|sparkline|area|step)$/u,Le=/^(candlestick|ohlc|heikinAshi)$/u,Ut=e=>e.xScale==="time"||e.xScale==="tradingTime",dt=(e,n,t)=>{let o=new Map(e.map((i,s)=>[i.id,s])),d=new Map;if(t)for(let i of J(t,"[data-viz-id],[data-pb-pt]")){let s=o.get(R(i).vizId??"")??Number(R(i).pbIndex);(!d.has(s)||i.hasAttribute("data-pb-pt"))&&d.set(s,i)}return e.map((i,s)=>{let r=d.get(s),u=m=>r?.getAttribute(m),x=(m,h)=>Number(u("data-pb-"+m)??u("c"+m)??u(m+"1")??Number(u(m)??NaN)+Number(u(h))/2),y=r?.dataset.pbTs?Number(r.dataset.pbTs):n?typeof i.x=="number"?i.x:Date.parse(i.x??i.label):void 0;return{d:i,e:s,ts:y,key:y??i.x??i.label,value:We(i),x:x("x","width"),y:x("y","height"),u:r?.closest("[data-pb-layer]")?.dataset.pbLayer??i.series??""}})},ut=(e,n)=>{let t=[],o=n.map(We),d=[...e.subPanes??[]];e.marks.some(i=>i.showVolume)&&!d.some(i=>i.type==="volume")&&d.unshift({type:"volume"});for(let i of[...e.marks,...d]){let{type:s,period:r,fast:u,slow:x}=i,y=(m,h,w=!1)=>{t.push({label:m,values:h,a:w,w:i})};if(s==="sma"&&y("SMA",at(o,r??20)),s==="ema"&&y("EMA",Ue(o,r??20)),s==="vwap"&&y("VWAP",Nt(n.map((m,h)=>{let w=o[h];return{open:w,high:m.high??w,low:m.low??w,close:w,volume:m.volume}}))),s==="bollinger"){let m=Rt(o,r,i.stdDev);for(let h of["lower","middle","upper"])y("BB "+h,m.map(w=>w[h]))}if(s==="volume"&&y("Vol",n.map(m=>m.volume??m.y),!0),s==="drawdown"&&y("DD",Pt(o),!0),s==="rsi"&&y("RSI",Ft(o,r),!0),s==="macd"){let m=Ue(o,x??26);y("MACD",Ue(o,u??12).map((h,w)=>h===null||m[w]===null?null:h-m[w]),!0)}}return t},ln=(e,n,t,o,d,i,s)=>{let{d:r,ts:u,e:x}=n,y=p=>pe(p??NaN,s),m=[],h=(p,T,A)=>{let B=W("span","pb-hud-item");A!==void 0&&(R(B).pbSign=A>0?"up":A<0?"down":"flat"),B.append(W("span","",p)," ",W("span","",T)),m.push(B)},w=u!==void 0?lt(u,u%864e5!==0):r.label;if(h("",w),!(o.marks.some(p=>p.type==="drawdown"||p.type==="rsi"||p.type==="macd")&&!o.marks.some(p=>Le.test(p.type))))if(r.open!==void 0&&r.close!==void 0&&o.marks.some(p=>Le.test(p.type))){let p=d[x-1]?.close??r.open,T=r.close-p;h("O",y(r.open)),h("H",y(r.high)),h("L",y(r.low)),h("C",y(r.close)),h("Change",st(T,s)+" ("+pe(T/ne(p)*100,Be)+")",T),r.volume!==void 0&&h("Vol",pe(r.volume,{kind:"compact"}))}else if(r.p50!==void 0)for(let p of["p10","p50","p90"])h(p,y(r[p]));else if(r.median!==void 0)h("Med",y(r.median)),h("Q1\u2013Q3",y(r.q1)+"\u2013"+y(r.q3));else if(r.target!==void 0)h("Actual",y(r.y)),h("Target",y(r.target));else if(r.row!==void 0)h(r.row+" \xD7 "+r.x+" =",y(r.y));else if(o.marks.some(p=>p.type==="treemap"))h("Weight",pe(r.size??ne(r.y))),h("Change",pe(r.change??r.y,Be),r.change??r.y);else if(r.role||o.marks.some(p=>p.type.startsWith("waterfall")))h("Delta",st(r.y,s),r.y),h("Cum",y(Lt(d)[x]?.end));else for(let p of t)p.key===n.key&&h(p.d.series??o.yLabel??"Value",y(p.value));for(let{label:p,values:T,a:A}of i)p!=="Vol"&&h(p,pe(T[x]??NaN,p==="DD"?Be:A?void 0:s));e.replaceChildren(...m)},be=(e,n)=>{for(let[t,o]of Object.entries(n))V(e,t,o)},j=(e,n,t)=>{let o=document.createElementNS(e.namespaceURI,n);return be(o,t),e.append(o),o},cn=(e,n,t,o,d,i,s,r)=>{let{left:u,right:x,top:y,bottom:m,height:h}=d,w=[...new Set(t.map(c=>c.key))],l=new Map(w.map((c,S)=>[c,S])),p=n.marks.some(c=>Le.test(c.type)||c.type==="bar"),T=(x-u)/ae(1,w.length),A=p||w.length===1?T/2:0,B=c=>{let S=typeof c=="number"&&n.xScale!=="tradingTime",C=Number(w[0]),I=S?(c-C)/(Number(w.at(-1))-C||1):l.get(c)/(w.length-1||1);return u+A+I*(x-u-2*A)},H=i.filter(c=>c.a),le=i.filter(c=>!c.a),Q=c=>s?Math.log(c):c,U=t.flatMap(c=>[c.value,c.d.high??c.value,c.d.low??c.value,...le.map(S=>S.values[c.e]??c.value)]);if(n.frames&&r?.kind!=="percentChange")for(let c of n.frames)for(let S of c.data)U.push(We(S));n.marks.some(c=>c.type==="bar")&&!s&&U.push(0);let Z=U.filter(c=>!s||c>0).map(Q),$=he(...Z),Y=ae(...Z),O=c=>m-(Q(c)-$)/(Y-$||1)*(m-y);e.replaceChildren();let _=(c,S,C,I="middle")=>{j(e,"text",{x:c,y:S,"data-viz-tick":"","text-anchor":I,fill:"var(--viz-label)"}).textContent=C};for(let c=0;c<=4;c++){let S=y+(m-y)*c/4,C=Y-(Y-$)*c/4;j(e,"line",{x1:u,x2:x,y1:S,y2:S,"data-viz-grid":""}),_(u-6,S+4,pe(s?Math.exp(C):C,r),"end")}let re=(Number(w.at(-1))-Number(w[0]))/864e5,ce=he(w.length-1,ae(1,Math.floor((x-u)/90)));for(let c=0;c<=ce;c++){let S=w[$e((w.length-1)*c/(ce||1))],C=Ut(n)?lt(Number(S),!0):"";_(se(B(S),x-24,u+24),h-8,C?re<1?C.slice(11,16):re<120?C.slice(5,10):C.slice(0,7):String(S))}for(let c of t)c.x=B(c.key),c.y=O(c.value);let f=(c,S,C,I,ee=!1)=>{let L="";for(let F of S){let D=C(F);Number.isFinite(D)&&(L+=(L?"L":"M")+F.x+","+D)}ee&&L&&(L+="L"+S.at(-1).x+","+m+"H"+S[0].x+"Z"),j(c,"path",{d:L,fill:ee?I:"none","fill-opacity":.18,stroke:I,"stroke-width":2})},N=0,z=(c,S=0)=>{let C=n.marks.indexOf(c),I=(C<0?"pane-"+H.findIndex(F=>F.w===c):"mark-"+C)+"-"+S,ee="var(--viz-"+(N++%8+1)+")";return{group:j(e,"g",{"data-pb-layer":I,"data-mark":c.type,"data-pb-step":c.step,fill:ee}),color:ee}};for(let c of n.marks)if(!i.some(S=>S.w===c))for(let[S,C]of o.entries()){if(c.series&&c.series!==C[0]?.d.series)continue;let{group:I,color:ee}=z(c,c.series?0:S),{type:L}=c;Vt.test(L)&&f(I,C,F=>F.y,ee,L==="area");for(let F of C){let{d:D,x:G,y:ie}=F,E={"data-viz-id":D.id};if((L==="dot"||L==="scatter")&&j(I,"circle",{...E,cx:G,cy:ie,r:c.radius??4}),L==="bar"){let k=s?m:O(0);j(I,"rect",{...E,x:G-T*.35,width:T*.7,y:he(ie,k),height:ne(ie-k)})}if(D.open!==void 0&&D.close!==void 0&&Le.test(L)){let k=O(D.open),de=D.close>=D.open?"var(--viz-up)":"var(--viz-down)";j(I,"line",{...E,x1:G,x2:G,y1:O(D.high),y2:O(D.low),stroke:de}),j(I,"rect",{...E,x:G-T*.3,y:he(k,ie),width:T*.6,height:ae(1,ne(k-ie)),fill:de})}}}for(let c of i){let{group:S,color:C}=z(c.w),I=E=>c.values[E.e],ee=t.map(E=>I(E)??0),L=he(0,...ee),F=ae(0,...ee),D=(h-28-m)/(H.length||1),G=m+(H.indexOf(c)+1)*D,ie=E=>{let k=I(E);return k==null?null:c.a?G-(k-L)/(F-L||1)*(D-14):O(k)};if(c.a&&_(u-6,G-D/2,c.label,"end"),c.label==="Vol")for(let E of t){let k=ie(E)??G;j(S,"rect",{x:E.x-T*.3,width:T*.6,y:k,height:G-k})}else f(S,t,ie,C)}},dn=(e,n,t,o)=>{let d=W("div","pb-playback"),i=W("span","pb-frame"),s=W("input","pb-scrubber"),r=e.length-1;be(s,{type:"range",min:0,max:r,"aria-label":"Frame"});let u=0,x=1,y=!1,m=0,h=()=>window.cancelAnimationFrame(m),w=()=>{y=!1,h(),T.textContent="Play"},l=(H,le=!1)=>{h();let Q=e[u].data;u=se(H,r);let U=e[u];s.value=String(u),i.textContent=U.label;let Z=window.performance.now(),$=Y=>{let O=se((Y-Z)*x/380,1);if(O<1){t()||o(U.data.map((_,re)=>({..._,y:_.y+((Q[re]?.y??_.y)-_.y)*(1-O)**3}))),m=window.requestAnimationFrame($);return}o(U.data),y&&u<r?l(u+1,!0):w()};le&&(y||!t())?(t()&&o(U.data),m=window.requestAnimationFrame($)):o(U.data)},p=()=>{if(y){w(),l(u);return}u===r&&l(0),y=!0,T.textContent="Pause",l(u+1,!0)},T=oe(d,"Play",p);for(let H of[-1,1]){let le=oe(d,H<0?"\u2039":"\u203A",()=>{w(),l(u+H,!0)});V(le,"aria-label",H<0?"Previous frame":"Next frame")}s.oninput=()=>{w(),l(Number(s.value))},d.append(s,i);let A=oe(d,"1x",()=>{x=3-x,A.textContent=x+"x"});n.after(d);let B=()=>{w(),u=0,s.value="0",i.textContent=e[0].label};return B(),{T:p,U:w,O:B,n:()=>{w(),d.remove()}}},un=(e,n,t)=>{let{on:o,S:d}=zt(),i=e.dataset,s=typeof t.interactive=="object"?t.interactive:{},r=e.closest(_e),u=i.pbAnimTrigger,x=n.cloneNode(!0),y=()=>n.replaceChildren(...x.cloneNode(!0).childNodes),m=ge(e,"[data-pb-stage],[data-plot-scroll]")??e,h=m.getAttribute("style"),w=m.getAttribute("tabindex"),l=m.hasAttribute("data-pb-stage");be(m,{"data-pb-stage":"",tabindex:0});let p=m===e?n:m,T=ge(e,"[data-pb-hud]"),A=T??W("div","pb-hud"),B=[...A.childNodes],H=W("div","pb-toolbar");T||p.before(A),t.interactive!==!1&&A.before(H);let[le=0,Q=0,U=640,Z=360]=n.getAttribute("viewBox")?.split(/[ ,]+/u).map(Number)??[],[$=0,Y=0,O=U,_=Z-28,re=Z]=R(n).pbPlotBox?.split(",").map(Number)??[],ce={left:$,top:Y,right:O,bottom:_,height:re},f=j(n,"g",{"data-pb-overlay":"","pointer-events":"none","aria-hidden":"true"}),N=j(f,"line",{"data-pb-crosshair":"x",y1:Y,y2:re-28}),z=j(f,"line",{"data-pb-crosshair":"y",x1:$,x2:O}),c=j(f,"circle",{"data-pb-focus-dot":"",r:4,stroke:"var(--background)"}),S=j(f,"rect",{"data-pb-brush":"",hidden:"",display:"none",y:Y,height:re-28-Y}),C=!1,I=()=>{let a=Mt(e);C=a.E,V(c,"fill",a.M)};I();let ee=new MutationObserver(I);ee.observe(document.documentElement,{attributes:!0});let L=Ut(t),F=t.data,D=dt(F,L,n),G=ut(t,F),ie=()=>[...new Set(D.map(a=>a.key))].sort((a,v)=>Number(a)-Number(v)),E=ie(),k=0,de=E.length-1,ue=t.yScale==="log",me=t.normalize??"none",te=D,xe,Se,Ge,ye=new Set,Me=i.pbSyncGroup??t.syncGroup??s.syncGroup,Ee=ct.get(Me??"")??new Set,De=a=>a.d.series??a.d.id,mt=()=>{let a=D.find(b=>De(b)===Se),v=new Map(D.map(b=>[b.d.id,De(b)]));for(let b of J(n,"[data-pb-layer],[data-viz-id]")){let{pbLayer:P,vizId:g}=b.dataset;V(b,"data-pb-hidden",!!P&&ye.has(P)),V(b,"data-pb-dimmed",!!a&&(g?v.get(g)!==Se:!!a.d.series&&a.u!==P))}},Ce=(a,v=!0)=>{xe=a;let b=a??te.at(-1),P=!!a&&s.crosshair!==!1;for(let g of[N,z,c])V(g,"display",!P&&"none");b?(P&&(be(N,{x1:b.x,x2:b.x}),be(z,{y1:b.y,y2:b.y}),be(c,{cx:b.x,cy:b.y})),ln(A,b,te,t,F,G,Ge)):A.replaceChildren();for(let g of J(n,"[data-viz-id]")){let M=R(g).vizId===a?.d.id;!M&&!R(g).pbActive||(V(g,"data-pb-active",M),V(g,"filter",M&&"brightness(1.25)"))}if(v)for(let g of Ee)g({$:e,ts:a?.ts,e:a?.e??-1,label:a?.d.label??""})},Ae=a=>te.reduce((v,b)=>!v||a(b)<a(v)?b:v,void 0),ft=({$:a,ts:v,e:b,label:P})=>{if(a===e)return;let g=v!==void 0&&L?Ae(M=>ne(M.ts-v)):te.find(M=>M.d.label===P)??Ae(M=>ne(M.e-b));Ce(b===-1?void 0:g,!1)};Me&&(ct.set(Me,Ee),Ee.add(ft));let pt=ue,bt=me,Ke=new Map,He=oe(H,"",()=>{ue=!ue,ue&&(me="none"),Ne()}),Xe=oe(H,"",()=>{me=me==="percentChange"?"none":"percentChange",ue=!1,Ne()}),yt=!1,Ne=()=>{for(let[g,M]of Ke)ve(g,k===M&&de===E.length-1);ve(He,ue),He.textContent=ue?"Linear":"Log",ve(Xe,me==="percentChange"),Xe.textContent=me==="percentChange"?"Value":"% Change",Ge=me==="percentChange"?Be:t.format??(F[0]?.open!==void 0?{kind:"currency"}:void 0);let a=new Set(E.slice(k,de+1)),v=D.filter(g=>a.has(g.key)).map(g=>({...g}));L&&v.sort((g,M)=>g.ts-M.ts);let b=[...new Set(v.map(g=>g.d.series))].map(g=>v.filter(M=>M.d.series===g));for(let g of b){let M=kt(g.map(K=>K.value),me);g.forEach((K,X)=>{K.value=M[X]})}let P=!k&&de===E.length-1&&pt===ue&&bt===me&&F===t.data;if(P)yt&&y(),v.forEach((g,M)=>{Number.isFinite(g.x)||(g.x=$+(O-$)*M/(v.length-1||1)),Number.isFinite(g.y)||(g.y=(Y+_)/2)});else if(Qe||t.marks.some(g=>Le.test(g.type)||/^(bar|dot|scatter)$/u.test(g.type)))cn(n,t,v,b,ce,G,ue,Ge);else{y();let g=v.map(fe=>fe.x),M=he(...g)-20,K=ae(...g)-M+20,X=[...n.childNodes];j(n,"svg",{viewBox:[M,0,K,Z].join(" "),preserveAspectRatio:"none"}).append(...X);for(let fe of v)fe.x=(fe.x-M)*U/K}yt=!P;for(let g of J(n,"[data-mark]")){let M=J(g,":scope > g,:scope > circle"),K=v.filter(X=>X.u===R(g).pbLayer);M.length===K.length&&M.forEach((X,fe)=>{R(X).vizId=K[fe].d.id})}n.append(f),Bt(),te=v.filter(g=>!ye.has(g.u)),mt(),Ce(void 0,!1)},we=(a,v)=>{k=se(a,E.length-1),de=se(v,E.length-1,k),Ne()},$t=Number(E.at(-1)),je=s.timeframes;if(L&&je!==!1){let a=new Date($t);for(let[v,b]of Object.entries({"1M":1,"3M":3,"6M":6,YTD:0,"1Y":12,ALL:-1})){let P=b?Date.UTC(a.getUTCFullYear(),a.getUTCMonth()-b,a.getUTCDate()):Date.UTC(a.getUTCFullYear(),0),g=b===-1?0:E.findIndex(K=>Number(K)>=P);if(b===-1?!Ke.size:g<=0||Array.isArray(je)&&!je.includes(v))continue;let M=oe(H,v,()=>we(g,E.length-1));He.before(M),Ke.set(M,g)}}let Qe=t.marks.some(a=>Vt.test(a.type));(!(s.scaleToggle??(Qe||F[0]?.open!==void 0))||F.some(a=>(a.low??We(a))<=0))&&He.remove(),(s.rebaseToggle??(Qe&&new Set(F.map(a=>a.series)).size>1))||Xe.remove();let Ze=oe(H,"Explore"),Re=oe(H,"Done");ve(Ze,!1),Re.hidden=!0;let ht=(a,v)=>{let b=qe(n);return{x:le+(a-b.left)*U/(b.width||U),y:Q+(v-b.top)*Z/(b.height||Z)}},Ie=0,gt=0,Fe=!1,Yt=Et(m,{m:Ze,s:Re,C:a=>{a&&m.focus({preventScroll:!0}),be(S,{hidden:"",display:"none"}),Re.style.display=a?"":"none"},p:a=>{let v=se($e((de-k+1)/a),E.length,2),b=se($e((k+de+1-v)/2),E.length-v);we(b,b+v-1)},v:(a,v,b)=>{let P=se(ht(a,v).x,O,$);b==="down"&&(Ie=P,gt=k,Fe=!1);let g=ne(P-Ie);g>=4&&(Fe=!0);let M=de-k;if(M<E.length-1){let X=se(gt+$e((Ie-P)*M/(O-$)),E.length-1-M);X!==k&&we(X,X+M);return}let K=he(Ie,P);if(b==="up"){if(be(S,{hidden:"",display:"none"}),Fe){let X=Ae(nt=>ne(nt.x-K)),fe=Ae(nt=>ne(nt.x-K-g));X&&fe&&X.key!==fe.key&&we(E.indexOf(X.key),E.indexOf(fe.key))}return}be(S,{x:K,width:g,hidden:!1,display:!1})}});Re.style.display="none",s.zoom===!1&&(Ze.remove(),Re.remove());let vt=a=>{Se=a&&De(a)!==Se?De(a):void 0,mt()};o(n,"pointermove",a=>{let{x:v,y:b}=ht(a.clientX,a.clientY),P=Ae(g=>ne(g.x-v)+ne(g.y-b)*1e-7);P!==xe&&Ce(P)}),o(n,"pointerleave",()=>Ce()),o(n,"click",a=>{if(Fe){Fe=!1;return}let v=a.target.closest("[data-viz-id],[data-pb-layer]");vt(te.find(b=>b.d.id===v?.dataset.vizId)??xe??te.find(b=>b.u===v?.dataset.pbLayer))});let Je=t.frames,Pe=Je&&Je.length>1&&s.playback!==!1?dn(Je,A,()=>C,a=>{F=a,D=dt(F,L),G=ut(t,F),E=ie(),we(0,E.length-1)}):void 0,xt=[];if(s.legendToggle!==!1)for(let a of J(e,"[data-viz-legend] > span[data-pb-layer]")){let v=R(a).pbLayer,b=oe(a.parentElement,"",()=>{ye.has(v)?ye.delete(v):ye.add(v),ve(b,!ye.has(v)),Ne(),tt.l(b.textContent+(ye.has(v)?" hidden":" shown"))});R(b).pbLegendBtn="",R(b).pbLayer=v,ve(b,!0),b.append(...a.childNodes),a.replaceWith(b),xt.push(()=>{a.append(...b.childNodes),b.replaceWith(a)})}let wt=()=>{Pe?.O(),F=t.data,D=dt(F,L,x),G=ut(t,F),E=ie(),Se=void 0,ye.clear();for(let a of J(e,"[data-pb-legend-btn]"))ve(a,!0);ue=pt,me=bt,we(0,E.length-1)};oe(H,"Reset",wt);let Bt=rn(e,t.steps?.length??0);o(e,"pb:step",a=>e.setStep?.(Number(a.detail?.step??a.detail)));for(let a of[e,r,window])a&&o(a,"pb:replay",v=>{v.target===a&&Ye(e)});let ze=!1;if(u==="viewport"&&typeof IntersectionObserver<"u"){let a=qe(e);ze=a.top>=window.innerHeight||a.bottom<=0}i.pbAnimState=ze||r||u==="manual"?"waiting":"play";let _t=ge(e,"[data-viz-announcer]"),ke,et=()=>{let a=r&&ge(r,"[data-slide-body]");if(a&&a.clientHeight>0&&window.innerWidth>700&&window.innerHeight>480){let v=ae(0,e.offsetHeight-m.clientHeight),b=a.clientHeight-v-28,P=ae(b,140)*U/Z;m.style.maxWidth=P+"px",m.style.marginInline="auto"}else r&&(m.style.maxWidth="")},tt=Ct(e,m,{N:et,F:a=>{a&&ze&&!r&&(ze=!1,Ye(e))},P:a=>{C=a},k:I,L:a=>{a&&!ke?(Pe?.U(),ke=[...n.childNodes],y()):!a&&ke&&(n.replaceChildren(...ke),ke=void 0)},I:()=>{wt(),Ye(e)},H:(a,v)=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(a)){let b=xe?te.indexOf(xe):a==="ArrowRight"?-1:te.length,P=a==="Home"?0:a==="End"?te.length-1:b+(a==="ArrowRight"?1:-1);Ce(te[se(P,te.length-1)]),tt.l(J(A,"[data-pb-hud-item]").map(g=>g.textContent?.trim().replace(/^C /u,"Close ")).join(", "))}else if(a==="Enter")vt(xe??te.at(-1));else if(a===" "&&Pe&&!r)Pe.T();else return;v.preventDefault()}});return Ne(),et(),r&&typeof window.requestAnimationFrame=="function"&&window.requestAnimationFrame(et),()=>{d(),ee.disconnect(),tt.n(),Yt.n(),Pe?.n(),Ee.delete(ft),Me&&!Ee.size&&ct.delete(Me),_t||ge(e,"[data-viz-announcer]")?.remove(),H.remove(),T?A.replaceChildren(...B):A.remove();for(let a of xt)a();delete e.setStep,delete e.stepCount,delete i.pbStepsActive,delete i.pbAnimState,V(m,"tabindex",w??!1),V(m,"style",h??!1),l||delete R(m).pbStage,y()}},Ot=(e=document)=>{let n=[];for(let t of J(e,It)){let o=ge(t,"[data-plot-scroll] svg,svg[data-pb-plot-box],:scope > svg"),d=ge(t,\'script[type="application/json"][data-viz-data],template[data-viz-data]\');if(!o||!d||t.setStep)continue;let i;try{i=JSON.parse(d.content?.textContent??d.textContent??"")}catch{continue}if(!Array.isArray(i?.data)||!Array.isArray(i.marks))continue;let s=i.data.length?i.data:i.frames?.[0]?.data;s?.length&&n.push(un(t,o,{...i,data:s}))}return()=>n.forEach(t=>t())},Ht=()=>{let e=document.documentElement.dataset;e.pbChartBooted||(e.pbChartBooted="true",Ot(),sn())};typeof document<"u"&&(document.readyState==="loading"?document.addEventListener("DOMContentLoaded",Ht,{once:!0}):Ht());})();';
+var PB_CHART_RUNTIME_SHA256 = "8a89af122acf615f2de33dfb1d7081ed6f00aad3087d82b52c42d6a77d16b66d";
+
 // packages/ui/src/bundler.ts
 var UI_VERSION = "1.0.0";
 var TARGETS = ["standalone", "t3-embed", "postplan"];
@@ -52459,7 +52543,7 @@ var WS = `[${PY_SPACE}]`;
 var CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*\\*/`, "g");
 var CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
 var HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
-var VIZ_VAR_RE = new RegExp("--(?:(?:chart|viz|seq|div)-\\p{Nd}|viz-(?:axis|label|grid|track)\\b)", "u");
+var VIZ_VAR_RE = new RegExp("--(?:(?:chart|viz|seq|div)-\\p{Nd}|viz-(?:axis|label|grid|track|up|down|flat|up-soft|down-soft|crosshair|annotation|up-cb|down-cb|up-cb-soft|down-cb-soft)\\b)", "u");
 var TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
 var VIZ_SLOTS = [
   VIZ_SLOT,
@@ -52612,6 +52696,8 @@ var Features = class {
   tables = false;
   meters = false;
   vizNeeded = false;
+  pbChartNeeded = false;
+  hasOtherVizBundle = false;
   customCss = [];
   themeColor = false;
   warnings = [];
@@ -52620,6 +52706,7 @@ var Features = class {
   headEnd = void 0;
   headOpen = void 0;
   htmlOpen = void 0;
+  bodyEnd = void 0;
 };
 var SPLIT_META = new RegExp(`[${PY_SPACE};,]+`);
 var parseMeta = (content) => pyStrip(content).split(SPLIT_META).flatMap((part) => {
@@ -52669,6 +52756,7 @@ var hasStampAttr = (a2) => a2.has("data-pressbed-ui") || a2.has("data-tailplan-u
 var StampFinder = class extends Parser2 {
   spans = [];
   openStyle = void 0;
+  openScript = void 0;
   start(tag2, a2, closed) {
     if (tag2 === "style") {
       if ((a2.get("id") === "tp-ui" || a2.get("id") === "pb-ui") && hasStampAttr(a2)) {
@@ -52677,12 +52765,18 @@ var StampFinder = class extends Parser2 {
       }
     } else if (tag2 === "meta" && hasStampAttr(a2)) {
       this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
+    } else if (tag2 === "script" && a2.has("data-pb-viz-bundle") && a2.get("data-pb-viz-sha256") === PB_CHART_RUNTIME_SHA256) {
+      if (closed) this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
+      else this.openScript = this.tokenStart;
     }
   }
   end(tag2) {
     if (tag2 === "style" && Predicate_exports.isNotUndefined(this.openStyle)) {
       this.spans.push({ begin: this.openStyle, end: this.tokenStart, closed: false });
       this.openStyle = void 0;
+    } else if (tag2 === "script" && Predicate_exports.isNotUndefined(this.openScript)) {
+      this.spans.push({ begin: this.openScript, end: this.tokenStart, closed: false });
+      this.openScript = void 0;
     }
   }
 };
@@ -52780,6 +52874,12 @@ var Scanner = class extends Parser2 {
       f.meters = true;
     }
     if (tag2 === "table") f.tables = true;
+    if (a2.has("data-pb-chart") || a2.has("data-pb-deck") || a2.get("data-slot") === DECK_SLOT) {
+      f.pbChartNeeded = true;
+    }
+    if (tag2 === "script" && a2.has("data-pb-viz-bundle") && a2.get("data-pb-viz-sha256") !== PB_CHART_RUNTIME_SHA256) {
+      f.hasOtherVizBundle = true;
+    }
     const slot = a2.get("data-slot");
     if (Predicate_exports.isNotUndefined(slot)) {
       f.slotCount += 1;
@@ -52859,6 +52959,9 @@ var Scanner = class extends Parser2 {
     if (tag2 === "head") {
       if (Predicate_exports.isUndefined(this.f.headEnd)) this.f.headEnd = this.tokenStart;
       this.bodyStarted = true;
+    }
+    if (tag2 === "body" && Predicate_exports.isUndefined(this.f.bodyEnd)) {
+      this.f.bodyEnd = this.tokenStart;
     }
     if (tag2 === "style") this.inStyle = false;
     for (let i = this.stack.length - 1; i >= 0; i--) {
@@ -53071,6 +53174,17 @@ var Composer = class {
         "--viz-axis:var(--muted-foreground,var(--foreground))",
         "--viz-track:color-mix(in oklab,var(--muted) 60%,var(--background))",
         "--viz-label:var(--foreground)",
+        "--viz-up:var(--success)",
+        "--viz-down:var(--destructive)",
+        "--viz-flat:var(--muted-foreground,var(--foreground))",
+        "--viz-up-soft:color-mix(in oklab,var(--background) 85%,var(--viz-up))",
+        "--viz-down-soft:color-mix(in oklab,var(--background) 85%,var(--viz-down))",
+        "--viz-crosshair:color-mix(in oklab,var(--foreground) 55%,var(--background))",
+        "--viz-annotation:var(--primary)",
+        "--viz-up-cb:var(--chart-1,var(--primary))",
+        "--viz-down-cb:var(--chart-2,var(--destructive))",
+        "--viz-up-cb-soft:color-mix(in oklab,var(--background) 85%,var(--viz-up-cb))",
+        "--viz-down-cb-soft:color-mix(in oklab,var(--background) 85%,var(--viz-down-cb))",
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
@@ -53264,7 +53378,7 @@ var run4 = (parser, html) => {
 var stripStamp = (html) => {
   const { spans } = run4(new StampFinder(), html);
   if (spans.length === 0) return html;
-  const cuts = spans.map(({ begin, end: end3, closed }) => [begin, closed ? end3 : html.indexOf(">", end3) + 1]).sort((x2, y2) => x2[0] - y2[0] || x2[1] - y2[1]);
+  const cuts = spans.map(({ begin, end: end4, closed }) => [begin, closed ? end4 : html.indexOf(">", end4) + 1]).sort((x2, y2) => x2[0] - y2[0] || x2[1] - y2[1]);
   const out2 = [];
   let at2 = 0;
   for (const [a2, b] of cuts) {
@@ -53297,7 +53411,13 @@ var bundle = (html, target = "standalone") => {
   const anchor2 = features.firstStyle ?? features.headEnd ?? features.headOpen ?? features.htmlOpen;
   const doctype = DOCTYPE_RE.exec(source);
   const at2 = anchor2 ?? (doctype === null ? 0 : doctype[0].length);
-  const stamped = source.slice(0, at2) + metas + style + source.slice(at2);
+  const injectedHead = metas + style;
+  let stamped = source.slice(0, at2) + injectedHead + source.slice(at2);
+  if (composer.rootInteractive === "viz" && features.pbChartNeeded && !features.hasOtherVizBundle) {
+    const runtimeTag = `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`;
+    const bodyAt = Predicate_exports.isNotUndefined(features.bodyEnd) ? features.bodyEnd + (features.bodyEnd >= at2 ? injectedHead.length : 0) : stamped.length;
+    stamped = stamped.slice(0, bodyAt) + runtimeTag + stamped.slice(bodyAt);
+  }
   const out2 = target === "postplan" ? flattenSingleHtml(stamped, "index.html", NO_FILES) : stamped;
   const rootAccent = composer.rootAccent;
   let uiAccent;
@@ -53597,11 +53717,11 @@ var lineOf = (text5, offset2) => {
     count3 += 1;
   return count3;
 };
-var issue = (code, message2, fix, line4) => ({
+var issue = (code, message2, fix, line5) => ({
   code,
   message: message2,
   ...fix !== void 0 && fix.length > 0 ? { fix } : {},
-  ...line4 !== void 0 ? { line: line4 } : {}
+  ...line5 !== void 0 ? { line: line5 } : {}
 });
 var groupStart = (match10, n) => match10.indices?.[n]?.[0] ?? match10.index ?? 0;
 var cssBlocks = (text5) => [...text5.matchAll(STYLE_RE)].map((m) => ({ offset: groupStart(m, 1), css: m[1] ?? "" }));
@@ -53635,7 +53755,7 @@ var checkSlots = (text5, issues) => {
   const seen2 = /* @__PURE__ */ new Set();
   const parser = new SlotParser();
   parser.parse(text5);
-  for (const [value4, line4] of parser.slots) {
+  for (const [value4, line5] of parser.slots) {
     if (value4.length === 0 || known.has(value4) || seen2.has(value4)) continue;
     seen2.add(value4);
     const hint = Option_exports.match(Option_exports.fromNullishOr(getCloseMatches(value4, sample, 1)[0]), {
@@ -53647,7 +53767,7 @@ var checkSlots = (text5, issues) => {
         "ui-unknown-slot",
         `Unknown data-slot "${value4}".${hint}`,
         "Use a slot from GET /api/ui.",
-        line4
+        line5
       )
     );
   }
@@ -53670,38 +53790,38 @@ var checkBreakpoints = (text5, issues) => {
 };
 var checkRules = (text5, issues) => {
   const flagged = /* @__PURE__ */ new Set();
-  const flag2 = (key6, code, message2, fix, line4) => {
+  const flag3 = (key6, code, message2, fix, line5) => {
     if (flagged.has(key6)) return;
     flagged.add(key6);
-    issues.push(issue(code, message2, fix, line4));
+    issues.push(issue(code, message2, fix, line5));
   };
   for (const { offset: offset2, selector: selector2, decls } of rules(text5)) {
-    const line4 = lineOf(text5, offset2);
+    const line5 = lineOf(text5, offset2);
     if (GEORGIA_RE.test(decls)) {
-      flag2(
+      flag3(
         "serif",
         "ui-serif-stack",
         "Georgia leads the font stack.",
         "Use the pack font first.",
-        line4
+        line5
       );
     }
     if (boxedContent(selector2, decls)) {
-      flag2(
+      flag3(
         "space",
         "ui-pure-space",
         "A content block has an accent stroke, border or shadow.",
         "Separate content with spacing and type. Keep table row rules and chart scales.",
-        line4
+        line5
       );
     }
     if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector2)) {
-      flag2(
+      flag3(
         "nowrap",
         "ui-nowrap-ellipsis",
         "Prose, a heading, or a cell is cut with nowrap and an ellipsis.",
         "Let the text wrap, or clamp lines with line-clamp.",
-        line4
+        line5
       );
     }
     if (CONTROL_SEL_RE.test(selector2) && !SKIP_CONTROL_RE.test(selector2)) {
@@ -53709,32 +53829,32 @@ var checkRules = (text5, issues) => {
         const value4 = Number(size9[1]);
         const px = (size9[2] ?? "").toLowerCase() === "px" ? value4 : value4 * 16;
         if (px < 16) {
-          flag2(
+          flag3(
             "input",
             "ui-input-font-size",
             "An input, select, or textarea has text smaller than 16px. iOS zooms in on focus.",
             "Set font-size to 16px or more.",
-            line4
+            line5
           );
         }
       }
     }
     if (VIEWPORT_HEIGHT_RE.test(decls)) {
-      flag2(
+      flag3(
         "vh",
         "ui-viewport-height",
         "A height of 100vh or 100dvh hides content behind the Safari bars.",
         "Use min-height with 100svh, or let content set the height.",
-        line4
+        line5
       );
     }
     if (FIXED_RE.test(decls) && BOTTOM_ZERO_RE.test(`${decls};`)) {
-      flag2(
+      flag3(
         "fixed",
         "ui-fixed-bottom",
         "A fixed element sits at bottom 0. The Safari URL pill covers it.",
         "Add padding with env(safe-area-inset-bottom) and keep a gap of 64px.",
-        line4
+        line5
       );
     }
   }
@@ -54405,13 +54525,13 @@ var pyUnquote = (text5) => {
 };
 var hasUnsafeScheme = (value4) => {
   let decoded2 = unescape(value4);
-  for (let round4 = 0; round4 < 3; round4++) {
+  for (let round5 = 0; round5 < 3; round5++) {
     const expanded = pyUnquote(decoded2);
     if (expanded === decoded2) break;
     decoded2 = expanded;
   }
-  const compact3 = decoded2.replace(CONTROL_RUN, "");
-  const match10 = SCHEME_RE.exec(compact3);
+  const compact4 = decoded2.replace(CONTROL_RUN, "");
+  const match10 = SCHEME_RE.exec(compact4);
   return match10 !== null && BLOCKED_URL_SCHEMES.has((match10[1] ?? "").toLowerCase());
 };
 var isHexChar = (ch) => /^[0-9a-fA-F]$/u.test(ch);
@@ -54473,8 +54593,8 @@ var stripCssComments = (value4) => {
     } else if (ch === '"' || ch === "'") {
       quote3 = ch;
     } else if (ch === "/" && value4.charAt(index3 + 1) === "*") {
-      const end3 = value4.indexOf("*/", index3 + 2);
-      index3 = end3 === -1 ? value4.length : end3 + 2;
+      const end4 = value4.indexOf("*/", index3 + 2);
+      index3 = end4 === -1 ? value4.length : end4 + 2;
       continue;
     }
     out2.push(value4.slice(index3, index3 + span3));
@@ -54563,16 +54683,16 @@ var parseUrlHost = (url) => {
   const hostinfo = netloc.slice(netloc.lastIndexOf("@") + 1);
   const bracket = hostinfo.indexOf("[");
   const inside3 = hostinfo.slice(bracket + 1);
-  const end3 = inside3.indexOf("]");
-  const host = bracket < 0 ? hostinfo.split(":")[0] ?? "" : inside3.slice(0, end3 < 0 ? void 0 : end3);
-  const after2 = bracket === 0 && end3 >= 0 ? inside3.slice(end3 + 1) : "";
+  const end4 = inside3.indexOf("]");
+  const host = bracket < 0 ? hostinfo.split(":")[0] ?? "" : inside3.slice(0, end4 < 0 ? void 0 : end4);
+  const after2 = bracket === 0 && end4 >= 0 ? inside3.slice(end4 + 1) : "";
   const bracketed = netloc.includes("[");
   if (bracketed !== netloc.includes("]") || bracketed && (bracket > 0 || /^[^:]/u.test(after2) || !bracketedHostOk(host)) || !checkNetloc(netloc)) {
     return void 0;
   }
   if (host === "") return { scheme: scheme2, hostname: void 0 };
-  const percent = host.indexOf("%");
-  const hostname5 = percent < 0 ? host.toLowerCase() : host.slice(0, percent).toLowerCase() + host.slice(percent);
+  const percent2 = host.indexOf("%");
+  const hostname5 = percent2 < 0 ? host.toLowerCase() : host.slice(0, percent2).toLowerCase() + host.slice(percent2);
   return { scheme: scheme2, hostname: hostname5 };
 };
 var formatBytes = (size9) => {
@@ -54634,12 +54754,12 @@ var formatIssue2 = (issue2) => {
 // packages/core/src/html-parse5.ts
 var isElement2 = (node) => "tagName" in node;
 var NAME_BREAK = /[\s/>="'<]/u;
-var nameBefore = (doc, end3) => {
-  let start = end3;
+var nameBefore = (doc, end4) => {
+  let start = end4;
   while (start > 0 && !NAME_BREAK.test(doc.charAt(start - 1))) {
     start -= 1;
   }
-  return doc.slice(start, end3).toLowerCase();
+  return doc.slice(start, end4).toLowerCase();
 };
 var locationOf = (element) => {
   const location2 = element.sourceCodeLocation;
@@ -54711,15 +54831,15 @@ var readOnce = (doc, scriptingEnabled, issues) => {
       });
     }
   }
-  const stack2 = [tree2];
-  while (stack2.length > 0) {
-    const node = stack2.pop();
+  const stack3 = [tree2];
+  while (stack3.length > 0) {
+    const node = stack3.pop();
     if (Predicate_exports.isUndefined(node)) break;
     if (isElement2(node)) {
       inspectElement(node, issues);
     }
     for (const child of childrenOf(node)) {
-      stack2.push(child);
+      stack3.push(child);
     }
   }
 };
@@ -55656,8 +55776,8 @@ var GRANT_PATTERNS = {
 };
 var normalizeGrant = (principalType, value4) => {
   const result4 = checkGrant(principalType, value4);
-  const rule2 = result4.ok ? GRANT_PATTERNS[String(principalType)] : void 0;
-  return rule2 !== void 0 && result4.ok && !rule2[0].test(result4.value) ? grantFail(rule2[1]) : requireValue(result4);
+  const rule3 = result4.ok ? GRANT_PATTERNS[String(principalType)] : void 0;
+  return rule3 !== void 0 && result4.ok && !rule3[0].test(result4.value) ? grantFail(rule3[1]) : requireValue(result4);
 };
 var GrantInput = Schema_exports.Struct({
   type: GrantType,
@@ -55929,11 +56049,11 @@ var dumps = (value4, options3 = {}) => dump(value4, options3, 0);
 var CVD_MIN_PAIR = 0.035;
 var CVD_MIN_NEIGHBOR = 0.045;
 var pyFloat = (value4) => Number.isInteger(value4) ? value4.toFixed(1) : String(value4);
-var check2 = (failures, label, fg, bg, minimum) => {
-  const ratio = contrastRatio(fg, bg);
+var check2 = (failures, label2, fg2, bg2, minimum) => {
+  const ratio = contrastRatio(fg2, bg2);
   if (ratio < minimum)
     failures.push(
-      `${label}: ${fg} on ${bg} is ${fmtFixed(ratio, 2)}:1, needs ${pyFloat(minimum)}:1`
+      `${label2}: ${fg2} on ${bg2} is ${fmtFixed(ratio, 2)}:1, needs ${pyFloat(minimum)}:1`
     );
 };
 var pyRepr = (value4) => value4.includes("'") && !value4.includes('"') ? `"${value4}"` : `'${value4.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
@@ -55944,12 +56064,22 @@ var grid = (inks, planesOf, minimum) => inks.flatMap(
 var chartColors = (tokens) => CHART_KEYS.map((key6) => tok(tokens, key6));
 var checkMode = (tokens, options3 = {}) => {
   const contrast2 = options3.contrast ?? "normal";
-  const label = options3.label ?? "";
+  const label2 = options3.label ?? "";
   const failures = [];
   const text5 = contrast2 === "more" ? MORE_TARGET : TEXT_MIN;
   for (const [key6, value4] of Object.entries(tokens)) {
-    if (!isHex(value4)) failures.push(`${label}${key6}: ${pyRepr(value4)} is not an sRGB hex color`);
+    if (!isHex(value4)) failures.push(`${label2}${key6}: ${pyRepr(value4)} is not an sRGB hex color`);
   }
+  const financePairs = Object.hasOwn(tokens, "viz-up") ? [
+    ...grid(["viz-up"], () => ["background", "card", "viz-up-soft"], text5),
+    ...grid(["viz-down"], () => ["background", "card", "viz-down-soft"], text5),
+    ...grid(["viz-flat", "viz-annotation"], () => ["background", "card"], text5),
+    ...grid(["viz-crosshair"], () => ["background", "card"], EDGE_MIN),
+    ...Object.hasOwn(tokens, "viz-up-cb") ? [
+      ...grid(["viz-up-cb"], () => ["background", "card", "viz-up-cb-soft"], text5),
+      ...grid(["viz-down-cb"], () => ["background", "card", "viz-down-cb-soft"], text5)
+    ] : []
+  ] : [];
   const pairs2 = [
     ...grid(
       ["foreground", "muted-foreground", "heading"],
@@ -55966,10 +56096,11 @@ var checkMode = (tokens, options3 = {}) => {
     ),
     ...grid(["primary-edge"], () => ["background", "card"], EDGE_MIN),
     ...grid(STATUS_KEYS, (key6) => ["background", "card", `${key6}-surface`], text5),
-    ...grid(CHART_KEYS, () => ["background", "card"], EDGE_MIN)
+    ...grid(CHART_KEYS, () => ["background", "card"], EDGE_MIN),
+    ...financePairs
   ];
   for (const [name, ink, plane, minimum] of pairs2)
-    check2(failures, `${label}${name}`, tok(tokens, ink), tok(tokens, plane), minimum);
+    check2(failures, `${label2}${name}`, tok(tokens, ink), tok(tokens, plane), minimum);
   return failures;
 };
 var minOf = (values5) => values5.reduce((a2, b) => b < a2 ? b : a2, Infinity);
@@ -55979,17 +56110,17 @@ var cvdReport = (colors3) => ["normal", ...CVD_KINDS].map((kind) => {
   const neighbors = sim.slice(1).map((b, i) => deltaE(sim[i] ?? "", b));
   return [kind, { pair: minOf(pairs2), neighbor: minOf(neighbors) }];
 });
-var checkCvd = (colors3, label = "") => {
+var checkCvd = (colors3, label2 = "") => {
   const failures = [];
   for (const [kind, values5] of cvdReport(colors3)) {
     if (values5.pair < CVD_MIN_PAIR) {
       failures.push(
-        `${label}${kind}: closest pair is ${fmtFixed(values5.pair, 3)}, needs ${CVD_MIN_PAIR}`
+        `${label2}${kind}: closest pair is ${fmtFixed(values5.pair, 3)}, needs ${CVD_MIN_PAIR}`
       );
     }
     if (values5.neighbor < CVD_MIN_NEIGHBOR) {
       failures.push(
-        `${label}${kind}: closest neighbors are ${fmtFixed(values5.neighbor, 3)}, needs ${CVD_MIN_NEIGHBOR}`
+        `${label2}${kind}: closest neighbors are ${fmtFixed(values5.neighbor, 3)}, needs ${CVD_MIN_NEIGHBOR}`
       );
     }
   }
@@ -56017,9 +56148,13 @@ var validateAll = () => {
       }
       for (const viz of Object.keys(vizSets())) {
         const tokens = modeTokens(kind, ident, mode2, { viz });
-        const label = `${kind}:${ident}:${mode2}:${viz}:`;
-        failures.push(...checkMode(tokens, { label }));
-        failures.push(...checkCvd(chartColors(tokens), label));
+        const label2 = `${kind}:${ident}:${mode2}:${viz}:`;
+        failures.push(...checkMode(tokens, { label: label2 }));
+        failures.push(...checkCvd(chartColors(tokens), label2));
+        if (viz !== "monochrome" && !(kind === "surface" && ident === "wire")) {
+          const cbPair = [tok(tokens, "viz-up-cb"), tok(tokens, "viz-down-cb")];
+          failures.push(...checkCvd(cbPair, `${label2}finance-cb:`));
+        }
       }
     }
   }
@@ -56139,10 +56274,10 @@ var niceScale = (low, high) => {
   for (const multiple of [1, 2, 2.5, 5, 10, 20]) {
     const step3 = multiple * magnitude;
     const start = Math.floor(min10 / step3);
-    const end3 = Math.ceil(max9 / step3);
-    if (end3 - start > 4 || !Number.isFinite(end3 - start)) continue;
+    const end4 = Math.ceil(max9 / step3);
+    if (end4 - start > 4 || !Number.isFinite(end4 - start)) continue;
     const ticks2 = Array.from(
-      { length: Math.max(2, end3 - start) + 1 },
+      { length: Math.max(2, end4 - start) + 1 },
       (_, i) => Number(((start + i) * step3).toPrecision(Math.max(14, String(Math.abs(start + i)).length)))
     );
     return { min: ticks2[0] ?? min10, max: ticks2.at(-1) ?? max9, ticks: ticks2 };
@@ -56155,9 +56290,9 @@ var tickText = (n) => {
   const scientific = n.toExponential().replace("e+", "e");
   return scientific.length < plain2.length ? scientific : plain2;
 };
-var axisTicks = (ticks2, title2) => {
+var axisTicks = (ticks2, title3) => {
   const labels2 = ticks2.map(tickText);
-  if (labels2.every((label) => label.length <= 6)) return { labels: labels2, title: title2 };
+  if (labels2.every((label2) => label2.length <= 6)) return { labels: labels2, title: title3 };
   const origin = ticks2[0] ?? 0;
   const span3 = (ticks2.at(-1) ?? origin) - origin;
   const offset2 = Math.abs(origin) > span3 ? origin : 0;
@@ -56166,7 +56301,7 @@ var axisTicks = (ticks2, title2) => {
     (t) => offset2 === 0 || Math.abs(t) < 1e-6 ? t - offset2 : Number((t - offset2).toFixed(places))
   );
   const factor = deltas.some((n) => tickText(n).length > 6) && span3 > 0 ? 10 ** Math.floor(Math.log10(span3)) : 1;
-  const relative3 = offset2 === 0 ? title2 : `${title2} ${offset2 < 0 ? "+" : "\u2212"} ${Math.abs(offset2)}`.trim();
+  const relative3 = offset2 === 0 ? title3 : `${title3} ${offset2 < 0 ? "+" : "\u2212"} ${Math.abs(offset2)}`.trim();
   return {
     labels: deltas.map((n) => tickText(Number((n / factor).toPrecision(12)))),
     title: factor === 1 ? relative3 : `${relative3} (\xD7${tickText(factor)})`
@@ -56989,32 +57124,32 @@ function entering() {
   return !this.__axis;
 }
 function axis(orient, scale) {
-  var tickArguments = [], tickValues = null, tickFormat2 = null, tickSizeInner = 6, tickSizeOuter = 6, tickPadding = 3, offset2 = typeof window !== "undefined" && window.devicePixelRatio > 1 ? 0 : 0.5, k2 = orient === top || orient === left ? -1 : 1, x2 = orient === left || orient === right ? "x" : "y", transform7 = orient === top || orient === bottom ? translateX : translateY;
+  var tickArguments = [], tickValues = null, tickFormat2 = null, tickSizeInner = 6, tickSizeOuter = 6, tickPadding = 3, offset2 = typeof window !== "undefined" && window.devicePixelRatio > 1 ? 0 : 0.5, k2 = orient === top || orient === left ? -1 : 1, x2 = orient === left || orient === right ? "x" : "y", transform8 = orient === top || orient === bottom ? translateX : translateY;
   function axis2(context3) {
-    var values5 = tickValues == null ? scale.ticks ? scale.ticks.apply(scale, tickArguments) : scale.domain() : tickValues, format12 = tickFormat2 == null ? scale.tickFormat ? scale.tickFormat.apply(scale, tickArguments) : identity3 : tickFormat2, spacing = Math.max(tickSizeInner, 0) + tickPadding, range7 = scale.range(), range0 = +range7[0] + offset2, range1 = +range7[range7.length - 1] + offset2, position = (scale.bandwidth ? center : number4)(scale.copy(), offset2), selection2 = context3.selection ? context3.selection() : context3, path2 = selection2.selectAll(".domain").data([null]), tick2 = selection2.selectAll(".tick").data(values5, scale).order(), tickExit = tick2.exit(), tickEnter = tick2.enter().append("g").attr("class", "tick"), line4 = tick2.select("line"), text5 = tick2.select("text");
+    var values5 = tickValues == null ? scale.ticks ? scale.ticks.apply(scale, tickArguments) : scale.domain() : tickValues, format12 = tickFormat2 == null ? scale.tickFormat ? scale.tickFormat.apply(scale, tickArguments) : identity3 : tickFormat2, spacing = Math.max(tickSizeInner, 0) + tickPadding, range7 = scale.range(), range0 = +range7[0] + offset2, range1 = +range7[range7.length - 1] + offset2, position = (scale.bandwidth ? center : number4)(scale.copy(), offset2), selection2 = context3.selection ? context3.selection() : context3, path2 = selection2.selectAll(".domain").data([null]), tick3 = selection2.selectAll(".tick").data(values5, scale).order(), tickExit = tick3.exit(), tickEnter = tick3.enter().append("g").attr("class", "tick"), line5 = tick3.select("line"), text5 = tick3.select("text");
     path2 = path2.merge(path2.enter().insert("path", ".tick").attr("class", "domain").attr("stroke", "currentColor"));
-    tick2 = tick2.merge(tickEnter);
-    line4 = line4.merge(tickEnter.append("line").attr("stroke", "currentColor").attr(x2 + "2", k2 * tickSizeInner));
+    tick3 = tick3.merge(tickEnter);
+    line5 = line5.merge(tickEnter.append("line").attr("stroke", "currentColor").attr(x2 + "2", k2 * tickSizeInner));
     text5 = text5.merge(tickEnter.append("text").attr("fill", "currentColor").attr(x2, k2 * spacing).attr("dy", orient === top ? "0em" : orient === bottom ? "0.71em" : "0.32em"));
     if (context3 !== selection2) {
       path2 = path2.transition(context3);
-      tick2 = tick2.transition(context3);
-      line4 = line4.transition(context3);
+      tick3 = tick3.transition(context3);
+      line5 = line5.transition(context3);
       text5 = text5.transition(context3);
       tickExit = tickExit.transition(context3).attr("opacity", epsilon).attr("transform", function(d) {
-        return isFinite(d = position(d)) ? transform7(d + offset2) : this.getAttribute("transform");
+        return isFinite(d = position(d)) ? transform8(d + offset2) : this.getAttribute("transform");
       });
       tickEnter.attr("opacity", epsilon).attr("transform", function(d) {
         var p = this.parentNode.__axis;
-        return transform7((p && isFinite(p = p(d)) ? p : position(d)) + offset2);
+        return transform8((p && isFinite(p = p(d)) ? p : position(d)) + offset2);
       });
     }
     tickExit.remove();
     path2.attr("d", orient === left || orient === right ? tickSizeOuter ? "M" + k2 * tickSizeOuter + "," + range0 + "H" + offset2 + "V" + range1 + "H" + k2 * tickSizeOuter : "M" + offset2 + "," + range0 + "V" + range1 : tickSizeOuter ? "M" + range0 + "," + k2 * tickSizeOuter + "V" + offset2 + "H" + range1 + "V" + k2 * tickSizeOuter : "M" + range0 + "," + offset2 + "H" + range1);
-    tick2.attr("opacity", 1).attr("transform", function(d) {
-      return transform7(position(d) + offset2);
+    tick3.attr("opacity", 1).attr("transform", function(d) {
+      return transform8(position(d) + offset2);
     });
-    line4.attr(x2 + "2", k2 * tickSizeInner);
+    line5.attr(x2 + "2", k2 * tickSizeInner);
     text5.attr(x2, k2 * spacing).text(format12);
     selection2.filter(entering).attr("fill", "none").attr("font-size", 10).attr("font-family", "sans-serif").attr("text-anchor", orient === right ? "start" : orient === left ? "end" : "middle");
     selection2.each(function() {
@@ -57093,11 +57228,11 @@ function selector(selector2) {
     return this.querySelector(selector2);
   };
 }
-function selection_select(select3) {
-  if (typeof select3 !== "function") select3 = selector(select3);
+function selection_select(select4) {
+  if (typeof select4 !== "function") select4 = selector(select4);
   for (var groups = this._groups, m = groups.length, subgroups = new Array(m), j = 0; j < m; ++j) {
     for (var group5 = groups[j], n = group5.length, subgroup = subgroups[j] = new Array(n), node, subnode, i = 0; i < n; ++i) {
-      if ((node = group5[i]) && (subnode = select3.call(node, node.__data__, i, group5))) {
+      if ((node = group5[i]) && (subnode = select4.call(node, node.__data__, i, group5))) {
         if ("__data__" in node) subnode.__data__ = node.__data__;
         subgroup[i] = subnode;
       }
@@ -57116,18 +57251,18 @@ function selectorAll(selector2) {
     return this.querySelectorAll(selector2);
   };
 }
-function arrayAll(select3) {
+function arrayAll(select4) {
   return function() {
-    return array3(select3.apply(this, arguments));
+    return array3(select4.apply(this, arguments));
   };
 }
-function selection_selectAll(select3) {
-  if (typeof select3 === "function") select3 = arrayAll(select3);
-  else select3 = selectorAll(select3);
+function selection_selectAll(select4) {
+  if (typeof select4 === "function") select4 = arrayAll(select4);
+  else select4 = selectorAll(select4);
   for (var groups = this._groups, m = groups.length, subgroups = [], parents = [], j = 0; j < m; ++j) {
     for (var group5 = groups[j], n = group5.length, node, i = 0; i < n; ++i) {
       if (node = group5[i]) {
-        subgroups.push(select3.call(node, node.__data__, i, group5));
+        subgroups.push(select4.call(node, node.__data__, i, group5));
         parents.push(node);
       }
     }
@@ -57583,9 +57718,9 @@ function constantNull() {
   return null;
 }
 function selection_insert(name, before2) {
-  var create3 = typeof name === "function" ? name : creator(name), select3 = before2 == null ? constantNull : typeof before2 === "function" ? before2 : selector(before2);
+  var create3 = typeof name === "function" ? name : creator(name), select4 = before2 == null ? constantNull : typeof before2 === "function" ? before2 : selector(before2);
   return this.select(function() {
-    return this.insertBefore(create3.apply(this, arguments), select3.apply(this, arguments) || null);
+    return this.insertBefore(create3.apply(this, arguments), select4.apply(this, arguments) || null);
   });
 }
 function remove9() {
@@ -57794,8 +57929,8 @@ function pointer(event, node) {
       return [point3.x, point3.y];
     }
     if (node.getBoundingClientRect) {
-      var rect2 = node.getBoundingClientRect();
-      return [event.clientX - rect2.left - node.clientLeft, event.clientY - rect2.top - node.clientTop];
+      var rect3 = node.getBoundingClientRect();
+      return [event.clientX - rect3.left - node.clientLeft, event.clientY - rect3.top - node.clientTop];
     }
   }
   return [event.pageX, event.pageY];
@@ -58329,8 +58464,8 @@ function nogamma(a2, b) {
 }
 var rgb2 = (function rgbGamma(y2) {
   var color3 = gamma(y2);
-  function rgb3(start, end3) {
-    var r = color3((start = rgb(start)).r, (end3 = rgb(end3)).r), g = color3(start.g, end3.g), b = color3(start.b, end3.b), opacity2 = nogamma(start.opacity, end3.opacity);
+  function rgb3(start, end4) {
+    var r = color3((start = rgb(start)).r, (end4 = rgb(end4)).r), g = color3(start.g, end4.g), b = color3(start.b, end4.b), opacity2 = nogamma(start.opacity, end4.opacity);
     return function(t) {
       start.r = r(t);
       start.g = g(t);
@@ -58595,8 +58730,8 @@ var zoom = (function zoomRho(rho, rho2, rho4) {
   return zoom2;
 })(Math.SQRT2, 2, 4);
 function hsl2(hue) {
-  return function(start, end3) {
-    var h = hue((start = hsl(start)).h, (end3 = hsl(end3)).h), s2 = nogamma(start.s, end3.s), l = nogamma(start.l, end3.l), opacity2 = nogamma(start.opacity, end3.opacity);
+  return function(start, end4) {
+    var h = hue((start = hsl(start)).h, (end4 = hsl(end4)).h), s2 = nogamma(start.s, end4.s), l = nogamma(start.l, end4.l), opacity2 = nogamma(start.opacity, end4.opacity);
     return function(t) {
       start.h = h(t);
       start.s = s2(t);
@@ -58608,8 +58743,8 @@ function hsl2(hue) {
 }
 var hsl_default = hsl2(hue$1);
 var hslLong = hsl2(nogamma);
-function lab2(start, end3) {
-  var l = nogamma((start = lab(start)).l, (end3 = lab(end3)).l), a2 = nogamma(start.a, end3.a), b = nogamma(start.b, end3.b), opacity2 = nogamma(start.opacity, end3.opacity);
+function lab2(start, end4) {
+  var l = nogamma((start = lab(start)).l, (end4 = lab(end4)).l), a2 = nogamma(start.a, end4.a), b = nogamma(start.b, end4.b), opacity2 = nogamma(start.opacity, end4.opacity);
   return function(t) {
     start.l = l(t);
     start.a = a2(t);
@@ -58619,8 +58754,8 @@ function lab2(start, end3) {
   };
 }
 function hcl2(hue) {
-  return function(start, end3) {
-    var h = hue((start = hcl(start)).h, (end3 = hcl(end3)).h), c3 = nogamma(start.c, end3.c), l = nogamma(start.l, end3.l), opacity2 = nogamma(start.opacity, end3.opacity);
+  return function(start, end4) {
+    var h = hue((start = hcl(start)).h, (end4 = hcl(end4)).h), c3 = nogamma(start.c, end4.c), l = nogamma(start.l, end4.l), opacity2 = nogamma(start.opacity, end4.opacity);
     return function(t) {
       start.h = h(t);
       start.c = c3(t);
@@ -58635,8 +58770,8 @@ var hclLong = hcl2(nogamma);
 function cubehelix2(hue) {
   return (function cubehelixGamma(y2) {
     y2 = +y2;
-    function cubehelix4(start, end3) {
-      var h = hue((start = cubehelix(start)).h, (end3 = cubehelix(end3)).h), s2 = nogamma(start.s, end3.s), l = nogamma(start.l, end3.l), opacity2 = nogamma(start.opacity, end3.opacity);
+    function cubehelix4(start, end4) {
+      var h = hue((start = cubehelix(start)).h, (end4 = cubehelix(end4)).h), s2 = nogamma(start.s, end4.s), l = nogamma(start.l, end4.l), opacity2 = nogamma(start.opacity, end4.opacity);
       return function(t) {
         start.h = h(t);
         start.s = s2(t);
@@ -58904,14 +59039,14 @@ function identity5(x2) {
 var map16 = Array.prototype.map;
 var prefixes = ["y", "z", "a", "f", "p", "n", "\xB5", "m", "", "k", "M", "G", "T", "P", "E", "Z", "Y"];
 function formatLocale(locale3) {
-  var group5 = locale3.grouping === void 0 || locale3.thousands === void 0 ? identity5 : formatGroup(map16.call(locale3.grouping, Number), locale3.thousands + ""), currencyPrefix = locale3.currency === void 0 ? "" : locale3.currency[0] + "", currencySuffix = locale3.currency === void 0 ? "" : locale3.currency[1] + "", decimal = locale3.decimal === void 0 ? "." : locale3.decimal + "", numerals = locale3.numerals === void 0 ? identity5 : formatNumerals(map16.call(locale3.numerals, String)), percent = locale3.percent === void 0 ? "%" : locale3.percent + "", minus = locale3.minus === void 0 ? "\u2212" : locale3.minus + "", nan = locale3.nan === void 0 ? "NaN" : locale3.nan + "";
+  var group5 = locale3.grouping === void 0 || locale3.thousands === void 0 ? identity5 : formatGroup(map16.call(locale3.grouping, Number), locale3.thousands + ""), currencyPrefix = locale3.currency === void 0 ? "" : locale3.currency[0] + "", currencySuffix = locale3.currency === void 0 ? "" : locale3.currency[1] + "", decimal = locale3.decimal === void 0 ? "." : locale3.decimal + "", numerals = locale3.numerals === void 0 ? identity5 : formatNumerals(map16.call(locale3.numerals, String)), percent2 = locale3.percent === void 0 ? "%" : locale3.percent + "", minus = locale3.minus === void 0 ? "\u2212" : locale3.minus + "", nan = locale3.nan === void 0 ? "NaN" : locale3.nan + "";
   function newFormat(specifier, options3) {
     specifier = formatSpecifier(specifier);
     var fill = specifier.fill, align = specifier.align, sign4 = specifier.sign, symbol5 = specifier.symbol, zero6 = specifier.zero, width3 = specifier.width, comma = specifier.comma, precision = specifier.precision, trim4 = specifier.trim, type = specifier.type;
     if (type === "n") comma = true, type = "g";
     else if (!formatTypes[type]) precision === void 0 && (precision = 12), trim4 = true, type = "g";
     if (zero6 || fill === "0" && align === "=") zero6 = true, fill = "0", align = "=";
-    var prefix = (options3 && options3.prefix !== void 0 ? options3.prefix : "") + (symbol5 === "$" ? currencyPrefix : symbol5 === "#" && /[boxX]/.test(type) ? "0" + type.toLowerCase() : ""), suffix = (symbol5 === "$" ? currencySuffix : /[%p]/.test(type) ? percent : "") + (options3 && options3.suffix !== void 0 ? options3.suffix : "");
+    var prefix = (options3 && options3.prefix !== void 0 ? options3.prefix : "") + (symbol5 === "$" ? currencyPrefix : symbol5 === "#" && /[boxX]/.test(type) ? "0" + type.toLowerCase() : ""), suffix = (symbol5 === "$" ? currencySuffix : /[%p]/.test(type) ? percent2 : "") + (options3 && options3.suffix !== void 0 ? options3.suffix : "");
     var formatType = formatTypes[type], maybeSuffix = /[defgprs%]/.test(type);
     precision = precision === void 0 ? 6 : /[gprs]/.test(type) ? Math.max(1, Math.min(21, precision)) : Math.max(0, Math.min(20, precision));
     function format12(value4) {
@@ -59176,18 +59311,18 @@ function rotation(rotate2) {
   };
   return forward;
 }
-function circleStream(stream2, radius2, delta, direction, t03, t13) {
+function circleStream(stream2, radius2, delta, direction2, t03, t13) {
   if (!delta) return;
-  var cosRadius = cos(radius2), sinRadius = sin(radius2), step3 = direction * delta;
+  var cosRadius = cos(radius2), sinRadius = sin(radius2), step3 = direction2 * delta;
   if (t03 == null) {
-    t03 = radius2 + direction * tau2;
+    t03 = radius2 + direction2 * tau2;
     t13 = radius2 - step3 / 2;
   } else {
     t03 = circleRadius(cosRadius, t03);
     t13 = circleRadius(cosRadius, t13);
-    if (direction > 0 ? t03 < t13 : t03 > t13) t03 += direction * tau2;
+    if (direction2 > 0 ? t03 < t13 : t03 > t13) t03 += direction2 * tau2;
   }
-  for (var point3, t = t03; direction > 0 ? t > t13 : t < t13; t -= step3) {
+  for (var point3, t = t03; direction2 > 0 ? t > t13 : t < t13; t -= step3) {
     point3 = spherical([cosRadius, -sinRadius * cos(t), -sinRadius * sin(t)]);
     stream2.point(point3[0], point3[1]);
   }
@@ -59199,13 +59334,13 @@ function circleRadius(cosRadius, point3) {
   return ((-point3[2] < 0 ? -radius2 : radius2) + tau2 - epsilon4) % tau2;
 }
 function clipBuffer() {
-  var lines2 = [], line4;
+  var lines2 = [], line5;
   return {
     point: function(x2, y2, m) {
-      line4.push([x2, y2, m]);
+      line5.push([x2, y2, m]);
     },
     lineStart: function() {
-      lines2.push(line4 = []);
+      lines2.push(line5 = []);
     },
     lineEnd: noop,
     rejoin: function() {
@@ -59214,7 +59349,7 @@ function clipBuffer() {
     result: function() {
       var result4 = lines2;
       lines2 = [];
-      line4 = null;
+      line5 = null;
       return result4;
     }
   };
@@ -59329,7 +59464,7 @@ function polygonContains(polygon, point3) {
 }
 function clip(pointVisible, clipLine2, interpolate, start) {
   return function(sink) {
-    var line4 = clipLine2(sink), ringBuffer = clipBuffer(), ringSink = clipLine2(ringBuffer), polygonStarted = false, polygon, segments2, ring;
+    var line5 = clipLine2(sink), ringBuffer = clipBuffer(), ringSink = clipLine2(ringBuffer), polygonStarted = false, polygon, segments2, ring;
     var clip2 = {
       point: point3,
       lineStart,
@@ -59371,15 +59506,15 @@ function clip(pointVisible, clipLine2, interpolate, start) {
       if (pointVisible(lambda2, phi)) sink.point(lambda2, phi);
     }
     function pointLine(lambda2, phi) {
-      line4.point(lambda2, phi);
+      line5.point(lambda2, phi);
     }
     function lineStart() {
       clip2.point = pointLine;
-      line4.lineStart();
+      line5.lineStart();
     }
     function lineEnd() {
       clip2.point = point3;
-      line4.lineEnd();
+      line5.lineEnd();
     }
     function pointRing(lambda2, phi) {
       ring.push([lambda2, phi]);
@@ -59470,10 +59605,10 @@ function clipAntimeridianIntersect(lambda0, phi0, lambda1, phi1) {
   var cosPhi0, cosPhi1, sinLambda0Lambda1 = sin(lambda0 - lambda1);
   return abs3(sinLambda0Lambda1) > epsilon4 ? atan((sin(phi0) * (cosPhi1 = cos(phi1)) * sin(lambda1) - sin(phi1) * (cosPhi0 = cos(phi0)) * sin(lambda0)) / (cosPhi0 * cosPhi1 * sinLambda0Lambda1)) : (phi0 + phi1) / 2;
 }
-function clipAntimeridianInterpolate(from, to, direction, stream2) {
+function clipAntimeridianInterpolate(from, to, direction2, stream2) {
   var phi;
   if (from == null) {
-    phi = direction * halfPi;
+    phi = direction2 * halfPi;
     stream2.point(-pi2, phi);
     stream2.point(0, phi);
     stream2.point(pi2, phi);
@@ -59485,7 +59620,7 @@ function clipAntimeridianInterpolate(from, to, direction, stream2) {
     stream2.point(-pi2, phi);
   } else if (abs3(from[0] - to[0]) > epsilon4) {
     var lambda2 = from[0] < to[0] ? pi2 : -pi2;
-    phi = direction * lambda2 / 2;
+    phi = direction2 * lambda2 / 2;
     stream2.point(-lambda2, phi);
     stream2.point(0, phi);
     stream2.point(lambda2, phi);
@@ -59495,8 +59630,8 @@ function clipAntimeridianInterpolate(from, to, direction, stream2) {
 }
 function clipCircle(radius2) {
   var cr = cos(radius2), delta = 2 * radians3, smallRadius = cr > 0, notHemisphere = abs3(cr) > epsilon4;
-  function interpolate(from, to, direction, stream2) {
-    circleStream(stream2, radius2, delta, direction, from, to);
+  function interpolate(from, to, direction2, stream2) {
+    circleStream(stream2, radius2, delta, direction2, from, to);
   }
   function visible(lambda2, phi) {
     return cos(lambda2) * cos(phi) > cr;
@@ -59645,18 +59780,18 @@ function clipRectangle(x02, y02, x12, y12) {
   function visible(x2, y2) {
     return x02 <= x2 && x2 <= x12 && y02 <= y2 && y2 <= y12;
   }
-  function interpolate(from, to, direction, stream2) {
+  function interpolate(from, to, direction2, stream2) {
     var a2 = 0, a1 = 0;
-    if (from == null || (a2 = corner(from, direction)) !== (a1 = corner(to, direction)) || comparePoint(from, to) < 0 ^ direction > 0) {
+    if (from == null || (a2 = corner(from, direction2)) !== (a1 = corner(to, direction2)) || comparePoint(from, to) < 0 ^ direction2 > 0) {
       do
         stream2.point(a2 === 0 || a2 === 3 ? x02 : x12, a2 > 1 ? y12 : y02);
-      while ((a2 = (a2 + direction + 4) % 4) !== a1);
+      while ((a2 = (a2 + direction2 + 4) % 4) !== a1);
     } else {
       stream2.point(to[0], to[1]);
     }
   }
-  function corner(p, direction) {
-    return abs3(p[0] - x02) < epsilon4 ? direction > 0 ? 0 : 3 : abs3(p[0] - x12) < epsilon4 ? direction > 0 ? 2 : 1 : abs3(p[1] - y02) < epsilon4 ? direction > 0 ? 1 : 0 : direction > 0 ? 3 : 2;
+  function corner(p, direction2) {
+    return abs3(p[0] - x02) < epsilon4 ? direction2 > 0 ? 0 : 3 : abs3(p[0] - x12) < epsilon4 ? direction2 > 0 ? 2 : 1 : abs3(p[1] - y02) < epsilon4 ? direction2 > 0 ? 1 : 0 : direction2 > 0 ? 3 : 2;
   }
   function compareIntersection2(a2, b) {
     return comparePoint(a2.x, b.x);
@@ -60158,9 +60293,9 @@ function fit(projection3, fitBounds, object2) {
   if (clip2 != null) projection3.clipExtent(clip2);
   return projection3;
 }
-function fitExtent(projection3, extent3, object2) {
+function fitExtent(projection3, extent4, object2) {
   return fit(projection3, function(b) {
-    var w = extent3[1][0] - extent3[0][0], h = extent3[1][1] - extent3[0][1], k2 = Math.min(w / (b[1][0] - b[0][0]), h / (b[1][1] - b[0][1])), x2 = +extent3[0][0] + (w - k2 * (b[1][0] + b[0][0])) / 2, y2 = +extent3[0][1] + (h - k2 * (b[1][1] + b[0][1])) / 2;
+    var w = extent4[1][0] - extent4[0][0], h = extent4[1][1] - extent4[0][1], k2 = Math.min(w / (b[1][0] - b[0][0]), h / (b[1][1] - b[0][1])), x2 = +extent4[0][0] + (w - k2 * (b[1][0] + b[0][0])) / 2, y2 = +extent4[0][1] + (h - k2 * (b[1][1] + b[0][1])) / 2;
     projection3.scale(150 * k2).translate([x2, y2]);
   }, object2);
 }
@@ -60268,28 +60403,28 @@ function transformRotate(rotate2) {
   });
 }
 function scaleTranslate(k2, dx, dy, sx, sy) {
-  function transform7(x2, y2) {
+  function transform8(x2, y2) {
     x2 *= sx;
     y2 *= sy;
     return [dx + k2 * x2, dy - k2 * y2];
   }
-  transform7.invert = function(x2, y2) {
+  transform8.invert = function(x2, y2) {
     return [(x2 - dx) / k2 * sx, (dy - y2) / k2 * sy];
   };
-  return transform7;
+  return transform8;
 }
 function scaleTranslateRotate(k2, dx, dy, sx, sy, alpha) {
   if (!alpha) return scaleTranslate(k2, dx, dy, sx, sy);
   var cosAlpha = cos(alpha), sinAlpha = sin(alpha), a2 = cosAlpha * k2, b = sinAlpha * k2, ai = cosAlpha / k2, bi = sinAlpha / k2, ci = (sinAlpha * dy - cosAlpha * dx) / k2, fi = (sinAlpha * dx + cosAlpha * dy) / k2;
-  function transform7(x2, y2) {
+  function transform8(x2, y2) {
     x2 *= sx;
     y2 *= sy;
     return [a2 * x2 - b * y2 + dx, dy - b * x2 - a2 * y2];
   }
-  transform7.invert = function(x2, y2) {
+  transform8.invert = function(x2, y2) {
     return [sx * (ai * x2 - bi * y2 + ci), sy * (fi - bi * x2 - ai * y2)];
   };
-  return transform7;
+  return transform8;
 }
 function projection(project2) {
   return projectionMutator(function() {
@@ -60344,8 +60479,8 @@ function projectionMutator(projectAt) {
   projection3.precision = function(_) {
     return arguments.length ? (projectResample = resample(projectTransform, delta2 = _ * _), reset2()) : sqrt(delta2);
   };
-  projection3.fitExtent = function(extent3, object2) {
-    return fitExtent(projection3, extent3, object2);
+  projection3.fitExtent = function(extent4, object2) {
+    return fitExtent(projection3, extent4, object2);
   };
   projection3.fitSize = function(size9, object2) {
     return fitSize(projection3, size9, object2);
@@ -60357,9 +60492,9 @@ function projectionMutator(projectAt) {
     return fitHeight(projection3, height, object2);
   };
   function recenter() {
-    var center2 = scaleTranslateRotate(k2, 0, 0, sx, sy, alpha).apply(null, project2(lambda2, phi)), transform7 = scaleTranslateRotate(k2, x2 - center2[0], y2 - center2[1], sx, sy, alpha);
+    var center2 = scaleTranslateRotate(k2, 0, 0, sx, sy, alpha).apply(null, project2(lambda2, phi)), transform8 = scaleTranslateRotate(k2, x2 - center2[0], y2 - center2[1], sx, sy, alpha);
     rotate2 = rotateRadians(deltaLambda, deltaPhi, deltaGamma);
-    projectTransform = compose4(project2, transform7);
+    projectTransform = compose4(project2, transform8);
     projectRotateTransform = compose4(rotate2, projectTransform);
     projectResample = resample(projectTransform, delta2);
     return reset2();
@@ -60475,8 +60610,8 @@ function albersUsa() {
     hawaiiPoint = hawaii.translate([x2 - 0.205 * k2, y2 + 0.212 * k2]).clipExtent([[x2 - 0.214 * k2 + epsilon4, y2 + 0.166 * k2 + epsilon4], [x2 - 0.115 * k2 - epsilon4, y2 + 0.234 * k2 - epsilon4]]).stream(pointStream);
     return reset2();
   };
-  albersUsa2.fitExtent = function(extent3, object2) {
-    return fitExtent(albersUsa2, extent3, object2);
+  albersUsa2.fitExtent = function(extent4, object2) {
+    return fitExtent(albersUsa2, extent4, object2);
   };
   albersUsa2.fitSize = function(size9, object2) {
     return fitSize(albersUsa2, size9, object2);
@@ -60703,25 +60838,25 @@ function transverseMercator() {
 var t02 = /* @__PURE__ */ new Date();
 var t12 = /* @__PURE__ */ new Date();
 function timeInterval(floori, offseti, count3, field2) {
-  function interval2(date3) {
+  function interval3(date3) {
     return floori(date3 = arguments.length === 0 ? /* @__PURE__ */ new Date() : /* @__PURE__ */ new Date(+date3)), date3;
   }
-  interval2.floor = (date3) => {
+  interval3.floor = (date3) => {
     return floori(date3 = /* @__PURE__ */ new Date(+date3)), date3;
   };
-  interval2.ceil = (date3) => {
+  interval3.ceil = (date3) => {
     return floori(date3 = new Date(date3 - 1)), offseti(date3, 1), floori(date3), date3;
   };
-  interval2.round = (date3) => {
-    const d0 = interval2(date3), d1 = interval2.ceil(date3);
+  interval3.round = (date3) => {
+    const d0 = interval3(date3), d1 = interval3.ceil(date3);
     return date3 - d0 < d1 - date3 ? d0 : d1;
   };
-  interval2.offset = (date3, step3) => {
+  interval3.offset = (date3, step3) => {
     return offseti(date3 = /* @__PURE__ */ new Date(+date3), step3 == null ? 1 : Math.floor(step3)), date3;
   };
-  interval2.range = (start, stop, step3) => {
+  interval3.range = (start, stop, step3) => {
     const range7 = [];
-    start = interval2.ceil(start);
+    start = interval3.ceil(start);
     step3 = step3 == null ? 1 : Math.floor(step3);
     if (!(start < stop) || !(step3 > 0)) return range7;
     let previous;
@@ -60730,7 +60865,7 @@ function timeInterval(floori, offseti, count3, field2) {
     while (previous < start && start < stop);
     return range7;
   };
-  interval2.filter = (test) => {
+  interval3.filter = (test) => {
     return timeInterval((date3) => {
       if (date3 >= date3) while (floori(date3), !test(date3)) date3.setTime(date3 - 1);
     }, (date3, step3) => {
@@ -60747,23 +60882,23 @@ function timeInterval(floori, offseti, count3, field2) {
     });
   };
   if (count3) {
-    interval2.count = (start, end3) => {
-      t02.setTime(+start), t12.setTime(+end3);
+    interval3.count = (start, end4) => {
+      t02.setTime(+start), t12.setTime(+end4);
       floori(t02), floori(t12);
       return Math.floor(count3(t02, t12));
     };
-    interval2.every = (step3) => {
+    interval3.every = (step3) => {
       step3 = Math.floor(step3);
-      return !isFinite(step3) || !(step3 > 0) ? null : !(step3 > 1) ? interval2 : interval2.filter(field2 ? (d) => field2(d) % step3 === 0 : (d) => interval2.count(0, d) % step3 === 0);
+      return !isFinite(step3) || !(step3 > 0) ? null : !(step3 > 1) ? interval3 : interval3.filter(field2 ? (d) => field2(d) % step3 === 0 : (d) => interval3.count(0, d) % step3 === 0);
     };
   }
-  return interval2;
+  return interval3;
 }
 var millisecond = timeInterval(() => {
 }, (date3, step3) => {
   date3.setTime(+date3 + step3);
-}, (start, end3) => {
-  return end3 - start;
+}, (start, end4) => {
+  return end4 - start;
 });
 millisecond.every = (k2) => {
   k2 = Math.floor(k2);
@@ -60773,8 +60908,8 @@ millisecond.every = (k2) => {
     date3.setTime(Math.floor(date3 / k2) * k2);
   }, (date3, step3) => {
     date3.setTime(+date3 + step3 * k2);
-  }, (start, end3) => {
-    return (end3 - start) / k2;
+  }, (start, end4) => {
+    return (end4 - start) / k2;
   });
 };
 var milliseconds = millisecond.range;
@@ -60789,8 +60924,8 @@ var second = timeInterval((date3) => {
   date3.setTime(date3 - date3.getMilliseconds());
 }, (date3, step3) => {
   date3.setTime(+date3 + step3 * durationSecond);
-}, (start, end3) => {
-  return (end3 - start) / durationSecond;
+}, (start, end4) => {
+  return (end4 - start) / durationSecond;
 }, (date3) => {
   return date3.getUTCSeconds();
 });
@@ -60799,8 +60934,8 @@ var timeMinute = timeInterval((date3) => {
   date3.setTime(date3 - date3.getMilliseconds() - date3.getSeconds() * durationSecond);
 }, (date3, step3) => {
   date3.setTime(+date3 + step3 * durationMinute);
-}, (start, end3) => {
-  return (end3 - start) / durationMinute;
+}, (start, end4) => {
+  return (end4 - start) / durationMinute;
 }, (date3) => {
   return date3.getMinutes();
 });
@@ -60809,8 +60944,8 @@ var utcMinute = timeInterval((date3) => {
   date3.setUTCSeconds(0, 0);
 }, (date3, step3) => {
   date3.setTime(+date3 + step3 * durationMinute);
-}, (start, end3) => {
-  return (end3 - start) / durationMinute;
+}, (start, end4) => {
+  return (end4 - start) / durationMinute;
 }, (date3) => {
   return date3.getUTCMinutes();
 });
@@ -60819,8 +60954,8 @@ var timeHour = timeInterval((date3) => {
   date3.setTime(date3 - date3.getMilliseconds() - date3.getSeconds() * durationSecond - date3.getMinutes() * durationMinute);
 }, (date3, step3) => {
   date3.setTime(+date3 + step3 * durationHour);
-}, (start, end3) => {
-  return (end3 - start) / durationHour;
+}, (start, end4) => {
+  return (end4 - start) / durationHour;
 }, (date3) => {
   return date3.getHours();
 });
@@ -60829,8 +60964,8 @@ var utcHour = timeInterval((date3) => {
   date3.setUTCMinutes(0, 0, 0);
 }, (date3, step3) => {
   date3.setTime(+date3 + step3 * durationHour);
-}, (start, end3) => {
-  return (end3 - start) / durationHour;
+}, (start, end4) => {
+  return (end4 - start) / durationHour;
 }, (date3) => {
   return date3.getUTCHours();
 });
@@ -60838,7 +60973,7 @@ var utcHours = utcHour.range;
 var timeDay = timeInterval(
   (date3) => date3.setHours(0, 0, 0, 0),
   (date3, step3) => date3.setDate(date3.getDate() + step3),
-  (start, end3) => (end3 - start - (end3.getTimezoneOffset() - start.getTimezoneOffset()) * durationMinute) / durationDay,
+  (start, end4) => (end4 - start - (end4.getTimezoneOffset() - start.getTimezoneOffset()) * durationMinute) / durationDay,
   (date3) => date3.getDate() - 1
 );
 var timeDays = timeDay.range;
@@ -60846,8 +60981,8 @@ var utcDay = timeInterval((date3) => {
   date3.setUTCHours(0, 0, 0, 0);
 }, (date3, step3) => {
   date3.setUTCDate(date3.getUTCDate() + step3);
-}, (start, end3) => {
-  return (end3 - start) / durationDay;
+}, (start, end4) => {
+  return (end4 - start) / durationDay;
 }, (date3) => {
   return date3.getUTCDate() - 1;
 });
@@ -60856,8 +60991,8 @@ var unixDay = timeInterval((date3) => {
   date3.setUTCHours(0, 0, 0, 0);
 }, (date3, step3) => {
   date3.setUTCDate(date3.getUTCDate() + step3);
-}, (start, end3) => {
-  return (end3 - start) / durationDay;
+}, (start, end4) => {
+  return (end4 - start) / durationDay;
 }, (date3) => {
   return Math.floor(date3 / durationDay);
 });
@@ -60868,8 +61003,8 @@ function timeWeekday(i) {
     date3.setHours(0, 0, 0, 0);
   }, (date3, step3) => {
     date3.setDate(date3.getDate() + step3 * 7);
-  }, (start, end3) => {
-    return (end3 - start - (end3.getTimezoneOffset() - start.getTimezoneOffset()) * durationMinute) / durationWeek;
+  }, (start, end4) => {
+    return (end4 - start - (end4.getTimezoneOffset() - start.getTimezoneOffset()) * durationMinute) / durationWeek;
   });
 }
 var timeSunday = timeWeekday(0);
@@ -60892,8 +61027,8 @@ function utcWeekday(i) {
     date3.setUTCHours(0, 0, 0, 0);
   }, (date3, step3) => {
     date3.setUTCDate(date3.getUTCDate() + step3 * 7);
-  }, (start, end3) => {
-    return (end3 - start) / durationWeek;
+  }, (start, end4) => {
+    return (end4 - start) / durationWeek;
   });
 }
 var utcSunday = utcWeekday(0);
@@ -60915,8 +61050,8 @@ var timeMonth = timeInterval((date3) => {
   date3.setHours(0, 0, 0, 0);
 }, (date3, step3) => {
   date3.setMonth(date3.getMonth() + step3);
-}, (start, end3) => {
-  return end3.getMonth() - start.getMonth() + (end3.getFullYear() - start.getFullYear()) * 12;
+}, (start, end4) => {
+  return end4.getMonth() - start.getMonth() + (end4.getFullYear() - start.getFullYear()) * 12;
 }, (date3) => {
   return date3.getMonth();
 });
@@ -60926,8 +61061,8 @@ var utcMonth = timeInterval((date3) => {
   date3.setUTCHours(0, 0, 0, 0);
 }, (date3, step3) => {
   date3.setUTCMonth(date3.getUTCMonth() + step3);
-}, (start, end3) => {
-  return end3.getUTCMonth() - start.getUTCMonth() + (end3.getUTCFullYear() - start.getUTCFullYear()) * 12;
+}, (start, end4) => {
+  return end4.getUTCMonth() - start.getUTCMonth() + (end4.getUTCFullYear() - start.getUTCFullYear()) * 12;
 }, (date3) => {
   return date3.getUTCMonth();
 });
@@ -60937,8 +61072,8 @@ var timeYear = timeInterval((date3) => {
   date3.setHours(0, 0, 0, 0);
 }, (date3, step3) => {
   date3.setFullYear(date3.getFullYear() + step3);
-}, (start, end3) => {
-  return end3.getFullYear() - start.getFullYear();
+}, (start, end4) => {
+  return end4.getFullYear() - start.getFullYear();
 }, (date3) => {
   return date3.getFullYear();
 });
@@ -60957,8 +61092,8 @@ var utcYear = timeInterval((date3) => {
   date3.setUTCHours(0, 0, 0, 0);
 }, (date3, step3) => {
   date3.setUTCFullYear(date3.getUTCFullYear() + step3);
-}, (start, end3) => {
-  return end3.getUTCFullYear() - start.getUTCFullYear();
+}, (start, end4) => {
+  return end4.getUTCFullYear() - start.getUTCFullYear();
 }, (date3) => {
   return date3.getUTCFullYear();
 });
@@ -60996,8 +61131,8 @@ function ticker(year, month, week, day, hour, minute) {
   function ticks2(start, stop, count3) {
     const reverse3 = stop < start;
     if (reverse3) [start, stop] = [stop, start];
-    const interval2 = count3 && typeof count3.range === "function" ? count3 : tickInterval(start, stop, count3);
-    const ticks3 = interval2 ? interval2.range(start, +stop + 1) : [];
+    const interval3 = count3 && typeof count3.range === "function" ? count3 : tickInterval(start, stop, count3);
+    const ticks3 = interval3 ? interval3.range(start, +stop + 1) : [];
     return reverse3 ? ticks3.reverse() : ticks3;
   }
   function tickInterval(start, stop, count3) {
@@ -61652,15 +61787,15 @@ function ordinal() {
   return scale;
 }
 function band() {
-  var scale = ordinal().unknown(void 0), domain2 = scale.domain, ordinalRange2 = scale.range, r0 = 0, r1 = 1, step3, bandwidth, round4 = false, paddingInner = 0, paddingOuter = 0, align = 0.5;
+  var scale = ordinal().unknown(void 0), domain2 = scale.domain, ordinalRange2 = scale.range, r0 = 0, r1 = 1, step3, bandwidth, round5 = false, paddingInner = 0, paddingOuter = 0, align = 0.5;
   delete scale.unknown;
   function rescale() {
     var n = domain2().length, reverse3 = r1 < r0, start = reverse3 ? r1 : r0, stop = reverse3 ? r0 : r1;
     step3 = (stop - start) / Math.max(1, n - paddingInner + paddingOuter * 2);
-    if (round4) step3 = Math.floor(step3);
+    if (round5) step3 = Math.floor(step3);
     start += (stop - start - step3 * (n - paddingInner)) * align;
     bandwidth = step3 * (1 - paddingInner);
-    if (round4) start = Math.round(start), bandwidth = Math.round(bandwidth);
+    if (round5) start = Math.round(start), bandwidth = Math.round(bandwidth);
     var values5 = range5(n).map(function(i) {
       return start + step3 * i;
     });
@@ -61673,7 +61808,7 @@ function band() {
     return arguments.length ? ([r0, r1] = _, r0 = +r0, r1 = +r1, rescale()) : [r0, r1];
   };
   scale.rangeRound = function(_) {
-    return [r0, r1] = _, r0 = +r0, r1 = +r1, round4 = true, rescale();
+    return [r0, r1] = _, r0 = +r0, r1 = +r1, round5 = true, rescale();
   };
   scale.bandwidth = function() {
     return bandwidth;
@@ -61682,7 +61817,7 @@ function band() {
     return step3;
   };
   scale.round = function(_) {
-    return arguments.length ? (round4 = !!_, rescale()) : round4;
+    return arguments.length ? (round5 = !!_, rescale()) : round5;
   };
   scale.padding = function(_) {
     return arguments.length ? (paddingInner = Math.min(1, paddingOuter = +_), rescale()) : paddingInner;
@@ -61697,7 +61832,7 @@ function band() {
     return arguments.length ? (align = Math.max(0, Math.min(1, _)), rescale()) : align;
   };
   scale.copy = function() {
-    return band(domain2(), [r0, r1]).round(round4).paddingInner(paddingInner).paddingOuter(paddingOuter).align(align);
+    return band(domain2(), [r0, r1]).round(round5).paddingInner(paddingInner).paddingOuter(paddingOuter).align(align);
   };
   return initRange.apply(rescale(), arguments);
 }
@@ -61765,19 +61900,19 @@ function copy$1(source, target) {
   return target.domain(source.domain()).range(source.range()).interpolate(source.interpolate()).clamp(source.clamp()).unknown(source.unknown());
 }
 function transformer$2() {
-  var domain2 = unit, range7 = unit, interpolate$1 = value3, transform7, untransform, unknown2, clamp5 = identity$12, piecewise2, output, input;
+  var domain2 = unit, range7 = unit, interpolate$1 = value3, transform8, untransform, unknown2, clamp6 = identity$12, piecewise2, output, input;
   function rescale() {
     var n = Math.min(domain2.length, range7.length);
-    if (clamp5 !== identity$12) clamp5 = clamper(domain2[0], domain2[n - 1]);
+    if (clamp6 !== identity$12) clamp6 = clamper(domain2[0], domain2[n - 1]);
     piecewise2 = n > 2 ? polymap : bimap;
     output = input = null;
     return scale;
   }
   function scale(x2) {
-    return x2 == null || isNaN(x2 = +x2) ? unknown2 : (output || (output = piecewise2(domain2.map(transform7), range7, interpolate$1)))(transform7(clamp5(x2)));
+    return x2 == null || isNaN(x2 = +x2) ? unknown2 : (output || (output = piecewise2(domain2.map(transform8), range7, interpolate$1)))(transform8(clamp6(x2)));
   }
   scale.invert = function(y2) {
-    return clamp5(untransform((input || (input = piecewise2(range7, domain2.map(transform7), number5)))(y2)));
+    return clamp6(untransform((input || (input = piecewise2(range7, domain2.map(transform8), number5)))(y2)));
   };
   scale.domain = function(_) {
     return arguments.length ? (domain2 = Array.from(_, number$1), rescale()) : domain2.slice();
@@ -61789,7 +61924,7 @@ function transformer$2() {
     return range7 = Array.from(_), interpolate$1 = round2, rescale();
   };
   scale.clamp = function(_) {
-    return arguments.length ? (clamp5 = _ ? true : identity$12, rescale()) : clamp5 !== identity$12;
+    return arguments.length ? (clamp6 = _ ? true : identity$12, rescale()) : clamp6 !== identity$12;
   };
   scale.interpolate = function(_) {
     return arguments.length ? (interpolate$1 = _, rescale()) : interpolate$1;
@@ -61798,7 +61933,7 @@ function transformer$2() {
     return arguments.length ? (unknown2 = _, scale) : unknown2;
   };
   return function(t, u) {
-    transform7 = t, untransform = u;
+    transform8 = t, untransform = u;
     return rescale();
   };
 }
@@ -61901,15 +62036,15 @@ function identity6(domain2) {
   domain2 = arguments.length ? Array.from(domain2, number$1) : [0, 1];
   return linearish(scale);
 }
-function nice(domain2, interval2) {
+function nice(domain2, interval3) {
   domain2 = domain2.slice();
   var i0 = 0, i1 = domain2.length - 1, x02 = domain2[i0], x12 = domain2[i1], t;
   if (x12 < x02) {
     t = i0, i0 = i1, i1 = t;
     t = x02, x02 = x12, x12 = t;
   }
-  domain2[i0] = interval2.floor(x02);
-  domain2[i1] = interval2.ceil(x12);
+  domain2[i0] = interval3.floor(x02);
+  domain2[i1] = interval3.ceil(x12);
   return domain2;
 }
 function transformLog(x2) {
@@ -61936,8 +62071,8 @@ function logp(base) {
 function reflect(f) {
   return (x2, k2) => -f(-x2, k2);
 }
-function loggish(transform7) {
-  const scale = transform7(transformLog, transformExp);
+function loggish(transform8) {
+  const scale = transform8(transformLog, transformExp);
   const domain2 = scale.domain;
   let base = 10;
   let logs;
@@ -61946,9 +62081,9 @@ function loggish(transform7) {
     logs = logp(base), pows = powp(base);
     if (domain2()[0] < 0) {
       logs = reflect(logs), pows = reflect(pows);
-      transform7(transformLogn, transformExpn);
+      transform8(transformLogn, transformExpn);
     } else {
-      transform7(transformLog, transformExp);
+      transform8(transformLog, transformExp);
     }
     return scale;
   }
@@ -62033,10 +62168,10 @@ function transformSymexp(c3) {
     return Math.sign(x2) * Math.expm1(Math.abs(x2)) * c3;
   };
 }
-function symlogish(transform7) {
-  var c3 = 1, scale = transform7(transformSymlog(c3), transformSymexp(c3));
+function symlogish(transform8) {
+  var c3 = 1, scale = transform8(transformSymlog(c3), transformSymexp(c3));
   scale.constant = function(_) {
-    return arguments.length ? transform7(transformSymlog(c3 = +_), transformSymexp(c3)) : c3;
+    return arguments.length ? transform8(transformSymlog(c3 = +_), transformSymexp(c3)) : c3;
   };
   return linearish(scale);
 }
@@ -62058,10 +62193,10 @@ function transformSqrt(x2) {
 function transformSquare(x2) {
   return x2 < 0 ? -x2 * x2 : x2 * x2;
 }
-function powish(transform7) {
-  var scale = transform7(identity$12, identity$12), exponent2 = 1;
+function powish(transform8) {
+  var scale = transform8(identity$12, identity$12), exponent2 = 1;
   function rescale() {
-    return exponent2 === 1 ? transform7(identity$12, identity$12) : exponent2 === 0.5 ? transform7(transformSqrt, transformSquare) : transform7(transformPow(exponent2), transformPow(1 / exponent2));
+    return exponent2 === 1 ? transform8(identity$12, identity$12) : exponent2 === 0.5 ? transform8(transformSqrt, transformSquare) : transform8(transformPow(exponent2), transformPow(1 / exponent2));
   }
   scale.exponent = function(_) {
     return arguments.length ? (exponent2 = +_, rescale()) : exponent2;
@@ -62156,17 +62291,17 @@ function calendar(ticks2, tickInterval, year, month, week, day, hour, minute, se
   scale.domain = function(_) {
     return arguments.length ? domain2(Array.from(_, number6)) : domain2().map(date2);
   };
-  scale.ticks = function(interval2) {
+  scale.ticks = function(interval3) {
     var d = domain2();
-    return ticks2(d[0], d[d.length - 1], interval2 == null ? 10 : interval2);
+    return ticks2(d[0], d[d.length - 1], interval3 == null ? 10 : interval3);
   };
   scale.tickFormat = function(count3, specifier) {
     return specifier == null ? tickFormat2 : format12(specifier);
   };
-  scale.nice = function(interval2) {
+  scale.nice = function(interval3) {
     var d = domain2();
-    if (!interval2 || typeof interval2.range !== "function") interval2 = tickInterval(d[0], d[d.length - 1], interval2 == null ? 10 : interval2);
-    return interval2 ? domain2(nice(d, interval2)) : scale;
+    if (!interval3 || typeof interval3.range !== "function") interval3 = tickInterval(d[0], d[d.length - 1], interval3 == null ? 10 : interval3);
+    return interval3 ? domain2(nice(d, interval3)) : scale;
   };
   scale.copy = function() {
     return copy$1(scale, calendar(ticks2, tickInterval, year, month, week, day, hour, minute, second3, format12));
@@ -62183,15 +62318,15 @@ function copy5(source, target) {
   return target.domain(source.domain()).interpolator(source.interpolator()).clamp(source.clamp()).unknown(source.unknown());
 }
 function transformer2() {
-  var x02 = 0, x12 = 0.5, x2 = 1, s2 = 1, t03, t13, t22, k10, k21, interpolator = identity$12, transform7, clamp5 = false, unknown2;
+  var x02 = 0, x12 = 0.5, x2 = 1, s2 = 1, t03, t13, t22, k10, k21, interpolator = identity$12, transform8, clamp6 = false, unknown2;
   function scale(x3) {
-    return x3 == null || isNaN(x3 = +x3) ? unknown2 : (x3 = 0.5 + ((x3 = +transform7(x3)) - t13) * (s2 * x3 < s2 * t13 ? k10 : k21), interpolator(clamp5 ? Math.max(0, Math.min(1, x3)) : x3));
+    return x3 == null || isNaN(x3 = +x3) ? unknown2 : (x3 = 0.5 + ((x3 = +transform8(x3)) - t13) * (s2 * x3 < s2 * t13 ? k10 : k21), interpolator(clamp6 ? Math.max(0, Math.min(1, x3)) : x3));
   }
   scale.domain = function(_) {
-    return arguments.length ? ([x02, x12, x2] = _, t03 = transform7(x02 = +x02), t13 = transform7(x12 = +x12), t22 = transform7(x2 = +x2), k10 = t03 === t13 ? 0 : 0.5 / (t13 - t03), k21 = t13 === t22 ? 0 : 0.5 / (t22 - t13), s2 = t13 < t03 ? -1 : 1, scale) : [x02, x12, x2];
+    return arguments.length ? ([x02, x12, x2] = _, t03 = transform8(x02 = +x02), t13 = transform8(x12 = +x12), t22 = transform8(x2 = +x2), k10 = t03 === t13 ? 0 : 0.5 / (t13 - t03), k21 = t13 === t22 ? 0 : 0.5 / (t22 - t13), s2 = t13 < t03 ? -1 : 1, scale) : [x02, x12, x2];
   };
   scale.clamp = function(_) {
-    return arguments.length ? (clamp5 = !!_, scale) : clamp5;
+    return arguments.length ? (clamp6 = !!_, scale) : clamp6;
   };
   scale.interpolator = function(_) {
     return arguments.length ? (interpolator = _, scale) : interpolator;
@@ -62208,7 +62343,7 @@ function transformer2() {
     return arguments.length ? (unknown2 = _, scale) : unknown2;
   };
   return function(t) {
-    transform7 = t, t03 = t(x02), t13 = t(x12), t22 = t(x2), k10 = t03 === t13 ? 0 : 0.5 / (t13 - t03), k21 = t13 === t22 ? 0 : 0.5 / (t22 - t13), s2 = t13 < t03 ? -1 : 1;
+    transform8 = t, t03 = t(x02), t13 = t(x12), t22 = t(x2), k10 = t03 === t13 ? 0 : 0.5 / (t13 - t03), k21 = t13 === t22 ? 0 : 0.5 / (t22 - t13), s2 = t13 < t03 ? -1 : 1;
     return scale;
   };
 }
@@ -62665,12 +62800,12 @@ function y(p) {
   return p[1];
 }
 function line(x$1, y$1) {
-  var defined2 = constant4(true), context3 = null, curve = curveLinear, output = null, path2 = withPath(line4);
+  var defined2 = constant4(true), context3 = null, curve2 = curveLinear, output = null, path2 = withPath(line5);
   x$1 = typeof x$1 === "function" ? x$1 : x$1 === void 0 ? x : constant4(x$1);
   y$1 = typeof y$1 === "function" ? y$1 : y$1 === void 0 ? y : constant4(y$1);
-  function line4(data) {
+  function line5(data) {
     var i, n = (data = array4(data)).length, d, defined0 = false, buffer4;
-    if (context3 == null) output = curve(buffer4 = path2());
+    if (context3 == null) output = curve2(buffer4 = path2());
     for (i = 0; i <= n; ++i) {
       if (!(i < n && defined2(d = data[i], i, data)) === defined0) {
         if (defined0 = !defined0) output.lineStart();
@@ -62680,31 +62815,31 @@ function line(x$1, y$1) {
     }
     if (buffer4) return output = null, buffer4 + "" || null;
   }
-  line4.x = function(_) {
-    return arguments.length ? (x$1 = typeof _ === "function" ? _ : constant4(+_), line4) : x$1;
+  line5.x = function(_) {
+    return arguments.length ? (x$1 = typeof _ === "function" ? _ : constant4(+_), line5) : x$1;
   };
-  line4.y = function(_) {
-    return arguments.length ? (y$1 = typeof _ === "function" ? _ : constant4(+_), line4) : y$1;
+  line5.y = function(_) {
+    return arguments.length ? (y$1 = typeof _ === "function" ? _ : constant4(+_), line5) : y$1;
   };
-  line4.defined = function(_) {
-    return arguments.length ? (defined2 = typeof _ === "function" ? _ : constant4(!!_), line4) : defined2;
+  line5.defined = function(_) {
+    return arguments.length ? (defined2 = typeof _ === "function" ? _ : constant4(!!_), line5) : defined2;
   };
-  line4.curve = function(_) {
-    return arguments.length ? (curve = _, context3 != null && (output = curve(context3)), line4) : curve;
+  line5.curve = function(_) {
+    return arguments.length ? (curve2 = _, context3 != null && (output = curve2(context3)), line5) : curve2;
   };
-  line4.context = function(_) {
-    return arguments.length ? (_ == null ? context3 = output = null : output = curve(context3 = _), line4) : context3;
+  line5.context = function(_) {
+    return arguments.length ? (_ == null ? context3 = output = null : output = curve2(context3 = _), line5) : context3;
   };
-  return line4;
+  return line5;
 }
 function area(x02, y02, y12) {
-  var x12 = null, defined2 = constant4(true), context3 = null, curve = curveLinear, output = null, path2 = withPath(area2);
+  var x12 = null, defined2 = constant4(true), context3 = null, curve2 = curveLinear, output = null, path2 = withPath(area2);
   x02 = typeof x02 === "function" ? x02 : x02 === void 0 ? x : constant4(+x02);
   y02 = typeof y02 === "function" ? y02 : y02 === void 0 ? constant4(0) : constant4(+y02);
   y12 = typeof y12 === "function" ? y12 : y12 === void 0 ? y : constant4(+y12);
   function area2(data) {
     var i, j, k2, n = (data = array4(data)).length, d, defined0 = false, buffer4, x0z = new Array(n), y0z = new Array(n);
-    if (context3 == null) output = curve(buffer4 = path2());
+    if (context3 == null) output = curve2(buffer4 = path2());
     for (i = 0; i <= n; ++i) {
       if (!(i < n && defined2(d = data[i], i, data)) === defined0) {
         if (defined0 = !defined0) {
@@ -62729,7 +62864,7 @@ function area(x02, y02, y12) {
     if (buffer4) return output = null, buffer4 + "" || null;
   }
   function arealine() {
-    return line().defined(defined2).curve(curve).context(context3);
+    return line().defined(defined2).curve(curve2).context(context3);
   }
   area2.x = function(_) {
     return arguments.length ? (x02 = typeof _ === "function" ? _ : constant4(+_), x12 = null, area2) : x02;
@@ -62762,16 +62897,16 @@ function area(x02, y02, y12) {
     return arguments.length ? (defined2 = typeof _ === "function" ? _ : constant4(!!_), area2) : defined2;
   };
   area2.curve = function(_) {
-    return arguments.length ? (curve = _, context3 != null && (output = curve(context3)), area2) : curve;
+    return arguments.length ? (curve2 = _, context3 != null && (output = curve2(context3)), area2) : curve2;
   };
   area2.context = function(_) {
-    return arguments.length ? (_ == null ? context3 = output = null : output = curve(context3 = _), area2) : context3;
+    return arguments.length ? (_ == null ? context3 = output = null : output = curve2(context3 = _), area2) : context3;
   };
   return area2;
 }
 var curveRadialLinear = curveRadial(curveLinear);
-function Radial(curve) {
-  this._curve = curve;
+function Radial(curve2) {
+  this._curve = curve2;
 }
 Radial.prototype = {
   areaStart: function() {
@@ -62790,11 +62925,11 @@ Radial.prototype = {
     this._curve.point(r * Math.sin(a2), r * -Math.cos(a2));
   }
 };
-function curveRadial(curve) {
+function curveRadial(curve2) {
   function radial(context3) {
-    return new Radial(curve(context3));
+    return new Radial(curve2(context3));
   }
-  radial._curve = curve;
+  radial._curve = curve2;
   return radial;
 }
 var Bump = class {
@@ -63983,13 +64118,13 @@ var utcIntervals = /* @__PURE__ */ new Map([
 ]);
 var intervalDuration = /* @__PURE__ */ Symbol("intervalDuration");
 var intervalType = /* @__PURE__ */ Symbol("intervalType");
-for (const [name, interval2] of timeIntervals) {
-  interval2[intervalDuration] = durations.get(name);
-  interval2[intervalType] = "time";
+for (const [name, interval3] of timeIntervals) {
+  interval3[intervalDuration] = durations.get(name);
+  interval3[intervalType] = "time";
 }
-for (const [name, interval2] of utcIntervals) {
-  interval2[intervalDuration] = durations.get(name);
-  interval2[intervalType] = "utc";
+for (const [name, interval3] of utcIntervals) {
+  interval3[intervalDuration] = durations.get(name);
+  interval3[intervalType] = "utc";
 }
 var utcFormatIntervals = [
   ["year", utcYear, "utc"],
@@ -64038,9 +64173,9 @@ function parseTimeInterval(input) {
       period *= 6;
       break;
   }
-  let interval2 = utcIntervals.get(name);
-  if (!interval2) throw new Error(`unknown interval: ${input}`);
-  if (period > 1 && !interval2.every) throw new Error(`non-periodic interval: ${name}`);
+  let interval3 = utcIntervals.get(name);
+  if (!interval3) throw new Error(`unknown interval: ${input}`);
+  if (period > 1 && !interval3.every) throw new Error(`non-periodic interval: ${name}`);
   return [name, period];
 }
 function timeInterval2(input) {
@@ -64050,21 +64185,21 @@ function utcInterval(input) {
   return asInterval(parseTimeInterval(input), "utc");
 }
 function asInterval([name, period], type) {
-  let interval2 = (type === "time" ? timeIntervals : utcIntervals).get(name);
+  let interval3 = (type === "time" ? timeIntervals : utcIntervals).get(name);
   if (period > 1) {
-    interval2 = interval2.every(period);
-    interval2[intervalDuration] = durations.get(name) * period;
-    interval2[intervalType] = type;
+    interval3 = interval3.every(period);
+    interval3[intervalDuration] = durations.get(name) * period;
+    interval3[intervalType] = type;
   }
-  return interval2;
+  return interval3;
 }
-function generalizeTimeInterval(interval2, n) {
+function generalizeTimeInterval(interval3, n) {
   if (!(n > 1)) return;
-  const duration2 = interval2[intervalDuration];
+  const duration2 = interval3[intervalDuration];
   if (!tickIntervals.some(([, d]) => d === duration2)) return;
   if (duration2 % durationDay2 === 0 && durationDay2 < duration2 && duration2 < durationMonth2) return;
   const [i] = tickIntervals[bisector(([, step3]) => Math.log(step3)).center(tickIntervals, Math.log(duration2 * n))];
-  return (interval2[intervalType] === "time" ? timeInterval2 : utcInterval)(i);
+  return (interval3[intervalType] === "time" ? timeInterval2 : utcInterval)(i);
 }
 function formatTimeInterval(name, type, anchor2) {
   const format12 = type === "time" ? timeFormat : utcFormat;
@@ -64105,10 +64240,10 @@ function getFormatIntervals(type) {
 function inferTimeFormat(type, dates, anchor2) {
   const step3 = max8(pairs(dates, (a2, b) => Math.abs(b - a2)));
   if (step3 < 1e3) return formatTimeInterval("millisecond", "utc", anchor2);
-  for (const [name, interval2, intervalType2, maxStep] of getFormatIntervals(type)) {
+  for (const [name, interval3, intervalType2, maxStep] of getFormatIntervals(type)) {
     if (step3 > maxStep) break;
     if (name === "hour" && !step3) break;
-    if (dates.every((d) => interval2.floor(d) >= d)) return formatTimeInterval(name, intervalType2, anchor2);
+    if (dates.every((d) => interval3.floor(d) >= d)) return formatTimeInterval(name, intervalType2, anchor2);
   }
 }
 function formatConditional(format1, format22, template3) {
@@ -64344,23 +64479,23 @@ function maybeApplyInterval(V, scale) {
   const t = maybeIntervalTransform(scale?.interval, scale?.type);
   return t ? map$1(V, t) : V;
 }
-function maybeIntervalTransform(interval2, type) {
-  const i = maybeInterval(interval2, type);
+function maybeIntervalTransform(interval3, type) {
+  const i = maybeInterval(interval3, type);
   return i && ((v) => defined(v) ? i.floor(v) : v);
 }
-function maybeInterval(interval2, type) {
-  if (interval2 == null) return;
-  if (typeof interval2 === "number") return numberInterval(interval2);
-  if (typeof interval2 === "string") return (type === "time" ? timeInterval2 : utcInterval)(interval2);
-  if (typeof interval2.floor !== "function") throw new Error("invalid interval; missing floor method");
-  if (typeof interval2.offset !== "function") throw new Error("invalid interval; missing offset method");
-  return interval2;
+function maybeInterval(interval3, type) {
+  if (interval3 == null) return;
+  if (typeof interval3 === "number") return numberInterval(interval3);
+  if (typeof interval3 === "string") return (type === "time" ? timeInterval2 : utcInterval)(interval3);
+  if (typeof interval3.floor !== "function") throw new Error("invalid interval; missing floor method");
+  if (typeof interval3.offset !== "function") throw new Error("invalid interval; missing offset method");
+  return interval3;
 }
-function numberInterval(interval2) {
-  interval2 = +interval2;
-  if (0 < interval2 && interval2 < 1 && Number.isInteger(1 / interval2)) interval2 = -1 / interval2;
-  const n = Math.abs(interval2);
-  return interval2 < 0 ? {
+function numberInterval(interval3) {
+  interval3 = +interval3;
+  if (0 < interval3 && interval3 < 1 && Number.isInteger(1 / interval3)) interval3 = -1 / interval3;
+  const n = Math.abs(interval3);
+  return interval3 < 0 ? {
     floor: (d) => Math.floor(d * n) / n,
     offset: (d, s2 = 1) => (d * n + Math.floor(s2)) / n,
     range: (lo, hi) => range5(Math.ceil(lo * n), hi * n).map((x2) => x2 / n)
@@ -64370,15 +64505,15 @@ function numberInterval(interval2) {
     range: (lo, hi) => range5(Math.ceil(lo / n), hi / n).map((x2) => x2 * n)
   };
 }
-function maybeRangeInterval(interval2, type) {
-  interval2 = maybeInterval(interval2, type);
-  if (interval2 && typeof interval2.range !== "function") throw new Error("invalid interval: missing range method");
-  return interval2;
+function maybeRangeInterval(interval3, type) {
+  interval3 = maybeInterval(interval3, type);
+  if (interval3 && typeof interval3.range !== "function") throw new Error("invalid interval: missing range method");
+  return interval3;
 }
-function maybeNiceInterval(interval2, type) {
-  interval2 = maybeRangeInterval(interval2, type);
-  if (interval2 && typeof interval2.ceil !== "function") throw new Error("invalid interval: missing ceil method");
-  return interval2;
+function maybeNiceInterval(interval3, type) {
+  interval3 = maybeRangeInterval(interval3, type);
+  if (interval3 && typeof interval3.ceil !== "function") throw new Error("invalid interval: missing ceil method");
+  return interval3;
 }
 function isTimeInterval(t) {
   return isInterval(t) && typeof t?.floor === "function" && t.floor() instanceof Date;
@@ -64616,17 +64751,17 @@ function maybeSymbolChannel(symbol5) {
   }
   return [symbol5, void 0];
 }
-function basic({ filter: f1, sort: s1, reverse: r1, transform: t13, initializer: i1, ...options3 } = {}, transform7) {
+function basic({ filter: f1, sort: s1, reverse: r1, transform: t13, initializer: i1, ...options3 } = {}, transform8) {
   if (t13 === void 0) {
     if (f1 != null) t13 = filterTransform(f1);
     if (s1 != null && !isDomainSort(s1)) t13 = composeTransform(t13, sortTransform(s1));
     if (r1) t13 = composeTransform(t13, reverseTransform);
   }
-  if (transform7 != null && i1 != null) throw new Error("transforms cannot be applied after initializers");
+  if (transform8 != null && i1 != null) throw new Error("transforms cannot be applied after initializers");
   return {
     ...options3,
     ...(s1 === null || isDomainSort(s1)) && { sort: s1 },
-    transform: composeTransform(t13, transform7)
+    transform: composeTransform(t13, transform8)
   };
 }
 function initializer({ filter: f1, sort: s1, reverse: r1, initializer: i1, ...options3 } = {}, initializer2) {
@@ -64796,20 +64931,20 @@ function groupn(x2, y2, {
         for (const [f, I] of maybeGroup(facet, G)) {
           for (const [y3, gg] of maybeGroup(I, Y)) {
             for (const [x3, g] of maybeGroup(gg, X)) {
-              const extent3 = { data };
-              if (X) extent3.x = x3;
-              if (Y) extent3.y = y3;
-              if (G) extent3.z = f;
-              if (filter17 && !filter17.reduce(g, extent3)) continue;
+              const extent4 = { data };
+              if (X) extent4.x = x3;
+              if (Y) extent4.y = y3;
+              if (G) extent4.z = f;
+              if (filter17 && !filter17.reduce(g, extent4)) continue;
               groupFacet.push(i++);
-              groupData.push(reduceData.reduceIndex(g, data, extent3));
+              groupData.push(reduceData.reduceIndex(g, data, extent4));
               if (X) GX2.push(x3);
               if (Y) GY2.push(y3);
               if (Z) GZ2.push(G === Z ? f : Z[g[0]]);
               if (F) GF2.push(G === F ? f : F[g[0]]);
               if (S) GS2.push(G === S ? f : S[g[0]]);
-              for (const o of outputs) o.reduce(g, extent3);
-              if (sort4) sort4.reduce(g, extent3);
+              for (const o of outputs) o.reduce(g, extent4);
+              if (sort4) sort4.reduce(g, extent4);
             }
           }
         }
@@ -64853,8 +64988,8 @@ function maybeOutput(name, reduce8, inputs, asEvaluator = maybeEvaluator) {
     scope(scope3, I) {
       evaluator2.scope(scope3, I);
     },
-    reduce(I, extent3) {
-      O.push(evaluator2.reduce(I, extent3));
+    reduce(I, extent4) {
+      O.push(evaluator2.reduce(I, extent4));
     }
   };
 }
@@ -64881,8 +65016,8 @@ function maybeEvaluator(name, reduce8, inputs, asReduce = maybeReduce$1) {
         context3 = reducer2.reduceIndex(I, V);
       }
     },
-    reduce(I, extent3) {
-      return reducer2.scope == null ? reducer2.reduceIndex(I, V, extent3) : reducer2.reduceIndex(I, V, context3, extent3);
+    reduce(I, extent4) {
+      return reducer2.scope == null ? reducer2.reduceIndex(I, V, extent4) : reducer2.reduceIndex(I, V, context3, extent4);
     }
   };
 }
@@ -64983,8 +65118,8 @@ function reduceReduce(reduce8) {
 }
 function reduceFunction(f) {
   return {
-    reduceIndex(I, X, extent3) {
-      return f(take7(X, I), extent3);
+    reduceIndex(I, X, extent4) {
+      return f(take7(X, I), extent4);
     }
   };
 }
@@ -65070,13 +65205,13 @@ var reduceZ = {
     return z;
   }
 };
-function createChannel(data, { scale, type, value: value4, filter: filter17, hint, label = labelof(value4) }, name) {
+function createChannel(data, { scale, type, value: value4, filter: filter17, hint, label: label2 = labelof(value4) }, name) {
   if (hint === void 0 && typeof value4?.transform === "function") hint = value4.hint;
   return inferChannelScale(name, {
     scale,
     type,
     value: valueof(data, value4),
-    label,
+    label: label2,
     filter: filter17,
     hint
   });
@@ -65280,7 +65415,7 @@ function createProjection({
   clip2 = maybePostClip(clip2, marginLeft, marginTop, width3 - marginRight, height - marginBottom);
   let tx2 = marginLeft + insetLeft;
   let ty = marginTop + insetTop;
-  let transform7;
+  let transform8;
   let k2 = 1;
   if (domain2 != null) {
     const [[x02, y02], [x12, y12]] = index2(projection3).bounds(domain2);
@@ -65288,15 +65423,15 @@ function createProjection({
     if (k2 > 0) {
       tx2 -= (k2 * (x02 + x12) - dx) / 2;
       ty -= (k2 * (y02 + y12) - dy) / 2;
-      transform7 = scaleAndTranslate(k2, tx2, ty);
+      transform8 = scaleAndTranslate(k2, tx2, ty);
     } else {
       warn2(`Warning: the projection could not be fit to the specified domain; using the default scale.`);
     }
   }
-  transform7 ??= translate(tx2, ty);
+  transform8 ??= translate(tx2, ty);
   return {
     stream(s2) {
-      return projection3.stream(transform7.stream(clip2(s2)));
+      return projection3.stream(transform8.stream(clip2(s2)));
     },
     apply(p) {
       let result4 = null;
@@ -65305,7 +65440,7 @@ function createProjection({
     },
     ...projection3.invert && {
       invert(p) {
-        return projection3.invert(transform7.invert(p));
+        return projection3.invert(transform8.invert(p));
       }
     }
   };
@@ -65707,19 +65842,19 @@ function maybeInterpolator(interpolate) {
 function createScaleQ(key6, scale, channels2, {
   type,
   nice: nice3,
-  clamp: clamp5,
+  clamp: clamp6,
   zero: zero6,
   domain: domain2 = inferAutoDomain(key6, channels2),
   unknown: unknown2,
-  round: round4,
+  round: round5,
   scheme: scheme2,
-  interval: interval2,
+  interval: interval3,
   range: range7 = registry.get(key6) === radius ? inferRadialRange(channels2, domain2) : registry.get(key6) === length3 ? inferLengthRange(channels2, domain2) : registry.get(key6) === opacity ? unit2 : void 0,
-  interpolate = registry.get(key6) === color2 ? scheme2 == null && range7 !== void 0 ? rgb2 : quantitativeScheme(scheme2 !== void 0 ? scheme2 : type === "cyclical" ? "rainbow" : "turbo") : round4 ? round2 : number5,
+  interpolate = registry.get(key6) === color2 ? scheme2 == null && range7 !== void 0 ? rgb2 : quantitativeScheme(scheme2 !== void 0 ? scheme2 : type === "cyclical" ? "rainbow" : "turbo") : round5 ? round2 : number5,
   reverse: reverse3
 }) {
   domain2 = maybeRepeat(domain2);
-  interval2 = maybeRangeInterval(interval2, type);
+  interval3 = maybeRangeInterval(interval3, type);
   if (type === "cyclical" || type === "sequential") type = "linear";
   if (typeof interpolate !== "function") interpolate = maybeInterpolator(interpolate);
   reverse3 = !!reverse3;
@@ -65758,8 +65893,8 @@ function createScaleQ(key6, scale, channels2, {
   scale.domain(domain2).unknown(unknown2);
   if (nice3) scale.nice(maybeNice(nice3, type)), domain2 = scale.domain();
   if (range7 !== void 0) scale.range(range7);
-  if (clamp5) scale.clamp(clamp5);
-  return { type, domain: domain2, range: range7, scale, interpolate, interval: interval2 };
+  if (clamp6) scale.clamp(clamp6);
+  return { type, domain: domain2, range: range7, scale, interpolate, interval: interval3 };
 }
 function maybeRepeat(values5) {
   values5 = arrayify2(values5);
@@ -65905,10 +66040,10 @@ function inferQuantileDomain(channels2) {
 function interpolatePiecewise(interpolate) {
   return (i, j) => (t) => interpolate(i + t * (j - i));
 }
-function createScaleD(key6, scale, transform7, channels2, {
+function createScaleD(key6, scale, transform8, channels2, {
   type,
   nice: nice3,
-  clamp: clamp5,
+  clamp: clamp6,
   domain: domain2 = inferDomain$1(channels2),
   unknown: unknown2,
   pivot = 0,
@@ -65933,14 +66068,14 @@ function createScaleD(key6, scale, transform7, channels2, {
   }
   if (reverse3) interpolate = flip7(interpolate);
   if (symmetric) {
-    const mid2 = transform7.apply(pivot);
-    const mindelta = mid2 - transform7.apply(min10);
-    const maxdelta = transform7.apply(max9) - mid2;
-    if (mindelta < maxdelta) min10 = transform7.invert(mid2 - maxdelta);
-    else if (mindelta > maxdelta) max9 = transform7.invert(mid2 + mindelta);
+    const mid2 = transform8.apply(pivot);
+    const mindelta = mid2 - transform8.apply(min10);
+    const maxdelta = transform8.apply(max9) - mid2;
+    if (mindelta < maxdelta) min10 = transform8.invert(mid2 - maxdelta);
+    else if (mindelta > maxdelta) max9 = transform8.invert(mid2 + mindelta);
   }
   scale.domain([min10, pivot, max9]).unknown(unknown2).interpolator(interpolate);
-  if (clamp5) scale.clamp(clamp5);
+  if (clamp6) scale.clamp(clamp6);
   if (nice3) scale.nice(nice3);
   return { type, domain: [min10, max9], pivot, interpolate, scale };
 }
@@ -66022,9 +66157,9 @@ function createScaleUtc(key6, channels2, options3) {
   return createScaleT(key6, utcTime(), channels2, options3);
 }
 var ordinalImplicit = /* @__PURE__ */ Symbol("ordinal");
-function createScaleO(key6, scale, channels2, { type, interval: interval2, domain: domain2, range: range7, reverse: reverse3, hint }) {
-  interval2 = maybeRangeInterval(interval2, type);
-  if (domain2 === void 0) domain2 = inferDomain(channels2, interval2, key6);
+function createScaleO(key6, scale, channels2, { type, interval: interval3, domain: domain2, range: range7, reverse: reverse3, hint }) {
+  interval3 = maybeRangeInterval(interval3, type);
+  if (domain2 === void 0) domain2 = inferDomain(channels2, interval3, key6);
   if (type === "categorical" || type === ordinalImplicit) type = "ordinal";
   if (reverse3) domain2 = reverse2(domain2);
   domain2 = scale.domain(domain2).domain();
@@ -66032,11 +66167,11 @@ function createScaleO(key6, scale, channels2, { type, interval: interval2, domai
     if (typeof range7 === "function") range7 = range7(domain2);
     scale.range(range7);
   }
-  return { type, domain: domain2, range: range7, scale, hint, interval: interval2 };
+  return { type, domain: domain2, range: range7, scale, hint, interval: interval3 };
 }
-function createScaleOrdinal(key6, channels2, { type, interval: interval2, domain: domain2, range: range7, scheme: scheme2, unknown: unknown2, ...options3 }) {
-  interval2 = maybeRangeInterval(interval2, type);
-  if (domain2 === void 0) domain2 = inferDomain(channels2, interval2, key6);
+function createScaleOrdinal(key6, channels2, { type, interval: interval3, domain: domain2, range: range7, scheme: scheme2, unknown: unknown2, ...options3 }) {
+  interval3 = maybeRangeInterval(interval3, type);
+  if (domain2 === void 0) domain2 = inferDomain(channels2, interval3, key6);
   let hint;
   if (registry.get(key6) === symbol4) {
     hint = inferSymbolHint(channels2);
@@ -66087,13 +66222,13 @@ function createScaleBand(key6, channels2, {
   );
 }
 function maybeRound$1(scale, channels2, options3, key6) {
-  let { round: round4 } = options3;
-  if (round4 !== void 0) scale.round(round4 = !!round4);
+  let { round: round5 } = options3;
+  if (round5 !== void 0) scale.round(round5 = !!round5);
   scale = createScaleO(key6, scale, channels2, options3);
-  scale.round = round4;
+  scale.round = round5;
   return scale;
 }
-function inferDomain(channels2, interval2, key6) {
+function inferDomain(channels2, interval3, key6) {
   const values5 = new InternSet();
   for (const { value: value4, domain: domain2 } of channels2) {
     if (domain2 !== void 0) return domain2();
@@ -66101,9 +66236,9 @@ function inferDomain(channels2, interval2, key6) {
     for (const v of value4) values5.add(v);
   }
   if (key6 === "opacity") values5.add(0);
-  if (interval2 !== void 0) {
-    const [min10, max9] = extent(values5).map(interval2.floor, interval2);
-    return interval2.range(min10, interval2.offset(max9));
+  if (interval3 !== void 0) {
+    const [min10, max9] = extent(values5).map(interval3.floor, interval3);
+    return interval3.range(min10, interval3.offset(max9));
   }
   if (values5.size > 1e4 && registry.get(key6) === position$1) {
     throw new Error(`implicit ordinal domain of ${key6} scale has more than 10,000 values`);
@@ -66136,9 +66271,9 @@ function createScales(channelsByScale, {
   insetRight: globalInsetRight = globalInset,
   insetBottom: globalInsetBottom = globalInset,
   insetLeft: globalInsetLeft = globalInset,
-  round: round4,
+  round: round5,
   nice: nice3,
-  clamp: clamp5,
+  clamp: clamp6,
   zero: zero6,
   align,
   padding: padding2,
@@ -66150,10 +66285,10 @@ function createScales(channelsByScale, {
   for (const [key6, channels2] of channelsByScale) {
     const scaleOptions = options3[key6];
     const scale = createScale(key6, channels2, {
-      round: registry.get(key6) === position$1 ? round4 : void 0,
+      round: registry.get(key6) === position$1 ? round5 : void 0,
       // only for position
       nice: nice3,
-      clamp: clamp5,
+      clamp: clamp6,
       zero: zero6,
       align,
       padding: padding2,
@@ -66162,9 +66297,9 @@ function createScales(channelsByScale, {
     });
     if (scale) {
       let {
-        label = key6 === "fx" || key6 === "fy" ? facetLabel : globalLabel,
-        percent,
-        transform: transform7,
+        label: label2 = key6 === "fx" || key6 === "fy" ? facetLabel : globalLabel,
+        percent: percent2,
+        transform: transform8,
         inset,
         insetTop = inset !== void 0 ? inset : key6 === "y" ? globalInsetTop : 0,
         // not fy
@@ -66175,11 +66310,11 @@ function createScales(channelsByScale, {
         insetLeft = inset !== void 0 ? inset : key6 === "x" ? globalInsetLeft : 0
         // not fx
       } = scaleOptions || {};
-      if (transform7 == null) transform7 = void 0;
-      else if (typeof transform7 !== "function") throw new Error("invalid scale transform; not a function");
-      scale.percent = !!percent;
-      scale.label = label === void 0 ? inferScaleLabel(channels2, scale) : label;
-      scale.transform = transform7;
+      if (transform8 == null) transform8 = void 0;
+      else if (typeof transform8 !== "function") throw new Error("invalid scale transform; not a function");
+      scale.percent = !!percent2;
+      scale.label = label2 === void 0 ? inferScaleLabel(channels2, scale) : label2;
+      scale.transform = transform8;
       if (key6 === "x" || key6 === "fx") {
         scale.insetLeft = +insetLeft;
         scale.insetRight = +insetRight;
@@ -66196,12 +66331,12 @@ function createScaleFunctions(descriptors) {
   const scales = {};
   const scaleFunctions = { scales };
   for (const [key6, descriptor] of Object.entries(descriptors)) {
-    const { scale, type, interval: interval2, label } = descriptor;
+    const { scale, type, interval: interval3, label: label2 } = descriptor;
     scales[key6] = exposeScale(descriptor);
     scaleFunctions[key6] = scale;
     scale.type = type;
-    if (interval2 != null) scale.interval = interval2;
-    if (label != null) scale.label = label;
+    if (interval3 != null) scale.interval = interval3;
+    if (label2 != null) scale.label = label2;
   }
   return scaleFunctions;
 }
@@ -66215,15 +66350,15 @@ function autoScaleRange(scales, dimensions) {
   if (y2) autoScaleRangeY(y2, subdimensions);
 }
 function inferScaleLabel(channels2 = [], scale) {
-  let label;
+  let label2;
   for (const { label: l } of channels2) {
     if (l === void 0) continue;
-    if (label === void 0) label = l;
-    else if (label !== l) return;
+    if (label2 === void 0) label2 = l;
+    else if (label2 !== l) return;
   }
-  if (label === void 0) return;
-  if (!isOrdinalScale(scale) && scale.percent) label = `${label} (%)`;
-  return { inferred: true, toString: () => label };
+  if (label2 === void 0) return;
+  if (!isOrdinalScale(scale) && scale.percent) label2 = `${label2} (%)`;
+  return { inferred: true, toString: () => label2 };
 }
 function inferScaleOrder(scale) {
   return Math.sign(orderof(scale.domain())) * Math.sign(orderof(scale.range()));
@@ -66306,8 +66441,8 @@ function roundError({ scale }) {
 function piecewiseRange(scale) {
   const length4 = scale.scale.domain().length + isThresholdScale(scale);
   if (!(length4 > 2)) return scale.range;
-  const [start, end3] = scale.range;
-  return Array.from({ length: length4 }, (_, i) => start + i / (length4 - 1) * (end3 - start));
+  const [start, end4] = scale.range;
+  return Array.from({ length: length4 }, (_, i) => start + i / (length4 - 1) * (end4 - start));
 }
 function createScale(key6, channels2 = [], options3 = {}) {
   const type = inferScaleType(key6, channels2, options3);
@@ -66511,7 +66646,7 @@ function exposeScales(scales, context3) {
     return (key6 === "projection" ? context3 : scales)[key6];
   };
 }
-function exposeScale({ scale, type, domain: domain2, range: range7, interpolate, interval: interval2, transform: transform7, percent, pivot }) {
+function exposeScale({ scale, type, domain: domain2, range: range7, interpolate, interval: interval3, transform: transform8, percent: percent2, pivot }) {
   if (type === "identity") return { type: "identity", apply: (d) => d, invert: (d) => d };
   const unknown2 = scale.unknown ? scale.unknown() : void 0;
   return {
@@ -66520,11 +66655,11 @@ function exposeScale({ scale, type, domain: domain2, range: range7, interpolate,
     // defensive copy
     ...range7 !== void 0 && { range: slice4(range7) },
     // defensive copy
-    ...transform7 !== void 0 && { transform: transform7 },
-    ...percent && { percent },
+    ...transform8 !== void 0 && { transform: transform8 },
+    ...percent2 && { percent: percent2 },
     // only exposed if truthy
     ...unknown2 !== void 0 && { unknown: unknown2 },
-    ...interval2 !== void 0 && { interval: interval2 },
+    ...interval3 !== void 0 && { interval: interval3 },
     // quantitative
     ...interpolate !== void 0 && { interpolate },
     ...scale.clamp && { clamp: scale.clamp() },
@@ -66601,7 +66736,7 @@ function getFilterId() {
   return `plot-filter-${++nextFilterId}`;
 }
 function styles(mark, {
-  title: title2,
+  title: title3,
   href: href2,
   ariaLabel: variaLabel,
   ariaDescription,
@@ -66687,7 +66822,7 @@ function styles(mark, {
   mark.pointerEvents = impliedString(pointerEvents, "auto");
   mark.shapeRendering = impliedString(shapeRendering, "auto");
   return {
-    title: { value: title2, optional: true, filter: null },
+    title: { value: title3, optional: true, filter: null },
     href: { value: href2, optional: true, filter: null },
     ariaLabel: { value: variaLabel, optional: true, filter: null },
     fill: { value: vfill, scale: "auto", optional: true },
@@ -67015,20 +67150,20 @@ function autoHeight({ x: x2, y: y2, fy, fx }, { projection: projection3, aspectR
 function aspectRatioLength(k2, scale) {
   if (!scale) throw new Error(`aspectRatio requires ${k2} scale`);
   const { type, domain: domain2 } = scale;
-  let transform7;
+  let transform8;
   switch (type) {
     case "linear":
     case "utc":
     case "time":
-      transform7 = Number;
+      transform8 = Number;
       break;
     case "pow": {
       const exponent2 = scale.scale.exponent();
-      transform7 = (x2) => Math.pow(x2, exponent2);
+      transform8 = (x2) => Math.pow(x2, exponent2);
       break;
     }
     case "log":
-      transform7 = Math.log;
+      transform8 = Math.log;
       break;
     case "point":
     case "band":
@@ -67037,7 +67172,7 @@ function aspectRatioLength(k2, scale) {
       throw new Error(`unsupported ${k2} scale for aspectRatio: ${type}`);
   }
   const [min10, max9] = extent(domain2);
-  return Math.abs(transform7(max9) - transform7(min10));
+  return Math.abs(transform8(max9) - transform8(min10));
 }
 function createFacets(channelsByScale, options3) {
   const { fx, fy } = createScales(channelsByScale, options3);
@@ -67224,8 +67359,8 @@ var Mark = class {
     this.channels = Object.fromEntries(
       Object.entries(channels2).map(([name, channel]) => {
         if (isOptions(channel.value)) {
-          const { value: value4, label = channel.label, scale = channel.scale } = channel.value;
-          channel = { ...channel, label, scale, value: value4 };
+          const { value: value4, label: label2 = channel.label, scale = channel.scale } = channel.value;
+          channel = { ...channel, label: label2, scale, value: value4 };
         }
         if (data === singleton2 && typeof channel.value === "string") {
           const { value: value4 } = channel;
@@ -67482,7 +67617,7 @@ function inferFontVariant$2(scale) {
 }
 function legendRamp(color3, options3) {
   let {
-    label = color3.label,
+    label: label2 = color3.label,
     tickSize = 6,
     width: width3 = 240,
     height = 44 + tickSize,
@@ -67494,7 +67629,7 @@ function legendRamp(color3, options3) {
     ticks: ticks2 = (width3 - marginLeft - marginRight) / 64,
     tickFormat: tickFormat2,
     fontVariant = inferFontVariant$2(color3),
-    round: round4 = true,
+    round: round5 = true,
     opacity: opacity2,
     className
   } = options3;
@@ -67521,7 +67656,7 @@ function legendRamp(color3, options3) {
   ).call(applyInlineStyles, style);
   let tickAdjust = (g) => g.selectAll(".tick line").attr("y1", marginTop + marginBottom - height);
   let x2;
-  const applyRange = round4 ? (x3, range8) => x3.rangeRound(range8) : (x3, range8) => x3.range(range8);
+  const applyRange = round5 ? (x3, range8) => x3.rangeRound(range8) : (x3, range8) => x3.range(range8);
   const { type, domain: domain2, range: range7, interpolate, scale, pivot } = color3;
   if (interpolate) {
     const interpolator = range7 === void 0 ? interpolate : piecewise(interpolate.length === 1 ? interpolatePiecewise(interpolate) : interpolate, range7);
@@ -67559,8 +67694,8 @@ function legendRamp(color3, options3) {
   svg2.append("g").attr("transform", `translate(0,${height - marginBottom})`).call(
     axisBottom(x2).ticks(Array.isArray(ticks2) ? null : ticks2, typeof tickFormat2 === "string" ? tickFormat2 : void 0).tickFormat(typeof tickFormat2 === "function" ? tickFormat2 : void 0).tickSize(tickSize).tickValues(Array.isArray(ticks2) ? ticks2 : null).offset(offset)
   ).attr("font-size", null).attr("font-family", null).attr("font-variant", impliedString(fontVariant, "normal")).call(tickAdjust).call((g) => g.select(".domain").remove());
-  if (label !== void 0) {
-    svg2.append("text").attr("x", marginLeft).attr("y", marginTop - 6).attr("fill", "currentColor").attr("font-weight", "bold").text(label);
+  if (label2 !== void 0) {
+    svg2.append("text").attr("x", marginLeft).attr("y", marginTop - 6).attr("fill", "currentColor").attr("font-weight", "bold").text(label2);
   }
   return svg2.node();
 }
@@ -67677,19 +67812,19 @@ function maybeInsetY({ inset, insetTop, insetBottom, ...options3 } = {}) {
 function maybeInset(inset, inset1, inset2) {
   return inset === void 0 && inset1 === void 0 && inset2 === void 0 ? offset ? [1, 0] : [0.5, 0.5] : [inset1, inset2];
 }
-function maybeIntervalValue(value4, { interval: interval2 }) {
+function maybeIntervalValue(value4, { interval: interval3 }) {
   value4 = { ...maybeValue(value4) };
-  value4.interval = maybeInterval(value4.interval === void 0 ? interval2 : value4.interval);
+  value4.interval = maybeInterval(value4.interval === void 0 ? interval3 : value4.interval);
   return value4;
 }
 function maybeIntervalK(k2, maybeInsetK, options3, trivial) {
   const { [k2]: v, [`${k2}1`]: v1, [`${k2}2`]: v2 } = options3;
-  const { value: value4, interval: interval2 } = maybeIntervalValue(v, options3);
-  if (value4 == null || interval2 == null && !trivial) return options3;
-  const label = labelof(v);
-  if (interval2 == null) {
+  const { value: value4, interval: interval3 } = maybeIntervalValue(v, options3);
+  if (value4 == null || interval3 == null && !trivial) return options3;
+  const label2 = labelof(v);
+  if (interval3 == null) {
     let V;
-    const kv = { transform: (data) => V || (V = valueof(data, value4)), label };
+    const kv = { transform: (data) => V || (V = valueof(data, value4)), label: label2 };
     return {
       ...options3,
       [k2]: void 0,
@@ -67698,28 +67833,28 @@ function maybeIntervalK(k2, maybeInsetK, options3, trivial) {
     };
   }
   let D1, V1;
-  function transform7(data) {
+  function transform8(data) {
     if (V1 !== void 0 && data === D1) return V1;
-    return V1 = map$1(valueof(D1 = data, value4), (v3) => interval2.floor(v3));
+    return V1 = map$1(valueof(D1 = data, value4), (v3) => interval3.floor(v3));
   }
   return maybeInsetK({
     ...options3,
     [k2]: void 0,
-    [`${k2}1`]: v1 === void 0 ? { transform: transform7, label } : v1,
-    [`${k2}2`]: v2 === void 0 ? { transform: (data) => transform7(data).map((v3) => interval2.offset(v3)), label } : v2
+    [`${k2}1`]: v1 === void 0 ? { transform: transform8, label: label2 } : v1,
+    [`${k2}2`]: v2 === void 0 ? { transform: (data) => transform8(data).map((v3) => interval3.offset(v3)), label: label2 } : v2
   });
 }
 function maybeIntervalMidK(k2, maybeInsetK, options3) {
   const { [k2]: v } = options3;
-  const { value: value4, interval: interval2 } = maybeIntervalValue(v, options3);
-  if (value4 == null || interval2 == null) return options3;
+  const { value: value4, interval: interval3 } = maybeIntervalValue(v, options3);
+  if (value4 == null || interval3 == null) return options3;
   return maybeInsetK({
     ...options3,
     [k2]: {
       label: labelof(v),
       transform: (data) => {
-        const V1 = map$1(valueof(data, value4), (v2) => interval2.floor(v2));
-        const V2 = V1.map((v2) => interval2.offset(v2));
+        const V1 = map$1(valueof(data, value4), (v2) => interval3.floor(v2));
+        const V2 = V1.map((v2) => interval3.offset(v2));
         return V1.map(
           isTemporal(V1) ? (v1, v2) => v1 == null || isNaN(v1 = +v1) || (v2 = V2[v2], v2 == null) || isNaN(v2 = +v2) ? void 0 : new Date((v1 + v2) / 2) : (v1, v2) => v1 == null || (v2 = V2[v2], v2 == null) ? NaN : (+v1 + +v2) / 2
         );
@@ -67964,9 +68099,9 @@ function applyMultilineText(selection2, mark, T, TL) {
       this.textContent = lines2[0];
     }
     if (textOverflow && !TL && lines2[0] !== T[i]) {
-      const title2 = this.ownerDocument.createElementNS(namespaces.svg, "title");
-      title2.textContent = T[i];
-      this.appendChild(title2);
+      const title3 = this.ownerDocument.createElementNS(namespaces.svg, "title");
+      title3.textContent = T[i];
+      this.appendChild(title3);
     }
   });
 }
@@ -68148,16 +68283,16 @@ var defaultWidthMap = {
   "\u201D": 47,
   "\u2026": 82
 };
-function defaultWidth(text5, start = 0, end3 = text5.length) {
+function defaultWidth(text5, start = 0, end4 = text5.length) {
   let sum4 = 0;
-  for (let i = start; i < end3; i = readCharacter(text5, i)) {
+  for (let i = start; i < end4; i = readCharacter(text5, i)) {
     sum4 += defaultWidthMap[text5[i]] ?? (isPictographic(text5, i) ? 120 : defaultWidthMap.e);
   }
   return sum4;
 }
-function monospaceWidth(text5, start = 0, end3 = text5.length) {
+function monospaceWidth(text5, start = 0, end4 = text5.length) {
   let sum4 = 0;
-  for (let i = start; i < end3; i = readCharacter(text5, i)) {
+  for (let i = start; i < end4; i = readCharacter(text5, i)) {
     sum4 += isPictographic(text5, i) ? 126 : 63;
   }
   return sum4;
@@ -68405,7 +68540,7 @@ function axisKy(k2, anchor2, data, {
   marginRight = margin === void 0 ? anchor2 === "right" ? 40 : 0 : margin,
   marginBottom = margin === void 0 ? 20 : margin,
   marginLeft = margin === void 0 ? anchor2 === "left" ? 40 : 0 : margin,
-  label,
+  label: label2,
   labelAnchor,
   labelArrow,
   labelOffset,
@@ -68447,7 +68582,7 @@ function axisKy(k2, anchor2, data, {
       ariaLabel,
       ...options3
     }) : null,
-    !isNoneish(fill) && label !== null ? text2(
+    !isNoneish(fill) && label2 !== null ? text2(
       [],
       labelOptions({ fill, fillOpacity, ...options3 }, function(data2, facets, channels2, scales, dimensions) {
         const scale = scales[k2];
@@ -68470,7 +68605,7 @@ function axisKy(k2, anchor2, data, {
         this.ariaLabel = `${ariaLabel} label`;
         return {
           facets: [[0]],
-          channels: { text: { value: [formatAxisLabel(k2, scale, { anchor: anchor2, label, labelAnchor: cla, labelArrow })] } }
+          channels: { text: { value: [formatAxisLabel(k2, scale, { anchor: anchor2, label: label2, labelAnchor: cla, labelArrow })] } }
         };
       })
     ) : null
@@ -68497,7 +68632,7 @@ function axisKx(k2, anchor2, data, {
   marginRight = margin === void 0 ? 20 : margin,
   marginBottom = margin === void 0 ? anchor2 === "bottom" ? 30 : 0 : margin,
   marginLeft = margin === void 0 ? 20 : margin,
-  label,
+  label: label2,
   labelAnchor,
   labelArrow,
   labelOffset,
@@ -68539,7 +68674,7 @@ function axisKx(k2, anchor2, data, {
       ariaLabel,
       ...options3
     }) : null,
-    !isNoneish(fill) && label !== null ? text2(
+    !isNoneish(fill) && label2 !== null ? text2(
       [],
       labelOptions({ fill, fillOpacity, ...options3 }, function(data2, facets, channels2, scales, dimensions) {
         const scale = scales[k2];
@@ -68559,7 +68694,7 @@ function axisKx(k2, anchor2, data, {
         this.ariaLabel = `${ariaLabel} label`;
         return {
           facets: [[0]],
-          channels: { text: { value: [formatAxisLabel(k2, scale, { anchor: anchor2, label, labelAnchor: cla, labelArrow })] } }
+          channels: { text: { value: [formatAxisLabel(k2, scale, { anchor: anchor2, label: label2, labelAnchor: cla, labelArrow })] } }
         };
       })
     ) : null
@@ -68811,28 +68946,28 @@ function axisMark(mark, k2, data, properties, options3, initialize) {
     const { [k2]: scale } = scales;
     if (!scale) throw new Error(`missing scale: ${k2}`);
     const domain2 = scale.domain();
-    let { interval: interval2, ticks: ticks2, tickFormat: tickFormat2, tickSpacing = k2 === "x" ? 80 : 35 } = options3;
-    if (typeof ticks2 === "string" && hasTemporalDomain(scale)) interval2 = ticks2, ticks2 = void 0;
-    if (ticks2 === void 0) ticks2 = maybeRangeInterval(interval2, scale.type) ?? inferTickCount(scale, tickSpacing);
+    let { interval: interval3, ticks: ticks2, tickFormat: tickFormat2, tickSpacing = k2 === "x" ? 80 : 35 } = options3;
+    if (typeof ticks2 === "string" && hasTemporalDomain(scale)) interval3 = ticks2, ticks2 = void 0;
+    if (ticks2 === void 0) ticks2 = maybeRangeInterval(interval3, scale.type) ?? inferTickCount(scale, tickSpacing);
     if (data2 == null) {
       if (isIterable2(ticks2)) {
         data2 = arrayify2(ticks2);
       } else if (isInterval(ticks2)) {
         data2 = inclusiveRange(ticks2, ...extent(domain2));
       } else if (scale.interval) {
-        let interval3 = scale.interval;
+        let interval4 = scale.interval;
         if (scale.ticks) {
           const [min10, max9] = extent(domain2);
-          const n = (max9 - min10) / interval3[intervalDuration];
-          interval3 = generalizeTimeInterval(interval3, n / ticks2) ?? interval3;
-          data2 = inclusiveRange(interval3, min10, max9);
+          const n = (max9 - min10) / interval4[intervalDuration];
+          interval4 = generalizeTimeInterval(interval4, n / ticks2) ?? interval4;
+          data2 = inclusiveRange(interval4, min10, max9);
         } else {
           data2 = domain2;
           const n = data2.length;
-          interval3 = generalizeTimeInterval(interval3, n / ticks2) ?? interval3;
-          if (interval3 !== scale.interval) data2 = inclusiveRange(interval3, ...extent(data2));
+          interval4 = generalizeTimeInterval(interval4, n / ticks2) ?? interval4;
+          if (interval4 !== scale.interval) data2 = inclusiveRange(interval4, ...extent(data2));
         }
-        if (interval3 === scale.interval) {
+        if (interval4 === scale.interval) {
           const n = Math.round(data2.length / ticks2);
           if (n > 1) data2 = data2.filter((d, i) => i % n === 0);
         }
@@ -68883,8 +69018,8 @@ function inferTextChannel(scale, data, ticks2, tickFormat2, anchor2) {
 function inferTickFormat(scale, data, ticks2, tickFormat2, anchor2) {
   return typeof tickFormat2 === "function" && !(scale.type === "log" && scale.tickFormat) ? tickFormat2 : tickFormat2 === void 0 && data && isTemporal(data) ? inferTimeFormat(scale.type, data, anchor2) ?? formatDefault : tickFormat2 === void 0 && data && isYearIntegers(data) ? String : scale.tickFormat ? scale.tickFormat(typeof ticks2 === "number" ? ticks2 : null, tickFormat2) : typeof tickFormat2 === "string" && scale.domain().length > 0 ? (isTemporal(scale.domain()) ? utcFormat : format10)(tickFormat2) : tickFormat2 === void 0 ? formatDefault : constant5(tickFormat2);
 }
-function inclusiveRange(interval2, min10, max9) {
-  return interval2.range(min10, interval2.offset(interval2.floor(max9)));
+function inclusiveRange(interval3, min10, max9) {
+  return interval3.range(min10, interval3.offset(interval3.floor(max9)));
 }
 var shapeTickBottom = {
   draw(context3, l) {
@@ -68913,11 +69048,11 @@ var shapeTickRight = {
 function inferFontVariant(scale) {
   return scale.bandwidth && !scale.interval ? void 0 : "tabular-nums";
 }
-function formatAxisLabel(k2, scale, { anchor: anchor2, label = scale.label, labelAnchor, labelArrow } = {}) {
-  if (label == null || label.inferred && hasTemporalDomain(scale) && /^(date|time|year)$/i.test(label)) return;
-  label = String(label);
-  if (labelArrow === "auto") labelArrow = (!scale.bandwidth || scale.interval) && !/[↑↓→←]/.test(label);
-  if (!labelArrow) return label;
+function formatAxisLabel(k2, scale, { anchor: anchor2, label: label2 = scale.label, labelAnchor, labelArrow } = {}) {
+  if (label2 == null || label2.inferred && hasTemporalDomain(scale) && /^(date|time|year)$/i.test(label2)) return;
+  label2 = String(label2);
+  if (labelArrow === "auto") labelArrow = (!scale.bandwidth || scale.interval) && !/[↑↓→←]/.test(label2);
+  if (!labelArrow) return label2;
   if (labelArrow === true) {
     const order = inferScaleOrder(scale);
     if (order)
@@ -68925,15 +69060,15 @@ function formatAxisLabel(k2, scale, { anchor: anchor2, label = scale.label, labe
   }
   switch (labelArrow) {
     case "left":
-      return `\u2190 ${label}`;
+      return `\u2190 ${label2}`;
     case "right":
-      return `${label} \u2192`;
+      return `${label2} \u2192`;
     case "up":
-      return anchor2 === "right" ? `${label} \u2191` : `\u2191 ${label}`;
+      return anchor2 === "right" ? `${label2} \u2191` : `\u2191 ${label2}`;
     case "down":
-      return anchor2 === "right" ? `${label} \u2193` : `\u2193 ${label}`;
+      return anchor2 === "right" ? `${label2} \u2193` : `\u2193 ${label2}`;
   }
-  return label;
+  return label2;
 }
 function maybeLabelArrow(labelArrow = "auto") {
   return isNoneish(labelArrow) ? false : typeof labelArrow === "boolean" ? labelArrow : keyword(labelArrow, "labelArrow", ["auto", "up", "right", "down", "left"]);
@@ -69072,8 +69207,8 @@ function exposeLegends(scales, context3, defaults2 = {}) {
     return legendRegistry.get(key6)(scales[key6], legendOptions(context3, defaults2[key6], options3), (key7) => scales[key7]);
   };
 }
-function legendOptions({ className, ...context3 }, { label, ticks: ticks2, tickFormat: tickFormat2 } = {}, options3) {
-  return inherit(options3, { className, ...context3 }, { label, ticks: ticks2, tickFormat: tickFormat2 });
+function legendOptions({ className, ...context3 }, { label: label2, ticks: ticks2, tickFormat: tickFormat2 } = {}, options3) {
+  return inherit(options3, { className, ...context3 }, { label: label2, ticks: ticks2, tickFormat: tickFormat2 });
 }
 function legendColor(color3, { legend = true, ...options3 }) {
   if (legend === true) legend = color3.type === "ordinal" ? "swatches" : "ramp";
@@ -69159,14 +69294,14 @@ function exclusiveFacets(data, facets) {
 function stackX(stackOptions = {}, options3 = {}) {
   if (arguments.length === 1) [stackOptions, options3] = mergeOptions$2(stackOptions);
   const { y1: y12, y: y2 = y12, x: x2, ...rest } = options3;
-  const [transform7, Y, x12, x22] = stack(y2, x2, "y", "x", stackOptions, rest);
-  return { ...transform7, y1: y12, y: Y, x1: x12, x2: x22, x: mid(x12, x22) };
+  const [transform8, Y, x12, x22] = stack(y2, x2, "y", "x", stackOptions, rest);
+  return { ...transform8, y1: y12, y: Y, x1: x12, x2: x22, x: mid(x12, x22) };
 }
 function stackY(stackOptions = {}, options3 = {}) {
   if (arguments.length === 1) [stackOptions, options3] = mergeOptions$2(stackOptions);
   const { x1: x12, x: x2 = x12, y: y2, ...rest } = options3;
-  const [transform7, X, y12, y22] = stack(x2, y2, "x", "y", stackOptions, rest);
-  return { ...transform7, x1: x12, x: X, y1: y12, y2: y22, y: mid(y12, y22) };
+  const [transform8, X, y12, y22] = stack(x2, y2, "x", "y", stackOptions, rest);
+  return { ...transform8, x1: x12, x: X, y1: y12, y2: y22, y: mid(y12, y22) };
 }
 function maybeStackX({ x: x2, x1: x12, x2: x22, ...options3 } = {}) {
   options3 = withTip(options3, "y");
@@ -69207,12 +69342,12 @@ function stack(x2, y2 = one2, kx2, ky2, { offset: offset2, order, reverse: rever
       const facetstacks = [];
       for (const facet of facets) {
         const stacks = X3 ? Array.from(group3(facet, (i) => X3[i]).values()) : [facet];
-        if (compare2) for (const stack2 of stacks) stack2.sort(compare2);
-        for (const stack2 of stacks) {
+        if (compare2) for (const stack3 of stacks) stack3.sort(compare2);
+        for (const stack3 of stacks) {
           let yn = 0;
           let yp = 0;
-          if (reverse3) stack2.reverse();
-          for (const i of stack2) {
+          if (reverse3) stack3.reverse();
+          for (const i of stack3) {
             const y3 = Y[i];
             if (y3 < 0) yn = Y23[i] = (Y13[i] = yn) + y3;
             else if (y3 >= 0) yp = Y23[i] = (Y13[i] = yp) + y3;
@@ -69243,9 +69378,9 @@ function maybeOffset(offset2) {
   }
   throw new Error(`unknown offset: ${offset2}`);
 }
-function extent2(stack2, Y22) {
+function extent2(stack3, Y22) {
   let min10 = 0, max9 = 0;
-  for (const i of stack2) {
+  for (const i of stack3) {
     const y2 = Y22[i];
     if (y2 < min10) min10 = y2;
     if (y2 > max9) max9 = y2;
@@ -69254,9 +69389,9 @@ function extent2(stack2, Y22) {
 }
 function offsetExpand(facetstacks, Y12, Y22) {
   for (const stacks of facetstacks) {
-    for (const stack2 of stacks) {
-      const [yn, yp] = extent2(stack2, Y22);
-      for (const i of stack2) {
+    for (const stack3 of stacks) {
+      const [yn, yp] = extent2(stack3, Y22);
+      for (const i of stack3) {
         const m = 1 / (yp - yn || 1);
         Y12[i] = m * (Y12[i] - yn);
         Y22[i] = m * (Y22[i] - yn);
@@ -69266,9 +69401,9 @@ function offsetExpand(facetstacks, Y12, Y22) {
 }
 function offsetCenter(facetstacks, Y12, Y22) {
   for (const stacks of facetstacks) {
-    for (const stack2 of stacks) {
-      const [yn, yp] = extent2(stack2, Y22);
-      for (const i of stack2) {
+    for (const stack3 of stacks) {
+      const [yn, yp] = extent2(stack3, Y22);
+      for (const i of stack3) {
         const m = (yp + yn) / 2;
         Y12[i] -= m;
         Y22[i] -= m;
@@ -69282,10 +69417,10 @@ function offsetWiggle(facetstacks, Y12, Y22, Z) {
   for (const stacks of facetstacks) {
     const prev = new InternMap();
     let y2 = 0;
-    for (const stack2 of stacks) {
+    for (const stack3 of stacks) {
       let j = -1;
-      const Fi = stack2.map((i) => Math.abs(Y22[i] - Y12[i]));
-      const Df = stack2.map((i) => {
+      const Fi = stack3.map((i) => Math.abs(Y22[i] - Y12[i]));
+      const Df = stack3.map((i) => {
         j = Z ? Z[i] : ++j;
         const value4 = Y22[i] - Y12[i];
         const diff = prev.has(j) ? value4 - prev.get(j) : 0;
@@ -69293,7 +69428,7 @@ function offsetWiggle(facetstacks, Y12, Y22, Z) {
         return diff;
       });
       const Cf1 = [0, ...cumsum(Df)];
-      for (const i of stack2) {
+      for (const i of stack3) {
         Y12[i] += y2;
         Y22[i] += y2;
       }
@@ -69305,9 +69440,9 @@ function offsetWiggle(facetstacks, Y12, Y22, Z) {
   offsetCenterFacets(facetstacks, Y12, Y22);
 }
 function offsetZero(stacks, Y12, Y22) {
-  const m = min8(stacks, (stack2) => min8(stack2, (i) => Y12[i]));
-  for (const stack2 of stacks) {
-    for (const i of stack2) {
+  const m = min8(stacks, (stack3) => min8(stack3, (i) => Y12[i]));
+  for (const stack3 of stacks) {
+    for (const i of stack3) {
       Y12[i] -= m;
       Y22[i] -= m;
     }
@@ -69588,7 +69723,7 @@ var Frame = class extends Mark {
     const y12 = marginTop + insetTop;
     const y2 = height - marginBottom - insetBottom;
     return create(anchor2 ? "svg:line" : rx1y1 || rx1y2 || rx2y1 || rx2y2 ? "svg:path" : "svg:rect", context3).datum(0).call(applyIndirectStyles, this, dimensions, context3).call(applyDirectStyles, this).call(applyChannelStyles, this, channels2).call(applyTransform, this, {}).call(
-      anchor2 === "left" ? (line4) => line4.attr("x1", x12).attr("x2", x12).attr("y1", y12).attr("y2", y2) : anchor2 === "right" ? (line4) => line4.attr("x1", x2).attr("x2", x2).attr("y1", y12).attr("y2", y2) : anchor2 === "top" ? (line4) => line4.attr("x1", x12).attr("x2", x2).attr("y1", y12).attr("y2", y12) : anchor2 === "bottom" ? (line4) => line4.attr("x1", x12).attr("x2", x2).attr("y1", y2).attr("y2", y2) : rx1y1 || rx1y2 || rx2y1 || rx2y2 ? (path2) => path2.call(applyRoundedRect, x12, y12, x2, y2, this) : (rect2) => rect2.attr("x", x12).attr("y", y12).attr("width", x2 - x12).attr("height", y2 - y12).attr("rx", rx).attr("ry", ry)
+      anchor2 === "left" ? (line5) => line5.attr("x1", x12).attr("x2", x12).attr("y1", y12).attr("y2", y2) : anchor2 === "right" ? (line5) => line5.attr("x1", x2).attr("x2", x2).attr("y1", y12).attr("y2", y2) : anchor2 === "top" ? (line5) => line5.attr("x1", x12).attr("x2", x2).attr("y1", y12).attr("y2", y12) : anchor2 === "bottom" ? (line5) => line5.attr("x1", x12).attr("x2", x2).attr("y1", y2).attr("y2", y2) : rx1y1 || rx1y2 || rx2y1 || rx2y2 ? (path2) => path2.call(applyRoundedRect, x12, y12, x2, y2, this) : (rect3) => rect3.attr("x", x12).attr("y", y12).attr("width", x2 - x12).attr("height", y2 - y12).attr("rx", rx).attr("ry", ry)
     ).node();
   }
 };
@@ -69628,7 +69763,7 @@ var Tip = class extends Mark {
       textAnchor = "start",
       textOverflow,
       textPadding = 8,
-      title: title2,
+      title: title3,
       pointerSize = 12,
       pathFilter = "drop-shadow(0 3px 4px rgba(0,0,0,0.2))"
     } = options3;
@@ -69643,7 +69778,7 @@ var Tip = class extends Mark {
         y1: { value: y12, scale: "y", optional: y22 == null },
         x2: { value: x22, scale: "x", optional: x12 == null },
         y2: { value: y22, scale: "y", optional: y12 == null },
-        title: { value: title2, optional: true }
+        title: { value: title3, optional: true }
         // filter: defined
       },
       options3,
@@ -69705,44 +69840,44 @@ var Tip = class extends Mark {
           this.setAttribute("stroke", "none");
           const lines2 = T[i];
           if (typeof lines2 === "string") {
-            for (const line4 of mark.splitLines(lines2)) {
-              renderLine(that, { value: mark.clipLine(line4) });
+            for (const line5 of mark.splitLines(lines2)) {
+              renderLine(that, { value: mark.clipLine(line5) });
             }
           } else {
             const labels2 = /* @__PURE__ */ new Set();
-            for (const line4 of lines2) {
-              const { label = "" } = line4;
-              if (label && labels2.has(label)) continue;
-              else labels2.add(label);
-              renderLine(that, line4);
+            for (const line5 of lines2) {
+              const { label: label2 = "" } = line5;
+              if (label2 && labels2.has(label2)) continue;
+              else labels2.add(label2);
+              renderLine(that, line5);
             }
           }
         })
       )
     );
-    function renderLine(selection2, { label, value: value4, color: color3, opacity: opacity2 }) {
-      label ??= "", value4 ??= "";
+    function renderLine(selection2, { label: label2, value: value4, color: color3, opacity: opacity2 }) {
+      label2 ??= "", value4 ??= "";
       const swatch = color3 != null || opacity2 != null;
-      let title2;
+      let title3;
       let w = lineWidth * 100;
-      const [j] = cut(label, w, widthof, ee);
+      const [j] = cut(label2, w, widthof, ee);
       if (j >= 0) {
-        label = label.slice(0, j).trimEnd() + ellipsis;
-        title2 = value4.trim();
+        label2 = label2.slice(0, j).trimEnd() + ellipsis;
+        title3 = value4.trim();
         value4 = "";
       } else {
-        if (label || !value4 && !swatch) value4 = " " + value4;
-        const [k2] = cut(value4, w - widthof(label), widthof, ee);
+        if (label2 || !value4 && !swatch) value4 = " " + value4;
+        const [k2] = cut(value4, w - widthof(label2), widthof, ee);
         if (k2 >= 0) {
-          title2 = value4.trim();
+          title3 = value4.trim();
           value4 = value4.slice(0, k2).trimEnd() + ellipsis;
         }
       }
-      const line4 = selection2.append("tspan").attr("x", 0).attr("dy", `${lineHeight}em`).text("\u200B");
-      if (label) line4.append("tspan").attr("font-weight", "bold").text(label);
-      if (value4) line4.append(() => document2.createTextNode(value4));
-      if (swatch) line4.append("tspan").text(" \u25A0").attr("fill", color3).attr("fill-opacity", opacity2).style("user-select", "none");
-      if (title2) line4.append("title").text(title2);
+      const line5 = selection2.append("tspan").attr("x", 0).attr("dy", `${lineHeight}em`).text("\u200B");
+      if (label2) line5.append("tspan").attr("font-weight", "bold").text(label2);
+      if (value4) line5.append(() => document2.createTextNode(value4));
+      if (swatch) line5.append("tspan").text(" \u25A0").attr("fill", color3).attr("fill-opacity", opacity2).style("user-select", "none");
+      if (title3) line5.append("title").text(title3);
     }
     function postrender() {
       const { width: width3, height } = dimensions.facet ?? dimensions;
@@ -69881,8 +70016,8 @@ function maybeExpandPairedFormat(format12, channels2, key6) {
   entries4.splice(entries4.findIndex(([name]) => name === key6) + 1, 0, [key1, value4], [key22, value4]);
   return Object.fromEntries(entries4);
 }
-function formatTitle(i, index3, { title: title2 }) {
-  return this.format.title(title2.value[i], i);
+function formatTitle(i, index3, { title: title3 }) {
+  return this.format.title(title3.value[i], i);
 }
 function* formatChannels(i, index3, channels2, scales, values5) {
   for (const key6 in channels2) {
@@ -69933,7 +70068,7 @@ function formatLabel2(scales, channels2, key6, defaultLabel = key6) {
   return String(scale?.label ?? channel?.label ?? defaultLabel);
 }
 function plot(options3 = {}) {
-  const { facet, style, title: title2, subtitle, caption, ariaLabel, ariaDescription } = options3;
+  const { facet, style, title: title3, subtitle, caption, ariaLabel, ariaDescription } = options3;
   const className = maybeClassName(options3.className);
   const marks2 = options3.marks === void 0 ? [] : flatMarks(options3.marks);
   marks2.push(...inferTips(marks2));
@@ -70125,12 +70260,12 @@ function plot(options3 = {}) {
     }
   }
   const legends = createLegends(scaleDescriptors, context3, options3);
-  const { figure: figured = title2 != null || subtitle != null || caption != null || legends.length > 0 } = options3;
+  const { figure: figured = title3 != null || subtitle != null || caption != null || legends.length > 0 } = options3;
   if (figured) {
     figure = document2.createElement("figure");
     figure.className = `${className}-figure`;
     figure.style.maxWidth = "initial";
-    if (title2 != null) figure.append(createTitleElement(document2, title2, "h2"));
+    if (title3 != null) figure.append(createTitleElement(document2, title3, "h2"));
     if (subtitle != null) figure.append(createTitleElement(document2, subtitle, "h3"));
     figure.append(...legends, svg2);
     if (caption != null) figure.append(createFigcaption(document2, caption));
@@ -70179,12 +70314,12 @@ function applyScaleTransform(channel, options3) {
   if (scale == null || !t) return;
   const {
     type,
-    percent,
-    interval: interval2,
-    transform: transform7 = percent ? (x2) => x2 == null ? NaN : x2 * 100 : maybeIntervalTransform(interval2, type)
+    percent: percent2,
+    interval: interval3,
+    transform: transform8 = percent2 ? (x2) => x2 == null ? NaN : x2 * 100 : maybeIntervalTransform(interval3, type)
   } = options3[scale] ?? {};
-  if (transform7 == null) return;
-  channel.value = map$1(channel.value, transform7);
+  if (transform8 == null) return;
+  channel.value = map$1(channel.value, transform8);
   channel.transform = false;
 }
 function inferChannelScales(channels2) {
@@ -70289,11 +70424,11 @@ function inferAxes(marks2, channelsByScale, options3) {
     fx = {},
     fy = {},
     axis: axis2,
-    grid: grid2,
+    grid: grid3,
     facet = {},
     facet: { axis: facetAxis = axis2, grid: facetGrid } = facet,
-    x: { axis: xAxis = axis2, grid: xGrid = xAxis === null ? null : grid2 } = x2,
-    y: { axis: yAxis = axis2, grid: yGrid = yAxis === null ? null : grid2 } = y2,
+    x: { axis: xAxis = axis2, grid: xGrid = xAxis === null ? null : grid3 } = x2,
+    y: { axis: yAxis = axis2, grid: yGrid = yAxis === null ? null : grid3 } = y2,
     fx: { axis: fxAxis = facetAxis, grid: fxGrid = fxAxis === null ? null : facetGrid } = fx,
     fy: { axis: fyAxis = facetAxis, grid: fyGrid = fyAxis === null ? null : facetGrid } = fy
   } = options3;
@@ -70324,20 +70459,20 @@ function maybeAxis(axes, axis2, axisType, primary, secondary, defaults2, options
   if (!axis2) return;
   const both = isBoth(axis2);
   options3 = axisOptions(both ? primary : axis2, defaults2, options3);
-  const { line: line4 } = options3;
-  if ((axisType === axisY || axisType === axisX) && line4 && !isNone3(line4)) axes.push(frame(lineOptions(options3)));
+  const { line: line5 } = options3;
+  if ((axisType === axisY || axisType === axisX) && line5 && !isNone3(line5)) axes.push(frame(lineOptions(options3)));
   axes.push(axisType(options3));
   if (both) axes.push(axisType({ ...options3, anchor: secondary, label: null }));
 }
-function maybeGrid(axes, grid2, gridType, options3) {
-  if (!grid2 || isNone3(grid2)) return;
-  axes.push(gridType(gridOptions(grid2, options3)));
+function maybeGrid(axes, grid3, gridType, options3) {
+  if (!grid3 || isNone3(grid3)) return;
+  axes.push(gridType(gridOptions(grid3, options3)));
 }
 function isBoth(value4) {
   return /^\s*both\s*$/i.test(value4);
 }
 function axisOptions(anchor2, defaults2, {
-  line: line4 = defaults2.line,
+  line: line5 = defaults2.line,
   ticks: ticks2,
   tickSize,
   tickSpacing,
@@ -70347,14 +70482,14 @@ function axisOptions(anchor2, defaults2, {
   fontVariant,
   ariaLabel,
   ariaDescription,
-  label = defaults2.label,
+  label: label2 = defaults2.label,
   labelAnchor,
   labelArrow = defaults2.labelArrow,
   labelOffset
 }) {
   return {
     anchor: anchor2,
-    line: line4,
+    line: line5,
     ticks: ticks2,
     tickSize,
     tickSpacing,
@@ -70364,19 +70499,19 @@ function axisOptions(anchor2, defaults2, {
     fontVariant,
     ariaLabel,
     ariaDescription,
-    label,
+    label: label2,
     labelAnchor,
     labelArrow,
     labelOffset
   };
 }
 function lineOptions(options3) {
-  const { anchor: anchor2, line: line4 } = options3;
-  return { anchor: anchor2, facetAnchor: anchor2 + "-empty", stroke: line4 === true ? void 0 : line4 };
+  const { anchor: anchor2, line: line5 } = options3;
+  return { anchor: anchor2, facetAnchor: anchor2 + "-empty", stroke: line5 === true ? void 0 : line5 };
 }
-function gridOptions(grid2, {
-  stroke = isColor(grid2) ? grid2 : void 0,
-  ticks: ticks2 = isGridTicks(grid2) ? grid2 : void 0,
+function gridOptions(grid3, {
+  stroke = isColor(grid3) ? grid3 : void 0,
+  ticks: ticks2 = isGridTicks(grid3) ? grid3 : void 0,
   tickSpacing,
   ariaLabel,
   ariaDescription
@@ -70389,14 +70524,14 @@ function gridOptions(grid2, {
     ariaDescription
   };
 }
-function isGridTicks(grid2) {
-  switch (typeof grid2) {
+function isGridTicks(grid3) {
+  switch (typeof grid3) {
     case "number":
       return true;
     case "string":
-      return !isColor(grid2);
+      return !isColor(grid3);
   }
-  return isIterable2(grid2) || typeof grid2?.range === "function";
+  return isIterable2(grid3) || typeof grid3?.range === "function";
 }
 function hasAxis(marks2, k2) {
   const prefix = `${k2}-axis `;
@@ -70474,10 +70609,10 @@ var curves = /* @__PURE__ */ new Map([
   ["step-after", stepAfter],
   ["step-before", stepBefore]
 ]);
-function maybeCurve(curve = curveLinear, tension) {
-  if (typeof curve === "function") return curve;
-  const c3 = curves.get(`${curve}`.toLowerCase());
-  if (!c3) throw new Error(`unknown curve: ${curve}`);
+function maybeCurve(curve2 = curveLinear, tension) {
+  if (typeof curve2 === "function") return curve2;
+  const c3 = curves.get(`${curve2}`.toLowerCase());
+  if (!c3) throw new Error(`unknown curve: ${curve2}`);
   if (tension !== void 0) {
     if ("beta" in c3) {
       return c3.beta(tension);
@@ -70489,8 +70624,8 @@ function maybeCurve(curve = curveLinear, tension) {
   }
   return c3;
 }
-function maybeCurveAuto(curve = curveAuto, tension) {
-  return typeof curve !== "function" && `${curve}`.toLowerCase() === "auto" ? curveAuto : maybeCurve(curve, tension);
+function maybeCurveAuto(curve2 = curveAuto, tension) {
+  return typeof curve2 !== "function" && `${curve2}`.toLowerCase() === "auto" ? curveAuto : maybeCurve(curve2, tension);
 }
 function curveAuto(context3) {
   return curveLinear(context3);
@@ -70564,7 +70699,7 @@ function binn(bx, by, gx, gy, {
     domain: domain2,
     cumulative,
     thresholds,
-    interval: interval2,
+    interval: interval3,
     ...options3
   } = inputs;
   const [GZ, setGZ] = maybeColumn(z);
@@ -70604,19 +70739,19 @@ function binn(bx, by, gx, gy, {
         if (filter17) filter17.scope("facet", facet);
         for (const [f, I] of maybeGroup(facet, G)) {
           for (const [k3, g] of maybeGroup(I, K2)) {
-            for (const [b, extent3] of bin2(g)) {
-              if (G) extent3.z = f;
-              if (filter17 && !filter17.reduce(b, extent3)) continue;
+            for (const [b, extent4] of bin2(g)) {
+              if (G) extent4.z = f;
+              if (filter17 && !filter17.reduce(b, extent4)) continue;
               groupFacet.push(i++);
-              groupData.push(reduceData.reduceIndex(b, data, extent3));
+              groupData.push(reduceData.reduceIndex(b, data, extent4));
               if (K2) GK2.push(k3);
               if (Z) GZ2.push(G === Z ? f : Z[(b.length > 0 ? b : g)[0]]);
               if (F) GF2.push(G === F ? f : F[(b.length > 0 ? b : g)[0]]);
               if (S) GS2.push(G === S ? f : S[(b.length > 0 ? b : g)[0]]);
-              if (BX12) BX12.push(extent3.x1), BX22.push(extent3.x2);
-              if (BY12) BY12.push(extent3.y1), BY22.push(extent3.y2);
-              for (const o of outputs) o.reduce(b, extent3);
-              if (sort4) sort4.reduce(b, extent3);
+              if (BX12) BX12.push(extent4.x1), BX22.push(extent4.x2);
+              if (BY12) BY12.push(extent4.y1), BY22.push(extent4.y2);
+              for (const o of outputs) o.reduce(b, extent4);
+              if (sort4) sort4.reduce(b, extent4);
             }
           }
         }
@@ -70631,15 +70766,15 @@ function binn(bx, by, gx, gy, {
     ...Object.fromEntries(outputs.map(({ name, output }) => [name, output]))
   };
 }
-function mergeOptions$1({ cumulative, domain: domain2, thresholds, interval: interval2, ...outputs }, options3) {
-  return [outputs, { cumulative, domain: domain2, thresholds, interval: interval2, ...options3 }];
+function mergeOptions$1({ cumulative, domain: domain2, thresholds, interval: interval3, ...outputs }, options3) {
+  return [outputs, { cumulative, domain: domain2, thresholds, interval: interval3, ...options3 }];
 }
-function maybeBinValue(value4, { cumulative, domain: domain2, thresholds, interval: interval2 }, defaultValue) {
+function maybeBinValue(value4, { cumulative, domain: domain2, thresholds, interval: interval3 }, defaultValue) {
   value4 = { ...maybeValue(value4) };
   if (value4.domain === void 0) value4.domain = domain2;
   if (value4.cumulative === void 0) value4.cumulative = cumulative;
   if (value4.thresholds === void 0) value4.thresholds = thresholds;
-  if (value4.interval === void 0) value4.interval = interval2;
+  if (value4.interval === void 0) value4.interval = interval3;
   if (value4.value === void 0) value4.value = defaultValue;
   value4.thresholds = maybeThresholds(value4.thresholds, value4.interval);
   return value4;
@@ -70722,9 +70857,9 @@ function maybeBin(options3) {
   bin2.label = labelof(value4);
   return bin2;
 }
-function maybeThresholds(thresholds, interval2, defaultThresholds = thresholdAuto) {
+function maybeThresholds(thresholds, interval3, defaultThresholds = thresholdAuto) {
   if (thresholds === void 0) {
-    return interval2 === void 0 ? defaultThresholds : maybeRangeInterval(interval2);
+    return interval3 === void 0 ? defaultThresholds : maybeRangeInterval(interval3);
   }
   if (typeof thresholds === "string") {
     switch (thresholds.toLowerCase()) {
@@ -70885,7 +71020,7 @@ var areaLineDefaults = {
 };
 var Area = class extends Mark {
   constructor(data, options3 = {}, defaults2 = areaDefaults) {
-    const { x1: x12, y1: y12, x2, y2, z, curve, tension } = options3;
+    const { x1: x12, y1: y12, x2, y2, z, curve: curve2, tension } = options3;
     super(
       data,
       {
@@ -70899,7 +71034,7 @@ var Area = class extends Mark {
       defaults2
     );
     this.z = z;
-    this.curve = maybeCurve(curve, tension);
+    this.curve = maybeCurve(curve2, tension);
   }
   filter(index3) {
     return index3;
@@ -70937,12 +71072,12 @@ var AreaLine = class extends Area {
   }
 };
 function areaX(data, options3) {
-  const { x: x2, y: y2, line: line4, color: color3, stroke = color3, fill = color3, z = x2 === fill || x2 === stroke ? null : void 0, ...rest } = maybeDenseIntervalY(options3);
-  return new (line4 ? AreaLine : Area)(data, maybeStackX({ ...rest, x: x2, y1: y2, y2: void 0, z, stroke, fill }));
+  const { x: x2, y: y2, line: line5, color: color3, stroke = color3, fill = color3, z = x2 === fill || x2 === stroke ? null : void 0, ...rest } = maybeDenseIntervalY(options3);
+  return new (line5 ? AreaLine : Area)(data, maybeStackX({ ...rest, x: x2, y1: y2, y2: void 0, z, stroke, fill }));
 }
 function areaY(data, options3) {
-  const { x: x2, y: y2, line: line4, color: color3, stroke = color3, fill = color3, z = y2 === fill || y2 === stroke ? null : void 0, ...rest } = maybeDenseIntervalX(options3);
-  return new (line4 ? AreaLine : Area)(data, maybeStackY({ ...rest, x1: x2, x2: void 0, y: y2, z, stroke, fill }));
+  const { x: x2, y: y2, line: line5, color: color3, stroke = color3, fill = color3, z = y2 === fill || y2 === stroke ? null : void 0, ...rest } = maybeDenseIntervalX(options3);
+  return new (line5 ? AreaLine : Area)(data, maybeStackY({ ...rest, x1: x2, x2: void 0, y: y2, z, stroke, fill }));
 }
 var barDefaults = {
   ariaLabel: "bar"
@@ -71167,7 +71302,7 @@ var defaults$9 = {
 };
 var Line = class extends Mark {
   constructor(data, options3 = {}) {
-    const { x: x2, y: y2, z, curve, tension } = options3;
+    const { x: x2, y: y2, z, curve: curve2, tension } = options3;
     super(
       data,
       {
@@ -71179,7 +71314,7 @@ var Line = class extends Mark {
       defaults$9
     );
     this.z = z;
-    this.curve = maybeCurveAuto(curve, tension);
+    this.curve = maybeCurveAuto(curve2, tension);
     markers(this, options3);
   }
   filter(index3) {
@@ -71192,11 +71327,11 @@ var Line = class extends Mark {
   }
   render(index3, scales, channels2, dimensions, context3) {
     const { x: X, y: Y } = channels2;
-    const { curve } = this;
+    const { curve: curve2 } = this;
     return create("svg:g", context3).call(applyIndirectStyles, this, dimensions, context3).call(applyTransform, this, scales).call(
       (g) => g.selectAll().data(groupIndex(index3, [X, Y], this, channels2)).enter().append("path").call(applyDirectStyles, this).call(applyGroupedChannelStyles, this, channels2).call(applyGroupedMarkers, this, channels2, context3).attr(
         "d",
-        curve === curveAuto && context3.projection ? sphereLine(context3.path(), X, Y) : line().curve(curve).defined((i) => i >= 0).x((i) => X[i]).y((i) => Y[i])
+        curve2 === curveAuto && context3.projection ? sphereLine(context3.path(), X, Y) : line().curve(curve2).defined((i) => i >= 0).x((i) => X[i]).y((i) => Y[i])
       )
     ).node();
   }
@@ -71205,14 +71340,14 @@ function sphereLine(path2, X, Y) {
   X = coerceNumbers(X);
   Y = coerceNumbers(Y);
   return (I) => {
-    let line4 = [];
-    const lines2 = [line4];
+    let line5 = [];
+    const lines2 = [line5];
     for (const i of I) {
       if (i === -1) {
-        line4 = [];
-        lines2.push(line4);
+        line5 = [];
+        lines2.push(line5);
       } else {
-        line4.push([X[i], Y[i]]);
+        line5.push([X[i], Y[i]]);
       }
     }
     return path2({ type: "MultiLineString", coordinates: lines2 });
@@ -71391,14 +71526,14 @@ function requireIntervalTree() {
     node.rightPoints = ntree.rightPoints;
     node.count = ntree.count;
   }
-  function rebuildWithInterval(node, interval2) {
+  function rebuildWithInterval(node, interval3) {
     var intervals = node.intervals([]);
-    intervals.push(interval2);
+    intervals.push(interval3);
     rebuild(node, intervals);
   }
-  function rebuildWithoutInterval(node, interval2) {
+  function rebuildWithoutInterval(node, interval3) {
     var intervals = node.intervals([]);
-    var idx = intervals.indexOf(interval2);
+    var idx = intervals.indexOf(interval3);
     if (idx < 0) {
       return NOT_FOUND2;
     }
@@ -71416,47 +71551,47 @@ function requireIntervalTree() {
     }
     return result4;
   };
-  proto2.insert = function(interval2) {
+  proto2.insert = function(interval3) {
     var weight = this.count - this.leftPoints.length;
     this.count += 1;
-    if (interval2[1] < this.mid) {
+    if (interval3[1] < this.mid) {
       if (this.left) {
         if (4 * (this.left.count + 1) > 3 * (weight + 1)) {
-          rebuildWithInterval(this, interval2);
+          rebuildWithInterval(this, interval3);
         } else {
-          this.left.insert(interval2);
+          this.left.insert(interval3);
         }
       } else {
-        this.left = createIntervalTree([interval2]);
+        this.left = createIntervalTree([interval3]);
       }
-    } else if (interval2[0] > this.mid) {
+    } else if (interval3[0] > this.mid) {
       if (this.right) {
         if (4 * (this.right.count + 1) > 3 * (weight + 1)) {
-          rebuildWithInterval(this, interval2);
+          rebuildWithInterval(this, interval3);
         } else {
-          this.right.insert(interval2);
+          this.right.insert(interval3);
         }
       } else {
-        this.right = createIntervalTree([interval2]);
+        this.right = createIntervalTree([interval3]);
       }
     } else {
-      var l = bounds.ge(this.leftPoints, interval2, compareBegin);
-      var r = bounds.ge(this.rightPoints, interval2, compareEnd);
-      this.leftPoints.splice(l, 0, interval2);
-      this.rightPoints.splice(r, 0, interval2);
+      var l = bounds.ge(this.leftPoints, interval3, compareBegin);
+      var r = bounds.ge(this.rightPoints, interval3, compareEnd);
+      this.leftPoints.splice(l, 0, interval3);
+      this.rightPoints.splice(r, 0, interval3);
     }
   };
-  proto2.remove = function(interval2) {
+  proto2.remove = function(interval3) {
     var weight = this.count - this.leftPoints;
-    if (interval2[1] < this.mid) {
+    if (interval3[1] < this.mid) {
       if (!this.left) {
         return NOT_FOUND2;
       }
       var rw = this.right ? this.right.count : 0;
       if (4 * rw > 3 * (weight - 1)) {
-        return rebuildWithoutInterval(this, interval2);
+        return rebuildWithoutInterval(this, interval3);
       }
-      var r = this.left.remove(interval2);
+      var r = this.left.remove(interval3);
       if (r === EMPTY2) {
         this.left = null;
         this.count -= 1;
@@ -71465,15 +71600,15 @@ function requireIntervalTree() {
         this.count -= 1;
       }
       return r;
-    } else if (interval2[0] > this.mid) {
+    } else if (interval3[0] > this.mid) {
       if (!this.right) {
         return NOT_FOUND2;
       }
       var lw = this.left ? this.left.count : 0;
       if (4 * lw > 3 * (weight - 1)) {
-        return rebuildWithoutInterval(this, interval2);
+        return rebuildWithoutInterval(this, interval3);
       }
-      var r = this.right.remove(interval2);
+      var r = this.right.remove(interval3);
       if (r === EMPTY2) {
         this.right = null;
         this.count -= 1;
@@ -71484,13 +71619,13 @@ function requireIntervalTree() {
       return r;
     } else {
       if (this.count === 1) {
-        if (this.leftPoints[0] === interval2) {
+        if (this.leftPoints[0] === interval3) {
           return EMPTY2;
         } else {
           return NOT_FOUND2;
         }
       }
-      if (this.leftPoints.length === 1 && this.leftPoints[0] === interval2) {
+      if (this.leftPoints.length === 1 && this.leftPoints[0] === interval3) {
         if (this.left && this.right) {
           var p = this;
           var n = this.left;
@@ -71517,17 +71652,17 @@ function requireIntervalTree() {
         }
         return SUCCESS;
       }
-      for (var l = bounds.ge(this.leftPoints, interval2, compareBegin); l < this.leftPoints.length; ++l) {
-        if (this.leftPoints[l][0] !== interval2[0]) {
+      for (var l = bounds.ge(this.leftPoints, interval3, compareBegin); l < this.leftPoints.length; ++l) {
+        if (this.leftPoints[l][0] !== interval3[0]) {
           break;
         }
-        if (this.leftPoints[l] === interval2) {
+        if (this.leftPoints[l] === interval3) {
           this.count -= 1;
           this.leftPoints.splice(l, 1);
-          for (var r = bounds.ge(this.rightPoints, interval2, compareEnd); r < this.rightPoints.length; ++r) {
-            if (this.rightPoints[r][1] !== interval2[1]) {
+          for (var r = bounds.ge(this.rightPoints, interval3, compareEnd); r < this.rightPoints.length; ++r) {
+            if (this.rightPoints[r][1] !== interval3[1]) {
               break;
-            } else if (this.rightPoints[r] === interval2) {
+            } else if (this.rightPoints[r] === interval3) {
               this.rightPoints.splice(r, 1);
               return SUCCESS;
             }
@@ -71659,16 +71794,16 @@ function requireIntervalTree() {
     this.root = root3;
   }
   var tproto = IntervalTree.prototype;
-  tproto.insert = function(interval2) {
+  tproto.insert = function(interval3) {
     if (this.root) {
-      this.root.insert(interval2);
+      this.root.insert(interval3);
     } else {
-      this.root = new IntervalTreeNode(interval2[0], null, null, [interval2], [interval2]);
+      this.root = new IntervalTreeNode(interval3[0], null, null, [interval3], [interval3]);
     }
   };
-  tproto.remove = function(interval2) {
+  tproto.remove = function(interval3) {
     if (this.root) {
-      var r = this.root.remove(interval2);
+      var r = this.root.remove(interval3);
       if (r === EMPTY2) {
         this.root = null;
       }
@@ -71834,11 +71969,11 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
       const x2 = scales.x(point3.x), y2 = scales.y(point3.y), r = point3.radius;
       return { left: x2 - r, right: x2 + r, top: y2 - r, bottom: y2 + r };
     });
-    for (const { el, label, x: x2, y: y2, offset: offset2 } of items) {
-      const width3 = textWidth(label.text);
-      const annotation2 = label.side.startsWith("rule") || label.side.startsWith("band");
+    for (const { el, label: label2, x: x2, y: y2, offset: offset2 } of items) {
+      const width3 = textWidth(label2.text);
+      const annotation3 = label2.side.startsWith("rule") || label2.side.startsWith("band");
       let placed = false;
-      for (const [dx, dy, anchor2] of candidates(label, faceted)) {
+      for (const [dx, dy, anchor2] of candidates(label2, faceted)) {
         const left2 = x2 + dx - (anchor2 === "end" ? width3 : anchor2 === "middle" ? width3 / 2 : 0);
         const center2 = y2 + dy + offset2;
         const box = {
@@ -71847,13 +71982,13 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
           top: center2 - 9,
           bottom: center2 + 9
         };
-        if (box.left < dims.marginLeft - (faceted ? 0 : leftSpace) || box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) || box.top < (faceted ? top2 : top2 - 26) || box.bottom > (faceted ? bottom2 : bottom2 + (label.side === "bottom" ? 26 : 9)) || occupied.some((other) => overlaps(box, other)))
+        if (box.left < dims.marginLeft - (faceted ? 0 : leftSpace) || box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) || box.top < (faceted ? top2 : top2 - 26) || box.bottom > (faceted ? bottom2 : bottom2 + (label2.side === "bottom" ? 26 : 9)) || occupied.some((other) => overlaps(box, other)))
           continue;
         occupied.push(box);
         el.setAttribute("text-anchor", anchor2);
         el.setAttribute("dx", String(dx));
         el.setAttribute("dy", String(dy + offset2));
-        el.setAttribute(annotation2 ? "data-viz-annotation" : "data-viz-value", "");
+        el.setAttribute(annotation3 ? "data-viz-annotation" : "data-viz-value", "");
         placed = true;
         break;
       }
@@ -73402,14 +73537,14 @@ var Parser$2 = class Parser3 {
     this.reset();
     this.end(data);
   }
-  getSlice(start, end3) {
+  getSlice(start, end4) {
     while (start - this.bufferOffset >= this.buffers[0].length) {
       this.shiftBuffer();
     }
-    let slice5 = this.buffers[0].slice(start - this.bufferOffset, end3 - this.bufferOffset);
-    while (end3 - this.bufferOffset > this.buffers[0].length) {
+    let slice5 = this.buffers[0].slice(start - this.bufferOffset, end4 - this.bufferOffset);
+    while (end4 - this.bufferOffset > this.buffers[0].length) {
       this.shiftBuffer();
-      slice5 += this.buffers[0].slice(0, end3 - this.bufferOffset);
+      slice5 += this.buffers[0].slice(0, end4 - this.bufferOffset);
     }
     return slice5;
   }
@@ -73536,9 +73671,9 @@ var knownBoundaries = (prev, current, next2) => {
   knownAdjacent(prev, current);
   knownAdjacent(getEnd(current), next2);
 };
-var knownSegment = (prev, start, end3, next2) => {
+var knownSegment = (prev, start, end4, next2) => {
   knownAdjacent(prev, start);
-  knownAdjacent(getEnd(end3), next2);
+  knownAdjacent(getEnd(end4), next2);
 };
 var knownSiblings = (prev, current, next2) => {
   knownAdjacent(prev, current);
@@ -73592,8 +73727,8 @@ var connectedCallback = (element) => {
     triggerConnected(element);
     if (shadowRoots.has(element))
       element = shadowRoots.get(element).shadowRoot;
-    let { [NEXT]: next2, [END2]: end3 } = element;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = element;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE)
         triggerConnected(next2);
       next2 = next2[NEXT];
@@ -73606,8 +73741,8 @@ var disconnectedCallback = (element) => {
     triggerDisconnected(element);
     if (shadowRoots.has(element))
       element = shadowRoots.get(element).shadowRoot;
-    let { [NEXT]: next2, [END2]: end3 } = element;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = element;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE)
         triggerDisconnected(next2);
       next2 = next2[NEXT];
@@ -73720,17 +73855,17 @@ var CustomElementRegistry = class {
 };
 var { Parser: Parser$1 } = HTMLParser2;
 var append$2 = (self, node, active) => {
-  const end3 = self[END2];
+  const end4 = self[END2];
   node.parentNode = self;
-  knownBoundaries(end3[PREV], node, end3);
+  knownBoundaries(end4[PREV], node, end4);
   if (active && node.nodeType === ELEMENT_NODE)
     connectedCallback(node);
   return node;
 };
-var attribute = (element, end3, attribute2, value4, active) => {
+var attribute = (element, end4, attribute2, value4, active) => {
   attribute2[VALUE] = value4;
   attribute2.ownerElement = element;
-  knownSiblings(end3[PREV], attribute2, end3);
+  knownSiblings(end4[PREV], attribute2, end4);
   if (attribute2.name === "class")
     element.className = value4;
   if (active)
@@ -73771,9 +73906,9 @@ var parseFromString = (document2, isHTML, markupLanguage) => {
       }
       if (create3)
         node = append$2(node, document2.createElement(name), false);
-      let end3 = node[END2];
+      let end4 = node[END2];
       for (const name2 of keys5(attributes))
-        attribute(node, end3, document2.createAttribute(name2), attributes[name2], active);
+        attribute(node, end4, document2.createAttribute(name2), attributes[name2], active);
     },
     // #text, #comment
     oncomment(data) {
@@ -73815,8 +73950,8 @@ var registerHTMLClass = (names, Class5) => {
     htmlClasses.set(name.toUpperCase(), Class5);
   }
 };
-var loopSegment = ({ [NEXT]: next2, [END2]: end3 }, json2) => {
-  while (next2 !== end3) {
+var loopSegment = ({ [NEXT]: next2, [END2]: end4 }, json2) => {
+  while (next2 !== end4) {
     switch (next2.nodeType) {
       case ATTRIBUTE_NODE:
         attrAsJSON(next2, json2);
@@ -76229,10 +76364,10 @@ function extendedFilter(tag2, range7) {
 }
 var nthOfRegex = /^(.+?)\s+of\s+(.+)$/is;
 function compileNth(reverse3, ofType) {
-  return function nth(next2, rule2, options3, context3, compileToken2) {
+  return function nth(next2, rule3, options3, context3, compileToken2) {
     const { adapter: adapter2, equals: equals5 } = options3;
-    const ofMatch = ofType ? null : rule2.match(nthOfRegex);
-    const nthCheck$1 = nthCheck(ofMatch ? ofMatch[1].trim() : rule2);
+    const ofMatch = ofType ? null : rule3.match(nthOfRegex);
+    const nthCheck$1 = nthCheck(ofMatch ? ofMatch[1].trim() : rule3);
     if (nthCheck$1 === falseFunc)
       return falseFunc;
     const ofSelector = ofMatch && compileToken2 ? compileToken2(parse$3(ofMatch[2].trim()), copyOptions(options3), context3) : void 0;
@@ -76292,10 +76427,10 @@ var filters = {
   root(next2, _rule, { adapter: adapter2 }) {
     return (element) => getElementParent(element, adapter2) === null && next2(element);
   },
-  scope(next2, rule2, options3, context3) {
+  scope(next2, rule3, options3, context3) {
     const { equals: equals5 } = options3;
     if (!context3 || context3.length === 0) {
-      return filters["root"](next2, rule2, options3);
+      return filters["root"](next2, rule3, options3);
     }
     if (context3.length === 1) {
       return (element) => equals5(context3[0], element) && next2(element);
@@ -76758,9 +76893,9 @@ function compileToken(token2, options3, compilationContext) {
     }
     let next2 = rootFunction;
     let hasExpensiveSubselector = false;
-    for (const rule2 of rules2) {
-      next2 = compileGeneralSelector(next2, rule2, options3, finalContext, compileToken, hasExpensiveSubselector);
-      const quality = getQuality(rule2);
+    for (const rule3 of rules2) {
+      next2 = compileGeneralSelector(next2, rule3, options3, finalContext, compileToken, hasExpensiveSubselector);
+      const quality = getQuality(rule3);
       if (quality === 0) {
         hasExpensiveSubselector = true;
       }
@@ -76969,10 +77104,10 @@ var ParentNode = class extends Node$1 {
    * @returns {NodeStruct | null}
    */
   get firstChild() {
-    let { [NEXT]: next2, [END2]: end3 } = this;
+    let { [NEXT]: next2, [END2]: end4 } = this;
     while (next2.nodeType === ATTRIBUTE_NODE)
       next2 = next2[NEXT];
-    return next2 === end3 ? null : next2;
+    return next2 === end4 ? null : next2;
   }
   /**
    * @returns {NodeStruct | null}
@@ -77015,21 +77150,21 @@ var ParentNode = class extends Node$1 {
     insert(this, this[END2], nodes);
   }
   replaceChildren(...nodes) {
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3 && next2.nodeType === ATTRIBUTE_NODE)
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4 && next2.nodeType === ATTRIBUTE_NODE)
       next2 = next2[NEXT];
-    while (next2 !== end3) {
+    while (next2 !== end4) {
       const after2 = getEnd(next2)[NEXT];
       next2.remove();
       next2 = after2;
     }
     if (nodes.length)
-      insert(this, end3, nodes);
+      insert(this, end4, nodes);
   }
   getElementsByClassName(className) {
     const elements = new NodeList();
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE && next2.hasAttribute("class") && next2.classList.has(className))
         elements.push(next2);
       next2 = next2[NEXT];
@@ -77038,8 +77173,8 @@ var ParentNode = class extends Node$1 {
   }
   getElementsByTagName(tagName2) {
     const elements = new NodeList();
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE && (next2.localName === tagName2 || localCase(next2) === tagName2))
         elements.push(next2);
       next2 = next2[NEXT];
@@ -77048,8 +77183,8 @@ var ParentNode = class extends Node$1 {
   }
   querySelector(selectors) {
     const matches2 = prepareMatch(this, selectors);
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE && matches2(next2))
         return next2;
       next2 = next2.nodeType === ELEMENT_NODE && next2.localName === "template" ? next2[END2] : next2[NEXT];
@@ -77059,8 +77194,8 @@ var ParentNode = class extends Node$1 {
   querySelectorAll(selectors) {
     const matches2 = prepareMatch(this, selectors);
     const elements = new NodeList();
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE && matches2(next2))
         elements.push(next2);
       next2 = next2.nodeType === ELEMENT_NODE && next2.localName === "template" ? next2[END2] : next2[NEXT];
@@ -77121,8 +77256,8 @@ var ParentNode = class extends Node$1 {
     return node;
   }
   normalize() {
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       const { [NEXT]: $next, [PREV]: $prev, nodeType } = next2;
       if (nodeType === TEXT_NODE) {
         if (!next2[VALUE])
@@ -77150,8 +77285,8 @@ var ParentNode = class extends Node$1 {
 };
 var NonElementParentNode = class extends ParentNode {
   getElementById(id3) {
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       if (next2.nodeType === ELEMENT_NODE && next2.id === id3)
         return next2;
       next2 = next2[NEXT];
@@ -77162,9 +77297,9 @@ var NonElementParentNode = class extends ParentNode {
     const { ownerDocument, constructor } = this;
     const nonEPN = new constructor(ownerDocument);
     if (deep) {
-      const { [END2]: end3 } = nonEPN;
+      const { [END2]: end4 } = nonEPN;
       for (const node of this.childNodes)
-        nonEPN.insertBefore(node.cloneNode(deep), end3);
+        nonEPN.insertBefore(node.cloneNode(deep), end4);
     }
     return nonEPN;
   }
@@ -77363,8 +77498,8 @@ var updateKeys = (style) => {
     style.clear();
     if (attr) {
       style.set(PRIVATE, attr);
-      for (const rule2 of attr[VALUE].split(/\s*;\s*/)) {
-        let [key6, ...rest] = rule2.split(":");
+      for (const rule3 of attr[VALUE].split(/\s*;\s*/)) {
+        let [key6, ...rest] = rule3.split(":");
         if (rest.length > 0) {
           key6 = key6.trim();
           const value4 = rest.join(":").trim();
@@ -77689,11 +77824,11 @@ var Element$1 = class Element extends ParentNode {
   // <contentRelated>
   get innerText() {
     const text5 = [];
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       if (next2.nodeType === TEXT_NODE) {
         text5.push(next2.textContent.replace(/\s+/g, " "));
-      } else if (text5.length && next2[NEXT] != end3 && BLOCK_ELEMENTS.has(next2.tagName)) {
+      } else if (text5.length && next2[NEXT] != end4 && BLOCK_ELEMENTS.has(next2.tagName)) {
         text5.push("\n");
       }
       next2 = next2[NEXT];
@@ -77705,8 +77840,8 @@ var Element$1 = class Element extends ParentNode {
    */
   get textContent() {
     const text5 = [];
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       const nodeType = next2.nodeType;
       if (nodeType === TEXT_NODE || nodeType === CDATA_SECTION_NODE)
         text5.push(next2.textContent);
@@ -77945,7 +78080,7 @@ var Element$1 = class Element extends ParentNode {
   // <custom>
   toString() {
     const out2 = [];
-    const { [END2]: end3 } = this;
+    const { [END2]: end4 } = this;
     let next2 = { [NEXT]: this };
     let isOpened = false;
     do {
@@ -77996,7 +78131,7 @@ var Element$1 = class Element extends ParentNode {
           isOpened = false;
           break;
       }
-    } while (next2 !== end3);
+    } while (next2 !== end4);
     return out2.join("");
   }
   toJSON() {
@@ -79028,7 +79163,7 @@ function applyWebIDLConstants(ctor, constants4) {
 function camelToDashed(str2) {
   return str2.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()).replace(/^ms-/, "-ms-");
 }
-function createIndexedProxy(target, getArray, mapValue) {
+function createIndexedProxy(target, getArray, mapValue2) {
   hideInternalFields(target);
   return new Proxy(target, {
     get(t, prop2, receiver) {
@@ -79036,7 +79171,7 @@ function createIndexedProxy(target, getArray, mapValue) {
         const index3 = Number(prop2);
         if (Number.isInteger(index3) && index3 >= 0) {
           const val = getArray(t)[index3];
-          return val !== void 0 ? mapValue ? mapValue(val) : val : void 0;
+          return val !== void 0 ? mapValue2 ? mapValue2(val) : val : void 0;
         }
       }
       return Reflect.get(t, prop2, receiver);
@@ -79190,9 +79325,9 @@ function serializeGroupingRule(atKeyword, condition, rules2) {
 ${ruleTexts.map((t) => "  " + t).join("\n")}
 }`;
 }
-function findParentStyleSheet(rule2) {
-  let sheet = rule2.parentStyleSheet;
-  let curr = rule2.parentRule;
+function findParentStyleSheet(rule3) {
+  let sheet = rule3.parentStyleSheet;
+  let curr = rule3.parentRule;
   while (!sheet && curr) {
     sheet = curr.parentStyleSheet;
     curr = curr.parentRule;
@@ -79310,10 +79445,10 @@ var CSSGroupingRule = class CSSGroupingRule2 extends CSSRule {
     super();
     this._rules = rules2;
     this._cssRules = new CSSRuleList(() => this._rules);
-    for (const rule2 of rules2) if (rule2 instanceof CSSRule) rule2._parentRule = this;
+    for (const rule3 of rules2) if (rule3 instanceof CSSRule) rule3._parentRule = this;
     hideInternalFields(this);
   }
-  insertRule(rule2, index3 = 0) {
+  insertRule(rule3, index3 = 0) {
     if (index3 < 0 || index3 > this._rules.length) throw new DOMException("Index size error", "IndexSizeError");
     const isScopeRule = (r) => r[Symbol.toStringTag] === "CSSScopeRule";
     const isStyleRule = (r) => r[Symbol.toStringTag] === "CSSStyleRule";
@@ -79328,14 +79463,14 @@ var CSSGroupingRule = class CSSGroupingRule2 extends CSSRule {
     const { parseRule: parseRule2, parseRuleInBlock: parseRuleInBlock2, parseRuleInScopeBlock: parseRuleInScopeBlock2 } = CSSGroupingRule2._parser;
     let topRule = null;
     try {
-      topRule = parseRule2(rule2);
+      topRule = parseRule2(rule3);
     } catch {
     }
     if (topRule) {
       if (isImportRule(topRule) || isNamespaceRule(topRule)) throw new DOMException("HierarchyRequestError: @import and @namespace rules are not allowed inside grouping rules", "HierarchyRequestError");
       if (isInsideStyleRule && !(topRule instanceof CSSGroupingRule2)) throw new DOMException("HierarchyRequestError: This rule cannot be inserted inside a nested rule", "HierarchyRequestError");
     }
-    const parsedRule = isDirectlyInScope ? parseRuleInScopeBlock2(rule2) : parseRuleInBlock2(rule2, isNested);
+    const parsedRule = isDirectlyInScope ? parseRuleInScopeBlock2(rule3) : parseRuleInBlock2(rule3, isNested);
     if (!parsedRule) throw new DOMException("Syntax error", "SyntaxError");
     if (isImportRule(parsedRule) || isNamespaceRule(parsedRule)) throw new DOMException("HierarchyRequestError: @import and @namespace rules are not allowed inside grouping rules", "HierarchyRequestError");
     if (parsedRule[Symbol.toStringTag] === "CSSNestedDeclarations") {
@@ -80424,7 +80559,7 @@ var LOGICAL_PROPERTY_INFO = {
     logic: "physical"
   }
 };
-function resolveLogicalProperty(name, writingMode = "horizontal-tb", direction = "ltr") {
+function resolveLogicalProperty(name, writingMode = "horizontal-tb", direction2 = "ltr") {
   if (!(name in LOGICAL_MAPPING)) return name;
   let blockStart = "top";
   let blockEnd = "bottom";
@@ -80454,7 +80589,7 @@ function resolveLogicalProperty(name, writingMode = "horizontal-tb", direction =
     blockAxis = "x";
     inlineAxis = "y";
   }
-  if (direction === "rtl") {
+  if (direction2 === "rtl") {
     const tmp = inlineStart;
     inlineStart = inlineEnd;
     inlineEnd = tmp;
@@ -81852,8 +81987,8 @@ function createBorderAxisShorthand(name, startProp, endProp, physicalLonghands2,
       const sVal = values5[startProp];
       const eVal = values5[endProp];
       const start = sVal ? serialize2(sVal).trim() : contractBorderSide(startProp)(values5);
-      const end3 = eVal ? serialize2(eVal).trim() : contractBorderSide(endProp)(values5);
-      return start && end3 && start === end3 ? start : null;
+      const end4 = eVal ? serialize2(eVal).trim() : contractBorderSide(endProp)(values5);
+      return start && end4 && start === end4 ? start : null;
     }
   };
 }
@@ -82216,8 +82351,8 @@ var ComponentValueCursor = class {
     const commaOffset = this.values.slice(this._i).findIndex((v) => v.type === "comma");
     this._i = commaOffset === -1 ? this.values.length : this._i + commaOffset;
   }
-  slice(start, end3) {
-    return this.values.slice(start, end3 ?? this._i);
+  slice(start, end4) {
+    return this.values.slice(start, end4 ?? this._i);
   }
 };
 var LEGACY_PSEUDO_CLASS_ALIASES = { "-webkit-autofill": "autofill" };
@@ -82341,11 +82476,11 @@ var SelectorParser = class SelectorParser2 {
     }
     if (items.length > 0 && items[items.length - 1].type === "combinator") throw new DOMException("Trailing combinator is not allowed", "SyntaxError");
     if (items.length === 0) throw new DOMException("Complex selector cannot be empty", "SyntaxError");
-    const end3 = this.cursor.i;
+    const end4 = this.cursor.i;
     return {
       type: "complex-selector",
       items,
-      tokens: this.cursor.slice(start, end3)
+      tokens: this.cursor.slice(start, end4)
     };
   }
   /**
@@ -82800,10 +82935,10 @@ var SelectorParser = class SelectorParser2 {
     const nonComment = values5.filter((v) => v.type !== "comment");
     let start = 0;
     while (start < nonComment.length && nonComment[start].type === "whitespace") start++;
-    let end3 = nonComment.length - 1;
-    while (end3 >= start && nonComment[end3].type === "whitespace") end3--;
-    if (start > end3) throw new DOMException("Argument to :heading() cannot be empty", "SyntaxError");
-    const tokens = nonComment.slice(start, end3 + 1);
+    let end4 = nonComment.length - 1;
+    while (end4 >= start && nonComment[end4].type === "whitespace") end4--;
+    if (start > end4) throw new DOMException("Argument to :heading() cannot be empty", "SyntaxError");
+    const tokens = nonComment.slice(start, end4 + 1);
     let expectInteger = true;
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
@@ -82841,10 +82976,10 @@ function parseAnPlusB(values5) {
   const nonComment = values5.filter((v) => v.type !== "comment");
   let start = 0;
   while (start < nonComment.length && nonComment[start].type === "whitespace") start++;
-  let end3 = nonComment.length - 1;
-  while (end3 >= start && nonComment[end3].type === "whitespace") end3--;
-  if (start > end3) return null;
-  const tokens = nonComment.slice(start, end3 + 1);
+  let end4 = nonComment.length - 1;
+  while (end4 >= start && nonComment[end4].type === "whitespace") end4--;
+  if (start > end4) return null;
+  const tokens = nonComment.slice(start, end4 + 1);
   const isIntegerNumber = (t) => {
     return isNumberToken(t) && t.numberType === "integer";
   };
@@ -83032,10 +83167,10 @@ function getLastToken(node) {
   if (typeof node !== "object" || node === null) return null;
   if (node.type === "simple-block") {
     const start = node.associatedToken?.value;
-    const end3 = getMirrorToken(start);
+    const end4 = getMirrorToken(start);
     return {
-      type: end3 || ")",
-      value: end3
+      type: end4 || ")",
+      value: end4
     };
   }
   if (node.type === "function" && "name" in node) return {
@@ -83063,9 +83198,9 @@ function serialize2(nodes, preserveCase = false, propertyName) {
 function trimWhitespaceTokens(tokens) {
   let start = 0;
   while (start < tokens.length && tokens[start].type === "whitespace") start++;
-  let end3 = tokens.length - 1;
-  while (end3 >= start && tokens[end3].type === "whitespace") end3--;
-  return start <= end3 ? tokens.slice(start, end3 + 1) : [];
+  let end4 = tokens.length - 1;
+  while (end4 >= start && tokens[end4].type === "whitespace") end4--;
+  return start <= end4 ? tokens.slice(start, end4 + 1) : [];
 }
 function serializeNode(node, preserveCase) {
   if (typeof node !== "object" || node === null || !("type" in node)) return "";
@@ -84423,12 +84558,12 @@ var AbstractTokenizer = class {
       const startStr = hex2 + questionMarks.replace(/\?/g, "0");
       const endStr = hex2 + questionMarks.replace(/\?/g, "F");
       const start2 = parseInt(startStr, 16);
-      const end3 = parseInt(endStr, 16);
+      const end4 = parseInt(endStr, 16);
       return {
         type: "unicode-range",
-        value: `U+${start2.toString(16).toUpperCase()}-${end3.toString(16).toUpperCase()}`,
+        value: `U+${start2.toString(16).toUpperCase()}-${end4.toString(16).toUpperCase()}`,
         unicodeRangeStart: start2,
-        unicodeRangeEnd: end3
+        unicodeRangeEnd: end4
       };
     }
     const start = parseInt(hex2, 16);
@@ -84436,12 +84571,12 @@ var AbstractTokenizer = class {
       this.consume();
       let endHex = "";
       while (endHex.length < 6 && this.isHexDigit(this.cp)) endHex += String.fromCodePoint(this.consume());
-      const end3 = parseInt(endHex, 16);
+      const end4 = parseInt(endHex, 16);
       return {
         type: "unicode-range",
-        value: `U+${start.toString(16).toUpperCase()}-${end3.toString(16).toUpperCase()}`,
+        value: `U+${start.toString(16).toUpperCase()}-${end4.toString(16).toUpperCase()}`,
         unicodeRangeStart: start,
-        unicodeRangeEnd: end3
+        unicodeRangeEnd: end4
       };
     }
     return {
@@ -84536,8 +84671,8 @@ var Tokenizer3 = class extends AbstractTokenizer {
       }
     }
   }
-  slice(start, end3) {
-    return this.input.slice(start, end3);
+  slice(start, end4) {
+    return this.input.slice(start, end4);
   }
   getPosition() {
     return this.pos;
@@ -84654,16 +84789,16 @@ var CSSStyleSheet = class CSSStyleSheet2 extends StyleSheet {
     if (!this._originCleanFlag) throw new DOMException("The stylesheet is not origin-clean", "SecurityError");
     return this._cssRules;
   }
-  _registerRuleProperties(rule2) {
-    if (rule2 instanceof CSSPropertyRule) {
+  _registerRuleProperties(rule3) {
+    if (rule3 instanceof CSSPropertyRule) {
       if (ParseHooks.registerPropertyRule({
-        name: rule2.name,
-        syntax: rule2.syntax,
-        inherits: rule2.inherits,
-        initialValue: rule2.initialValue ?? void 0
+        name: rule3.name,
+        syntax: rule3.syntax,
+        inherits: rule3.inherits,
+        initialValue: rule3.initialValue ?? void 0
       })) ;
-    } else if (rule2 instanceof CSSGroupingRule || rule2 && typeof rule2 === "object" && "cssRules" in rule2) {
-      const childRules = rule2.cssRules;
+    } else if (rule3 instanceof CSSGroupingRule || rule3 && typeof rule3 === "object" && "cssRules" in rule3) {
+      const childRules = rule3.cssRules;
       if (childRules) for (let i = 0; i < childRules.length; i++) this._registerRuleProperties(childRules[i]);
     }
   }
@@ -84696,32 +84831,32 @@ var CSSStyleSheet = class CSSStyleSheet2 extends StyleSheet {
     sheet._rules.push(...rules2);
     sheet._constructed = false;
     sheet._originCleanFlag = originClean;
-    for (const rule2 of rules2) {
-      if (rule2 instanceof CSSRule) rule2._parentStyleSheet = sheet;
-      sheet._registerRuleProperties(rule2);
+    for (const rule3 of rules2) {
+      if (rule3 instanceof CSSRule) rule3._parentStyleSheet = sheet;
+      sheet._registerRuleProperties(rule3);
     }
     return sheet;
   }
   _replaceRulesFromText(text5) {
-    const filteredRules = consumeListOfRules(tokenize2(text5), true, { source: text5 }).filter((rule2) => {
-      if (isImportRule(rule2)) {
+    const filteredRules = consumeListOfRules(tokenize2(text5), true, { source: text5 }).filter((rule3) => {
+      if (isImportRule(rule3)) {
         console.warn("CSS Parse Error: @import rules are not allowed in constructed stylesheets and were removed.");
         return false;
       }
       return true;
     });
-    for (const rule2 of this._rules) if (rule2 instanceof CSSRule) {
-      rule2._parentRule = null;
-      rule2._parentStyleSheet = null;
+    for (const rule3 of this._rules) if (rule3 instanceof CSSRule) {
+      rule3._parentRule = null;
+      rule3._parentStyleSheet = null;
     }
     this._unregisterProperties();
     this._rules = filteredRules;
-    for (const rule2 of this._rules) {
-      if (rule2 instanceof CSSRule) {
-        rule2._parentStyleSheet = this;
-        rule2._parentRule = null;
+    for (const rule3 of this._rules) {
+      if (rule3 instanceof CSSRule) {
+        rule3._parentStyleSheet = this;
+        rule3._parentRule = null;
       }
-      this._registerRuleProperties(rule2);
+      this._registerRuleProperties(rule3);
     }
   }
   replace(text5) {
@@ -84745,11 +84880,11 @@ var CSSStyleSheet = class CSSStyleSheet2 extends StyleSheet {
     if (this._disallowModificationFlag) throw new DOMException("Modification is disallowed", "NotAllowedError");
     this._replaceRulesFromText(text5);
   }
-  insertRule(rule2, index3 = 0) {
+  insertRule(rule3, index3 = 0) {
     if (this._disallowModificationFlag) throw new DOMException("Modification is disallowed", "NotAllowedError");
     if (!this._originCleanFlag) throw new DOMException("The style sheet is not origin-clean.", "SecurityError");
     if (index3 < 0 || index3 > this._rules.length) throw new DOMException("Index size error", "IndexSizeError");
-    const parsedRule = parseRule(rule2);
+    const parsedRule = parseRule(rule3);
     if (!parsedRule) throw new DOMException("Syntax error", "SyntaxError");
     const isImport = isImportRule(parsedRule);
     const isNamespace = isNamespaceRule(parsedRule);
@@ -84772,12 +84907,12 @@ var CSSStyleSheet = class CSSStyleSheet2 extends StyleSheet {
     if (this._disallowModificationFlag) throw new DOMException("Modification is disallowed", "NotAllowedError");
     if (!this._originCleanFlag) throw new DOMException("The style sheet is not origin-clean.", "SecurityError");
     if (index3 < 0 || index3 >= this._rules.length) throw new DOMException("Index size error", "IndexSizeError");
-    const rule2 = this._rules[index3];
-    if (isNamespaceRule(rule2) && this._rules.some((r) => isRegularRule(r))) throw new DOMException("InvalidStateError: Cannot remove @namespace rule when regular rules exist", "InvalidStateError");
+    const rule3 = this._rules[index3];
+    if (isNamespaceRule(rule3) && this._rules.some((r) => isRegularRule(r))) throw new DOMException("InvalidStateError: Cannot remove @namespace rule when regular rules exist", "InvalidStateError");
     deleteRuleFromArray(this._rules, index3);
-    if (rule2 instanceof CSSPropertyRule) {
-      ParseHooks.unregisterPropertyRule(rule2.name);
-      const idx = this._registeredProperties.indexOf(rule2.name);
+    if (rule3 instanceof CSSPropertyRule) {
+      ParseHooks.unregisterPropertyRule(rule3.name);
+      const idx = this._registeredProperties.indexOf(rule3.name);
       if (idx !== -1) this._registeredProperties.splice(idx, 1);
     }
   }
@@ -84785,13 +84920,13 @@ var CSSStyleSheet = class CSSStyleSheet2 extends StyleSheet {
     return this.cssRules;
   }
   addRule(selector2 = "undefined", style = "undefined", optionalIndex) {
-    let rule2 = "";
-    rule2 += selector2;
-    rule2 += " { ";
-    if (style !== "") rule2 += style + " ";
-    rule2 += "}";
+    let rule3 = "";
+    rule3 += selector2;
+    rule3 += " { ";
+    if (style !== "") rule3 += style + " ";
+    rule3 += "}";
     const index3 = optionalIndex !== void 0 ? optionalIndex : this._rules.length;
-    this.insertRule(rule2, index3);
+    this.insertRule(rule3, index3);
     return -1;
   }
   removeRule(index3 = 0) {
@@ -85192,7 +85327,7 @@ var CSSKeyframesRule = class extends CSSRule {
     this._rules = rules2;
     this._cssRules = new CSSRuleList(() => this._rules);
     const proxy = createIndexedProxy(this, (t) => t._rules);
-    for (const rule2 of rules2) if (rule2 instanceof CSSRule) rule2._parentRule = proxy;
+    for (const rule3 of rules2) if (rule3 instanceof CSSRule) rule3._parentRule = proxy;
     return proxy;
   }
   get name() {
@@ -85215,18 +85350,18 @@ var CSSKeyframesRule = class extends CSSRule {
   }
   set cssText(_value) {
   }
-  _findRuleIndex(select3) {
+  _findRuleIndex(select4) {
     let normalized;
     try {
-      normalized = normalizeKeyframeSelector(select3);
+      normalized = normalizeKeyframeSelector(select4);
     } catch {
       return -1;
     }
     for (let i = this._rules.length - 1; i >= 0; i--) if (this._rules[i].keyText === normalized) return i;
     return -1;
   }
-  findRule(select3) {
-    const idx = this._findRuleIndex(select3);
+  findRule(select4) {
+    const idx = this._findRuleIndex(select4);
     return idx !== -1 ? this._rules[idx] : null;
   }
   appendRule(ruleText) {
@@ -85260,8 +85395,8 @@ var CSSKeyframesRule = class extends CSSRule {
     keyframe._parentRule = this;
     this._rules.push(keyframe);
   }
-  deleteRule(select3) {
-    const idx = this._findRuleIndex(select3);
+  deleteRule(select4) {
+    const idx = this._findRuleIndex(select4);
     if (idx !== -1) deleteRuleFromArray(this._rules, idx);
   }
 };
@@ -85495,10 +85630,10 @@ function parsePageSelectorList(text5) {
   const results2 = [];
   for (const selTokens of selectorTokensList) {
     let start = 0;
-    let end3 = selTokens.length;
-    while (start < end3 && (selTokens[start].type === "whitespace" || selTokens[start].type === "comment")) start++;
-    while (end3 > start && (selTokens[end3 - 1].type === "whitespace" || selTokens[end3 - 1].type === "comment")) end3--;
-    const trimmed = selTokens.slice(start, end3);
+    let end4 = selTokens.length;
+    while (start < end4 && (selTokens[start].type === "whitespace" || selTokens[start].type === "comment")) start++;
+    while (end4 > start && (selTokens[end4 - 1].type === "whitespace" || selTokens[end4 - 1].type === "comment")) end4--;
+    const trimmed = selTokens.slice(start, end4);
     if (trimmed.length === 0 || trimmed.some((t) => t.type === "whitespace" || t.type === "comment")) return null;
     let pos = 0;
     let serialized = "";
@@ -85560,7 +85695,7 @@ var CSSPageRule = class extends CSSGroupingRule {
 ${rulesStr}` : declsStr || rulesStr;
     if (!bodyText3) return `@page ${sel}{ }`;
     return `@page ${sel}{
-${bodyText3.split("\n").map((line4) => "  " + line4).join("\n")}
+${bodyText3.split("\n").map((line5) => "  " + line5).join("\n")}
 }`;
   }
   set cssText(_value) {
@@ -85630,7 +85765,7 @@ var CSSAtRule = class extends CSSRule {
     this._childRules = childRules;
     this._declarations = declarations2;
     if (childRules) {
-      for (const rule2 of childRules) if (rule2 instanceof CSSRule) rule2._parentRule = this;
+      for (const rule3 of childRules) if (rule3 instanceof CSSRule) rule3._parentRule = this;
     }
     hideInternalFields(this);
   }
@@ -85675,7 +85810,7 @@ var CSSAtRule = class extends CSSRule {
     if (childRules.length > 0) return serializeGroupingRule(this._name, cond.trim(), childRules);
     const blockContentText = serialize2(this._block.value).trim();
     if (!blockContentText) return `@${this._name}${cond} { }`;
-    const indentedBody = blockContentText.split("\n").map((line4) => "  " + line4).join("\n");
+    const indentedBody = blockContentText.split("\n").map((line5) => "  " + line5).join("\n");
     return `@${this._name}${cond} {
 ${indentedBody}
 }`;
@@ -85914,8 +86049,8 @@ var ArrayComponentValueStream = class {
   set position(pos) {
     this.index = pos;
   }
-  slice(start, end3) {
-    return this.values.slice(start, end3);
+  slice(start, end4) {
+    return this.values.slice(start, end4);
   }
 };
 var LazyComponentValueStream = class {
@@ -85963,8 +86098,8 @@ var LazyComponentValueStream = class {
     if (pos > this.buffer.length) throw new Error("Cannot seek past buffered content in LazyComponentValueStream");
     this.index = pos;
   }
-  slice(start, end3) {
-    return this.buffer.slice(start, end3);
+  slice(start, end4) {
+    return this.buffer.slice(start, end4);
   }
 };
 function getComponentValueStartIndex(item) {
@@ -85978,9 +86113,9 @@ function getComponentValueEndIndex(item) {
 function trimComponentValues(values5, trimEof = false) {
   let start = 0;
   while (start < values5.length && (values5[start].type === "whitespace" || values5[start].type === "comment")) start++;
-  let end3 = values5.length - 1;
-  while (end3 >= start && (values5[end3].type === "whitespace" || values5[end3].type === "comment" || trimEof && values5[end3].type === "EOF")) end3--;
-  return start > end3 ? [] : values5.slice(start, end3 + 1);
+  let end4 = values5.length - 1;
+  while (end4 >= start && (values5[end4].type === "whitespace" || values5[end4].type === "comment" || trimEof && values5[end4].type === "EOF")) end4--;
+  return start > end4 ? [] : values5.slice(start, end4 + 1);
 }
 function splitComponentValuesByComma(values5, allowDelimComma = false) {
   const result4 = [[]];
@@ -86032,29 +86167,29 @@ var Parser4 = class Parser5 {
   errors = [];
   declaredNamespaces = /* @__PURE__ */ new Set();
   static AT_RULE_HANDLERS = {
-    media: (parser, rule2, block, nested2) => parser.handleGroupingAtRule(rule2, block, nested2 || false, CSSMediaRule),
-    "font-face": (parser, rule2, block) => block ? parser.handleFontFaceRule(rule2, block) : null,
-    page: (parser, rule2, block) => block ? parser.handlePageRule(rule2, block) : null,
-    property: (parser, rule2, block) => block ? parser.handlePropertyRule(rule2, block) : null,
-    supports: (parser, rule2, block, nested2) => {
-      if (!isGrammaticallyValidSupportsCondition(rule2.prelude)) return null;
-      return parser.handleGroupingAtRule(rule2, block, nested2 || false, CSSSupportsRule);
+    media: (parser, rule3, block, nested2) => parser.handleGroupingAtRule(rule3, block, nested2 || false, CSSMediaRule),
+    "font-face": (parser, rule3, block) => block ? parser.handleFontFaceRule(rule3, block) : null,
+    page: (parser, rule3, block) => block ? parser.handlePageRule(rule3, block) : null,
+    property: (parser, rule3, block) => block ? parser.handlePropertyRule(rule3, block) : null,
+    supports: (parser, rule3, block, nested2) => {
+      if (!isGrammaticallyValidSupportsCondition(rule3.prelude)) return null;
+      return parser.handleGroupingAtRule(rule3, block, nested2 || false, CSSSupportsRule);
     },
-    container: (parser, rule2, block, nested2) => parser.handleGroupingAtRule(rule2, block, nested2 || false, CSSContainerRule),
-    layer: (parser, rule2, block, nested2) => parser.handleLayerRule(rule2, block, nested2 || false),
-    "starting-style": (parser, rule2, block, nested2) => parser.handleGroupingAtRule(rule2, block, nested2 || false, CSSStartingStyleRule),
-    scope: (parser, rule2, block, nested2) => parser.handleScopeRule(rule2, block, nested2 || false),
-    "view-transition": (parser, rule2, block) => block ? parser.handleViewTransitionRule(rule2, block) : null,
-    import: (parser, rule2) => parser.handleImportRule(rule2),
-    namespace: (parser, rule2) => parser.handleNamespaceRule(rule2),
-    "counter-style": (parser, rule2, block) => block ? parser.handleCounterStyleRule(rule2, block) : null,
-    "font-feature-values": (parser, rule2, block) => block ? parser.handleFontFeatureValuesRule(rule2, block) : null,
-    "custom-media": (parser, rule2) => parser.handleCustomMediaRule(rule2),
-    "position-try": (parser, rule2, block) => block ? parser.handlePositionTryRule(rule2, block) : null
+    container: (parser, rule3, block, nested2) => parser.handleGroupingAtRule(rule3, block, nested2 || false, CSSContainerRule),
+    layer: (parser, rule3, block, nested2) => parser.handleLayerRule(rule3, block, nested2 || false),
+    "starting-style": (parser, rule3, block, nested2) => parser.handleGroupingAtRule(rule3, block, nested2 || false, CSSStartingStyleRule),
+    scope: (parser, rule3, block, nested2) => parser.handleScopeRule(rule3, block, nested2 || false),
+    "view-transition": (parser, rule3, block) => block ? parser.handleViewTransitionRule(rule3, block) : null,
+    import: (parser, rule3) => parser.handleImportRule(rule3),
+    namespace: (parser, rule3) => parser.handleNamespaceRule(rule3),
+    "counter-style": (parser, rule3, block) => block ? parser.handleCounterStyleRule(rule3, block) : null,
+    "font-feature-values": (parser, rule3, block) => block ? parser.handleFontFeatureValuesRule(rule3, block) : null,
+    "custom-media": (parser, rule3) => parser.handleCustomMediaRule(rule3),
+    "position-try": (parser, rule3, block) => block ? parser.handlePositionTryRule(rule3, block) : null
   };
   getAtRuleHandler(name) {
-    if (MARGIN_RULE_NAMES.has(name)) return (parser, rule2, block) => block ? parser.handleMarginRule(rule2, block) : null;
-    if (name === "keyframes" || name.endsWith("-keyframes")) return (parser, rule2, block) => block ? parser.handleKeyframesRule(rule2, block) : null;
+    if (MARGIN_RULE_NAMES.has(name)) return (parser, rule3, block) => block ? parser.handleMarginRule(rule3, block) : null;
+    if (name === "keyframes" || name.endsWith("-keyframes")) return (parser, rule3, block) => block ? parser.handleKeyframesRule(rule3, block) : null;
     return Parser5.AT_RULE_HANDLERS[name];
   }
   static NESTED_GROUP_AT_RULES = /* @__PURE__ */ new Set("media,supports,container,layer,scope,starting-style,keyframes,property,counter-style,font-feature-values,view-transition,position-try".split(","));
@@ -86105,11 +86240,11 @@ var Parser4 = class Parser5 {
       column: start - starts2[lineIdx] + 1
     };
   }
-  makeLocation(start, end3, bodyStart, bodyEnd) {
+  makeLocation(start, end4, bodyStart, bodyEnd) {
     const getLineCol = (offset2) => this.getLineColumn(offset2);
     return {
       start,
-      end: end3,
+      end: end4,
       bodyStart,
       bodyEnd,
       get line() {
@@ -86121,10 +86256,10 @@ var Parser4 = class Parser5 {
     };
   }
   createBlockLocation(start, block) {
-    const end3 = block.endIndex ?? block.associatedToken.startIndex ?? start;
+    const end4 = block.endIndex ?? block.associatedToken.startIndex ?? start;
     const bodyStart = block.associatedToken.endIndex;
     const bodyEnd = block.endIndex !== void 0 ? block.isClosed ? block.endIndex - 1 : block.endIndex : void 0;
-    return this.makeLocation(start, end3, bodyStart, bodyEnd);
+    return this.makeLocation(start, end4, bodyStart, bodyEnd);
   }
   reportError(message2, token2) {
     this.errors.push({
@@ -86162,9 +86297,9 @@ var Parser4 = class Parser5 {
     const tokens = tokenize2(ruleString, false, errors);
     const parser = new Parser5(tokens, this.options);
     parser.errors.push(...errors);
-    const rule2 = parser.consumeRule();
+    const rule3 = parser.consumeRule();
     parser.ensureEOF();
-    return rule2;
+    return rule3;
   }
   parseStyleAttribute() {
     return new CSSStyleDeclaration2(this.consumeDeclarationsFromBlockContents(this.parseComponentValues()));
@@ -86199,8 +86334,8 @@ var Parser4 = class Parser5 {
       else if (token2.type === "EOF") return rules2;
       else if ((token2.type === "CDO" || token2.type === "CDC") && topLevel) this.discardToken();
       else {
-        const rule2 = this.consumeRule();
-        if (rule2) rules2.push(rule2);
+        const rule3 = this.consumeRule();
+        if (rule3) rules2.push(rule3);
       }
     }
   }
@@ -86209,43 +86344,43 @@ var Parser4 = class Parser5 {
     if (this.nextToken.type === "EOF") return null;
     return this.nextToken.type === "at-keyword" ? this.consumeAtRule(nested2) : this.consumeQualifiedRule(nested2);
   }
-  finalizeAtRule(rule2, block, nested2, location2, isTopLevelTokenStream) {
-    if (!this.isSupportedAtRule(rule2.name, nested2)) return null;
-    const handler2 = this.getAtRuleHandler(rule2.name);
+  finalizeAtRule(rule3, block, nested2, location2, isTopLevelTokenStream) {
+    if (!this.isSupportedAtRule(rule3.name, nested2)) return null;
+    const handler2 = this.getAtRuleHandler(rule3.name);
     if (handler2) {
-      const res = handler2(this, rule2, block, nested2);
+      const res = handler2(this, rule3, block, nested2);
       if (res instanceof CSSRule && !res.location) res._location = location2;
       return res;
     }
     if (nested2) return null;
-    if (block && isTopLevelTokenStream && this.options?.atRules?.[rule2.name]) {
-      const type = this.options.atRules[rule2.name];
+    if (block && isTopLevelTokenStream && this.options?.atRules?.[rule3.name]) {
+      const type = this.options.atRules[rule3.name];
       if (type === "declaration") {
         const decls = this.consumeDeclarationsFromBlockContents(block.value);
-        const atRule2 = new CSSAtRule(rule2.name, rule2.prelude, block, void 0, decls);
+        const atRule2 = new CSSAtRule(rule3.name, rule3.prelude, block, void 0, decls);
         atRule2._location = location2;
         return atRule2;
       }
       if (type === "rule") {
         const childRules = this.consumeNestedRules(block, false);
-        const atRule2 = new CSSAtRule(rule2.name, rule2.prelude, block, childRules);
+        const atRule2 = new CSSAtRule(rule3.name, rule3.prelude, block, childRules);
         atRule2._location = location2;
         return atRule2;
       }
     }
     let cssRules;
     if (block && !isTopLevelTokenStream) {
-      rule2.childRules = this.consumeBlockContents(new ArrayComponentValueStream(block.value), nested2);
-      cssRules = rule2.childRules;
+      rule3.childRules = this.consumeBlockContents(new ArrayComponentValueStream(block.value), nested2);
+      cssRules = rule3.childRules;
     }
-    const atRule = new CSSAtRule(rule2.name, rule2.prelude, block, cssRules);
+    const atRule = new CSSAtRule(rule3.name, rule3.prelude, block, cssRules);
     atRule._location = location2;
     return atRule;
   }
   consumeAtRule(nested2 = false) {
     const token2 = this.consumeToken();
     if (token2.type !== "at-keyword") return null;
-    const rule2 = {
+    const rule3 = {
       type: "at-rule",
       name: token2.value,
       prelude: [],
@@ -86255,17 +86390,17 @@ var Parser4 = class Parser5 {
     while (true) {
       const next2 = this.nextToken;
       if (next2.type === "semicolon" || next2.type === "EOF") {
-        const end3 = next2.endIndex ?? next2.startIndex ?? start;
+        const end4 = next2.endIndex ?? next2.startIndex ?? start;
         this.discardToken();
-        return this.finalizeAtRule(rule2, void 0, nested2, this.makeLocation(start, end3), true);
+        return this.finalizeAtRule(rule3, void 0, nested2, this.makeLocation(start, end4), true);
       } else if (next2.type === "}") {
         if (nested2) return null;
         this.consumeToken();
-        rule2.prelude.push(next2);
+        rule3.prelude.push(next2);
       } else if (next2.type === "{") {
         const block = this.consumeBlock(this.consumeToken());
-        return this.finalizeAtRule(rule2, block, nested2, this.createBlockLocation(start, block), true);
-      } else rule2.prelude.push(this.consumeComponentValue());
+        return this.finalizeAtRule(rule3, block, nested2, this.createBlockLocation(start, block), true);
+      } else rule3.prelude.push(this.consumeComponentValue());
     }
   }
   /** @internal */
@@ -86274,10 +86409,10 @@ var Parser4 = class Parser5 {
     const allowRelative = !isNestedStyleRule && this.scopeContextDepth > 0;
     return this.consumeBlockContents(new ArrayComponentValueStream(block.value), isNestedStyleRule || allowRelative, isNestedStyleRule, allowRelative);
   }
-  handleGroupingAtRule(rule2, block, nested2, ctor) {
+  handleGroupingAtRule(rule3, block, nested2, ctor) {
     if (!block) return null;
     const childRules = this.consumeNestedRules(block, nested2);
-    return new ctor(serialize2(rule2.prelude).trim(), childRules, parseRuleInBlock);
+    return new ctor(serialize2(rule3.prelude).trim(), childRules, parseRuleInBlock);
   }
   parseLayerNameFromTokens(tokens, forbidCssWide = false) {
     const trimmed = trimComponentValues(tokens, true);
@@ -86295,9 +86430,9 @@ var Parser4 = class Parser5 {
     }
     return parts2.join("");
   }
-  handleLayerRule(rule2, block, nested2 = false) {
+  handleLayerRule(rule3, block, nested2 = false) {
     if (block) {
-      const trimmed = trimComponentValues(rule2.prelude, true);
+      const trimmed = trimComponentValues(rule3.prelude, true);
       let layerName = "";
       if (trimmed.length > 0) {
         const parsed = this.parseLayerNameFromTokens(trimmed);
@@ -86306,7 +86441,7 @@ var Parser4 = class Parser5 {
       }
       return new CSSLayerBlockRule(layerName, this.consumeNestedRules(block, nested2), parseRuleInBlock);
     }
-    const segments2 = splitComponentValuesByComma(rule2.prelude);
+    const segments2 = splitComponentValuesByComma(rule3.prelude);
     const nameList = [];
     for (const seg of segments2) {
       const name = this.parseLayerNameFromTokens(seg);
@@ -86328,7 +86463,7 @@ var Parser4 = class Parser5 {
       return null;
     }
   }
-  handleScopeRule(rule2, block, _nested = false) {
+  handleScopeRule(rule3, block, _nested = false) {
     if (!block) return null;
     this.scopeContextDepth++;
     let childRules;
@@ -86339,7 +86474,7 @@ var Parser4 = class Parser5 {
     }
     let startSelector = null;
     let endSelector = null;
-    const prelude = rule2.prelude;
+    const prelude = rule3.prelude;
     let i = 0;
     while (i < prelude.length && prelude[i].type === "whitespace") i++;
     if (i < prelude.length && prelude[i].type === "simple-block" && prelude[i].associatedToken.type === "(") {
@@ -86384,8 +86519,8 @@ var Parser4 = class Parser5 {
     }
     return normalizedParts.length > 0 ? normalizedParts.join(", ") : null;
   }
-  handleKeyframesRule(rule2, block) {
-    const preludeClean = rule2.prelude.filter((v) => v.type !== "whitespace" && v.type !== "comment");
+  handleKeyframesRule(rule3, block) {
+    const preludeClean = rule3.prelude.filter((v) => v.type !== "whitespace" && v.type !== "comment");
     if (preludeClean.length !== 1) return null;
     const first2 = preludeClean[0];
     let keyframesName = "";
@@ -86428,18 +86563,18 @@ var Parser4 = class Parser5 {
   handleFontFaceRule(_rule, block) {
     return new CSSFontFaceRule(this.consumeDeclarationsFromBlockContents(block.value));
   }
-  handlePageRule(rule2, block) {
+  handlePageRule(rule3, block) {
     const { declarations: declarations2, nestedRules } = splitLeadingDeclarations(this.consumeBlockContents(new ArrayComponentValueStream(block.value), true));
-    return new CSSPageRule(serialize2(rule2.prelude).trim(), declarations2, nestedRules, parseRule);
+    return new CSSPageRule(serialize2(rule3.prelude).trim(), declarations2, nestedRules, parseRule);
   }
-  handleMarginRule(rule2, block) {
-    return new CSSMarginRule(rule2.name, this.consumeDeclarationsFromBlockContents(block.value), INTERNAL_RULE_TOKEN);
+  handleMarginRule(rule3, block) {
+    return new CSSMarginRule(rule3.name, this.consumeDeclarationsFromBlockContents(block.value), INTERNAL_RULE_TOKEN);
   }
-  handleCounterStyleRule(rule2, block) {
-    return new CSSCounterStyleRule(serialize2(rule2.prelude).trim(), this.consumeDeclarationsFromBlockContents(block.value));
+  handleCounterStyleRule(rule3, block) {
+    return new CSSCounterStyleRule(serialize2(rule3.prelude).trim(), this.consumeDeclarationsFromBlockContents(block.value));
   }
-  handleFontFeatureValuesRule(rule2, block) {
-    const fontFeatureRule = new CSSFontFeatureValuesRule(serialize2(rule2.prelude).trim());
+  handleFontFeatureValuesRule(rule3, block) {
+    const fontFeatureRule = new CSSFontFeatureValuesRule(serialize2(rule3.prelude).trim());
     const stream2 = new ArrayComponentValueStream(block.value);
     while (stream2.peek().type !== "EOF") {
       const token2 = stream2.peek();
@@ -86463,8 +86598,8 @@ var Parser4 = class Parser5 {
     }
     return fontFeatureRule;
   }
-  handlePropertyRule(rule2, block) {
-    const nonWsPrelude = trimComponentValues(rule2.prelude, true);
+  handlePropertyRule(rule3, block) {
+    const nonWsPrelude = trimComponentValues(rule3.prelude, true);
     if (nonWsPrelude.length !== 1 || nonWsPrelude[0].type !== "ident") return null;
     const name = nonWsPrelude[0].value;
     if (!name.startsWith("--") || name === "--") return null;
@@ -86488,8 +86623,8 @@ var Parser4 = class Parser5 {
     else if (!isValidDashedIdent(name) || typeof syntax !== "string" || syntax.length === 0 || typeof inherits !== "boolean") return null;
     return new CSSPropertyRule(name, syntax, inherits, initialValue);
   }
-  handlePositionTryRule(rule2, block) {
-    const nonWsPrelude = trimComponentValues(rule2.prelude, true);
+  handlePositionTryRule(rule3, block) {
+    const nonWsPrelude = trimComponentValues(rule3.prelude, true);
     if (nonWsPrelude.length !== 1 || nonWsPrelude[0].type !== "ident") return null;
     const name = nonWsPrelude[0].value;
     if (!isValidDashedIdent(name)) return null;
@@ -86531,14 +86666,14 @@ var Parser4 = class Parser5 {
       scopeEnd
     };
   }
-  handleImportRule(rule2) {
+  handleImportRule(rule3) {
     let href2 = "";
     let layerName = null;
     let supportsText = null;
     let isScoped = false;
     let scopeStart = null;
     let scopeEnd = null;
-    const prelude = rule2.prelude;
+    const prelude = rule3.prelude;
     let i = 0;
     while (i < prelude.length && prelude[i].type === "whitespace") i++;
     if (i < prelude.length) {
@@ -86577,8 +86712,8 @@ var Parser4 = class Parser5 {
     const mediaText = serialize2(prelude.slice(i)).trim();
     return new CSSImportRule(href2, mediaText, layerName, supportsText, scopeStart, scopeEnd, isScoped, INTERNAL_RULE_TOKEN);
   }
-  handleNamespaceRule(rule2) {
-    const tokens = rule2.prelude.filter((t) => t.type !== "whitespace" && t.type !== "comment" && t.type !== "EOF");
+  handleNamespaceRule(rule3) {
+    const tokens = rule3.prelude.filter((t) => t.type !== "whitespace" && t.type !== "comment" && t.type !== "EOF");
     let prefix = "";
     let namespaceURI = "";
     if (tokens.length === 1) namespaceURI = extractUriFromComponentValue(tokens[0]) ?? "";
@@ -86592,8 +86727,8 @@ var Parser4 = class Parser5 {
     this.declaredNamespaces.add(nsRule.prefix);
     return nsRule;
   }
-  handleCustomMediaRule(rule2) {
-    const prelude = rule2.prelude;
+  handleCustomMediaRule(rule3) {
+    const prelude = rule3.prelude;
     let i = 0;
     while (i < prelude.length && prelude[i].type === "whitespace") i++;
     if (i >= prelude.length) return null;
@@ -86638,19 +86773,19 @@ var Parser4 = class Parser5 {
         const stream2 = new LazyComponentValueStream(() => this.consumeComponentValue(), "}");
         const blockContents = this.consumeBlockContents(stream2, true);
         const term = stream2.terminator;
-        let end3;
-        if (term) end3 = term.endIndex ?? (term.startIndex !== void 0 ? term.startIndex + 1 : start);
+        let end4;
+        if (term) end4 = term.endIndex ?? (term.startIndex !== void 0 ? term.startIndex + 1 : start);
         else {
           const eofPos = this.nextToken.startIndex ?? this.nextToken.endIndex;
-          if (eofPos !== void 0) end3 = eofPos;
+          if (eofPos !== void 0) end4 = eofPos;
           else {
             const buffered = stream2.slice(0, stream2.position);
-            end3 = (buffered.length > 0 ? getComponentValueEndIndex(buffered[buffered.length - 1]) : void 0) ?? blockToken.endIndex ?? blockToken.startIndex ?? start;
+            end4 = (buffered.length > 0 ? getComponentValueEndIndex(buffered[buffered.length - 1]) : void 0) ?? blockToken.endIndex ?? blockToken.startIndex ?? start;
           }
         }
         const bodyStart = blockToken.endIndex;
-        const bodyEnd = term ? term.startIndex ?? end3 : end3;
-        const location2 = this.makeLocation(start, end3, bodyStart, bodyEnd);
+        const bodyEnd = term ? term.startIndex ?? end4 : end4;
+        const location2 = this.makeLocation(start, end4, bodyStart, bodyEnd);
         return this.createStyleRule(prelude, blockContents, nested2, nested2, location2);
       } else prelude.push(this.consumeComponentValue());
     }
@@ -86683,8 +86818,8 @@ var Parser4 = class Parser5 {
       if (decls.length > 0) {
         const nestedDecl = new CSSNestedDeclarations(decls);
         const start = decls[0].startIndex ?? 0;
-        const end3 = decls[decls.length - 1].endIndex ?? start;
-        nestedDecl._location = this.makeLocation(start, end3, start, end3);
+        const end4 = decls[decls.length - 1].endIndex ?? start;
+        nestedDecl._location = this.makeLocation(start, end4, start, end4);
         rules2.push(nestedDecl);
         decls = [];
       }
@@ -86712,9 +86847,9 @@ var Parser4 = class Parser5 {
           }
         } else {
           stream2.position = pos;
-          const rule2 = this.consumeNestedQualifiedRuleFromStream(stream2, isNestedStyleRule, "semicolon", allowRelative);
+          const rule3 = this.consumeNestedQualifiedRuleFromStream(stream2, isNestedStyleRule, "semicolon", allowRelative);
           flushDecls();
-          if (rule2) rules2.push(rule2);
+          if (rule3) rules2.push(rule3);
         }
       }
     }
@@ -86773,8 +86908,8 @@ var Parser4 = class Parser5 {
       declValue.push(stream2.next());
     }
     let important = false;
-    const lastNonWsIndex = (end3) => {
-      let j = end3;
+    const lastNonWsIndex = (end4) => {
+      let j = end4;
       while (j >= 0 && declValue[j].type === "whitespace") j--;
       return j;
     };
@@ -86839,7 +86974,7 @@ var Parser4 = class Parser5 {
   consumeAtRuleFromStream(stream2, nested2 = false) {
     const token2 = stream2.next();
     if (token2.type !== "at-keyword") return null;
-    const rule2 = {
+    const rule3 = {
       type: "at-rule",
       name: token2.value,
       prelude: [],
@@ -86850,15 +86985,15 @@ var Parser4 = class Parser5 {
       const val = stream2.peek();
       if (val.type === "semicolon") {
         const semiToken = stream2.next();
-        const end3 = semiToken.endIndex ?? semiToken.startIndex ?? start;
-        return this.finalizeAtRule(rule2, void 0, nested2, this.makeLocation(start, end3), false);
+        const end4 = semiToken.endIndex ?? semiToken.startIndex ?? start;
+        return this.finalizeAtRule(rule3, void 0, nested2, this.makeLocation(start, end4), false);
       } else if (val.type === "EOF" || val.type === "}") {
-        const end3 = val.startIndex ?? start;
-        return this.finalizeAtRule(rule2, void 0, nested2, this.makeLocation(start, end3), false);
+        const end4 = val.startIndex ?? start;
+        return this.finalizeAtRule(rule3, void 0, nested2, this.makeLocation(start, end4), false);
       } else if (val.type === "simple-block" && val.associatedToken.type === "{") {
         const block = stream2.next();
-        return this.finalizeAtRule(rule2, block, nested2, this.createBlockLocation(start, block), false);
-      } else rule2.prelude.push(stream2.next());
+        return this.finalizeAtRule(rule3, block, nested2, this.createBlockLocation(start, block), false);
+      } else rule3.prelude.push(stream2.next());
     }
   }
   consumeRemnantsOfABadDeclaration(stream2, nested2 = false) {
@@ -86918,9 +87053,9 @@ var Parser4 = class Parser5 {
       }
       selectorText = serialize2(prelude).trim();
     }
-    const rule2 = new CSSStyleRule(selectorText, declarations2, nestedRules, parseRuleInBlock, selectorAST);
-    if (location2) rule2._location = location2;
-    return rule2;
+    const rule3 = new CSSStyleRule(selectorText, declarations2, nestedRules, parseRuleInBlock, selectorAST);
+    if (location2) rule3._location = location2;
+    return rule3;
   }
   static #consumeSelectorTokens(parser) {
     const prelude = [];
@@ -87032,10 +87167,10 @@ var Parser4 = class Parser5 {
   }
   static parseRuleText(text5) {
     const parser = new Parser5(tokenize2(text5), { source: text5 });
-    const rule2 = parser.consumeRule();
-    if (!rule2) throw new DOMException("Syntax error", "SyntaxError");
+    const rule3 = parser.consumeRule();
+    if (!rule3) throw new DOMException("Syntax error", "SyntaxError");
     parser.ensureEOF();
-    return rule2;
+    return rule3;
   }
   static parseStyleSheetText(text5) {
     return new Parser5(tokenize2(text5), { source: text5 }).consumeListOfRules(true);
@@ -87094,8 +87229,8 @@ function assembleUnicodeRanges(values5) {
     if (v.type === "unicode-range") {
       const tok2 = v;
       const start = tok2.unicodeRangeStart ?? parseInt(tok2.value.slice(2).split("-")[0], 16);
-      const end3 = tok2.unicodeRangeEnd ?? (tok2.value.includes("-") ? parseInt(tok2.value.split("-")[1], 16) : start);
-      if (start > 1114111 || end3 > 1114111 || start > end3) return null;
+      const end4 = tok2.unicodeRangeEnd ?? (tok2.value.includes("-") ? parseInt(tok2.value.split("-")[1], 16) : start);
+      if (start > 1114111 || end4 > 1114111 || start > end4) return null;
       result4.push(v);
       i++;
     } else if (v.type === "ident" && (v.value.toLowerCase() === "u" || v.value.toLowerCase().startsWith("u+"))) {
@@ -88803,17 +88938,17 @@ var ImageClass = (ownerDocument) => (
     }
   }
 );
-var deleteContents = ({ [START2]: start, [END2]: end3 }, fragment = null) => {
-  setAdjacent(start[PREV], end3[NEXT]);
+var deleteContents = ({ [START2]: start, [END2]: end4 }, fragment = null) => {
+  setAdjacent(start[PREV], end4[NEXT]);
   do {
     const after2 = getEnd(start);
-    const next2 = after2 === end3 ? after2 : after2[NEXT];
+    const next2 = after2 === end4 ? after2 : after2[NEXT];
     if (fragment)
       fragment.insertBefore(start, fragment[END2]);
     else
       start.remove();
     start = next2;
-  } while (start !== end3);
+  } while (start !== end4);
 };
 var Range = class _Range {
   constructor() {
@@ -88859,12 +88994,12 @@ var Range = class _Range {
     this[END2] = getEnd(node);
   }
   cloneContents() {
-    let { [START2]: start, [END2]: end3 } = this;
+    let { [START2]: start, [END2]: end4 } = this;
     const fragment = start.ownerDocument.createDocumentFragment();
-    while (start !== end3) {
+    while (start !== end4) {
       fragment.insertBefore(start.cloneNode(true), fragment[END2]);
       start = getEnd(start);
-      if (start !== end3)
+      if (start !== end4)
         start = start[NEXT];
     }
     return fragment;
@@ -88921,14 +89056,14 @@ var TreeWalker = class {
     this.root = root3;
     this.currentNode = root3;
     this.whatToShow = whatToShow;
-    let { [NEXT]: next2, [END2]: end3 } = root3;
+    let { [NEXT]: next2, [END2]: end4 } = root3;
     if (root3.nodeType === DOCUMENT_NODE) {
       const { documentElement } = root3;
       next2 = documentElement;
-      end3 = documentElement[END2];
+      end4 = documentElement[END2];
     }
     const nodes = [];
-    while (next2 && next2 !== end3) {
+    while (next2 && next2 !== end4) {
       if (isOK(next2, whatToShow))
         nodes.push(next2);
       next2 = next2[NEXT];
@@ -88942,8 +89077,8 @@ var TreeWalker = class {
   }
 };
 var query3 = (method, ownerDocument, selectors) => {
-  let { [NEXT]: next2, [END2]: end3 } = ownerDocument;
-  return method.call({ ownerDocument, [NEXT]: next2, [END2]: end3 }, selectors);
+  let { [NEXT]: next2, [END2]: end4 } = ownerDocument;
+  return method.call({ ownerDocument, [NEXT]: next2, [END2]: end4 }, selectors);
 };
 var globalExports = assign2(
   {},
@@ -89116,10 +89251,10 @@ var Document$1 = class Document extends NonElementParentNode {
     const document2 = new constructor();
     document2[CUSTOM_ELEMENTS] = customElements2;
     if (deep) {
-      const end3 = document2[END2];
+      const end4 = document2[END2];
       const { childNodes } = this;
       for (let { length: length4 } = childNodes, i = 0; i < length4; i++)
-        document2.insertBefore(childNodes[i].cloneNode(true), end3);
+        document2.insertBefore(childNodes[i].cloneNode(true), end4);
       if (doctype)
         document2[DOCTYPE] = childNodes[0];
     }
@@ -89141,8 +89276,8 @@ var Document$1 = class Document extends NonElementParentNode {
       switch (node.nodeType) {
         case ELEMENT_NODE:
         case DOCUMENT_FRAGMENT_NODE: {
-          let { [NEXT]: next2, [END2]: end3 } = node;
-          while (next2 !== end3) {
+          let { [NEXT]: next2, [END2]: end4 } = node;
+          while (next2 !== end4) {
             if (next2.nodeType === ELEMENT_NODE)
               upgrade2(next2);
             next2 = next2[NEXT];
@@ -89203,8 +89338,8 @@ var HTMLDocument = class extends Document$1 {
   }
   get all() {
     const nodeList = new NodeList();
-    let { [NEXT]: next2, [END2]: end3 } = this;
-    while (next2 !== end3) {
+    let { [NEXT]: next2, [END2]: end4 } = this;
+    while (next2 !== end4) {
       switch (next2.nodeType) {
         case ELEMENT_NODE:
           nodeList.push(next2);
@@ -89247,9 +89382,9 @@ var HTMLDocument = class extends Document$1 {
   }
   set title(textContent2) {
     const { head: head6 } = this;
-    let title2 = head6.getElementsByTagName("title").at(0);
-    if (title2)
-      title2.textContent = textContent2;
+    let title3 = head6.getElementsByTagName("title").at(0);
+    if (title3)
+      title3.textContent = textContent2;
     else {
       head6.insertBefore(
         this.createElement("title"),
@@ -89317,6 +89452,1965 @@ function Document3() {
 }
 setPrototypeOf(Document3, Document$1).prototype = Document$1.prototype;
 
+// packages/ui/src/viz/finance-math.ts
+var DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u;
+var YEAR_MONTH_PATTERN = /^(\d{4})-(\d{2})$/u;
+var QUARTER_PATTERN = /^(\d{4})-Q([1-4])$/iu;
+var SLASH_DATE_PATTERN = /^(\d{4})\/(\d{2})\/(\d{2})$/u;
+var ISO_DATETIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?$/iu;
+var makeUtcTimestamp = (year, month, day, hour, minute, second3, millisecond2) => {
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second3 < 0 || second3 > 59 || millisecond2 < 0 || millisecond2 > 999) {
+    return void 0;
+  }
+  const value4 = Date.UTC(year, month, day, hour, minute, second3, millisecond2);
+  if (!Number.isFinite(value4)) return void 0;
+  const date3 = new Date(value4);
+  if (date3.getUTCFullYear() !== year || date3.getUTCMonth() !== month || date3.getUTCDate() !== day || date3.getUTCHours() !== hour || date3.getUTCMinutes() !== minute || date3.getUTCSeconds() !== second3) {
+    return void 0;
+  }
+  return value4;
+};
+var parseDateOnly = (year, month, day) => makeUtcTimestamp(year, month - 1, day, 0, 0, 0, 0);
+var parseIsoDateTime = (input) => {
+  const match10 = ISO_DATETIME_PATTERN.exec(input);
+  if (match10 === null) return void 0;
+  const year = Number(match10[1]);
+  const month = Number(match10[2]);
+  const day = Number(match10[3]);
+  const hour = Number(match10[4]);
+  const minute = Number(match10[5]);
+  const second3 = match10[6] === void 0 ? 0 : Number(match10[6]);
+  const fraction = match10[7];
+  const millisecond2 = fraction === void 0 ? 0 : Number(`${fraction}000`.slice(0, 3));
+  const zone = match10[8];
+  const base = makeUtcTimestamp(year, month - 1, day, hour, minute, second3, millisecond2);
+  if (base === void 0) return void 0;
+  if (zone === void 0 || zone.toUpperCase() === "Z") return base;
+  const sign4 = zone.startsWith("-") ? -1 : 1;
+  const digits = zone.slice(1).replace(":", "");
+  const offsetHours = Number(digits.slice(0, 2));
+  const offsetMinutes = Number(digits.slice(2, 4));
+  if (offsetHours > 23 || offsetMinutes > 59) return void 0;
+  return base - sign4 * (offsetHours * 60 + offsetMinutes) * 6e4;
+};
+var parseTimeValue = (x2) => {
+  if (typeof x2 === "number") {
+    if (!Number.isFinite(x2)) return void 0;
+    if (Math.abs(x2) >= 1e11) return x2;
+    if (x2 >= 1900 && x2 <= 2100 && Number.isInteger(x2)) return Date.UTC(x2, 0, 1);
+    if (x2 >= 1e9 && x2 < 1e11) return x2 * 1e3;
+    return x2;
+  }
+  const trimmed = x2.trim();
+  if (trimmed.length === 0) return void 0;
+  const dateMatch = DATE_ONLY_PATTERN.exec(trimmed);
+  if (dateMatch !== null) {
+    return parseDateOnly(Number(dateMatch[1]), Number(dateMatch[2]), Number(dateMatch[3]));
+  }
+  const slashMatch = SLASH_DATE_PATTERN.exec(trimmed);
+  if (slashMatch !== null) {
+    return parseDateOnly(Number(slashMatch[1]), Number(slashMatch[2]), Number(slashMatch[3]));
+  }
+  const yearMonthMatch = YEAR_MONTH_PATTERN.exec(trimmed);
+  if (yearMonthMatch !== null) {
+    return parseDateOnly(Number(yearMonthMatch[1]), Number(yearMonthMatch[2]), 1);
+  }
+  const quarterMatch = QUARTER_PATTERN.exec(trimmed);
+  if (quarterMatch !== null) {
+    const quarter = Number(quarterMatch[2]);
+    return parseDateOnly(Number(quarterMatch[1]), (quarter - 1) * 3 + 1, 1);
+  }
+  return parseIsoDateTime(trimmed);
+};
+var computeHeikinAshi = (bars) => {
+  const result4 = [];
+  let previousOpen = 0;
+  let previousClose = 0;
+  bars.forEach((bar2, index3) => {
+    const haClose = (bar2.open + bar2.high + bar2.low + bar2.close) / 4;
+    const haOpen = index3 === 0 ? (bar2.open + bar2.close) / 2 : (previousOpen + previousClose) / 2;
+    const haHigh = Math.max(bar2.high, haOpen, haClose);
+    const haLow = Math.min(bar2.low, haOpen, haClose);
+    result4.push({ open: haOpen, high: haHigh, low: haLow, close: haClose });
+    previousOpen = haOpen;
+    previousClose = haClose;
+  });
+  return result4;
+};
+var normalizePeriod = (period) => {
+  if (!Number.isFinite(period)) return 1;
+  return Math.max(1, Math.floor(period));
+};
+var computeSma = (values5, period) => {
+  const window4 = normalizePeriod(period);
+  const result4 = [];
+  let sum4 = 0;
+  for (let index3 = 0; index3 < values5.length; index3 += 1) {
+    sum4 += values5[index3] ?? 0;
+    if (index3 >= window4) sum4 -= values5[index3 - window4] ?? 0;
+    result4.push(index3 >= window4 - 1 ? sum4 / window4 : null);
+  }
+  return result4;
+};
+var computeEma = (values5, period) => {
+  const window4 = normalizePeriod(period);
+  const result4 = Array.from({ length: values5.length }, () => null);
+  if (values5.length < window4) return result4;
+  let seed = 0;
+  for (let index3 = 0; index3 < window4; index3 += 1) {
+    seed += values5[index3] ?? 0;
+  }
+  const seedValue = seed / window4;
+  result4[window4 - 1] = seedValue;
+  const alpha = 2 / (window4 + 1);
+  for (let index3 = window4; index3 < values5.length; index3 += 1) {
+    const previous = result4[index3 - 1] ?? seedValue;
+    result4[index3] = (values5[index3] ?? 0) * alpha + previous * (1 - alpha);
+  }
+  return result4;
+};
+var computeVwap = (bars) => {
+  let cumulativePriceVolume = 0;
+  let cumulativeVolume = 0;
+  return bars.map((bar2) => {
+    const typical = (bar2.high + bar2.low + bar2.close) / 3;
+    const volume = bar2.volume ?? 0;
+    cumulativePriceVolume += typical * volume;
+    cumulativeVolume += volume;
+    return cumulativeVolume > 0 ? cumulativePriceVolume / cumulativeVolume : null;
+  });
+};
+var computeBollinger = (values5, period = 20, stdDev = 2) => {
+  const window4 = normalizePeriod(period);
+  const middle = computeSma(values5, window4);
+  return values5.map((_, index3) => {
+    const avg = middle[index3];
+    if (avg === null || avg === void 0) return { middle: null, upper: null, lower: null };
+    let variance4 = 0;
+    for (let cursor = index3 - window4 + 1; cursor <= index3; cursor += 1) {
+      const diff = (values5[cursor] ?? 0) - avg;
+      variance4 += diff * diff;
+    }
+    const deviation2 = Math.sqrt(variance4 / window4);
+    return {
+      middle: avg,
+      upper: avg + stdDev * deviation2,
+      lower: avg - stdDev * deviation2
+    };
+  });
+};
+var rsiValue = (avgGain, avgLoss) => {
+  if (avgLoss === 0 && avgGain === 0) return 50;
+  if (avgLoss === 0) return 100;
+  return 100 - 100 / (1 + avgGain / avgLoss);
+};
+var computeRsi = (values5, period = 14) => {
+  const window4 = normalizePeriod(period);
+  const result4 = Array.from({ length: values5.length }, () => null);
+  if (values5.length <= window4) return result4;
+  let gainSum = 0;
+  let lossSum = 0;
+  for (let index3 = 1; index3 <= window4; index3 += 1) {
+    const change = (values5[index3] ?? 0) - (values5[index3 - 1] ?? 0);
+    if (change > 0) gainSum += change;
+    if (change < 0) lossSum -= change;
+  }
+  let avgGain = gainSum / window4;
+  let avgLoss = lossSum / window4;
+  result4[window4] = rsiValue(avgGain, avgLoss);
+  for (let index3 = window4 + 1; index3 < values5.length; index3 += 1) {
+    const change = (values5[index3] ?? 0) - (values5[index3 - 1] ?? 0);
+    const gain = change > 0 ? change : 0;
+    const loss = change < 0 ? -change : 0;
+    avgGain = (avgGain * (window4 - 1) + gain) / window4;
+    avgLoss = (avgLoss * (window4 - 1) + loss) / window4;
+    result4[index3] = rsiValue(avgGain, avgLoss);
+  }
+  return result4;
+};
+var computeMacd = (values5, fast = 12, slow = 26, signal = 9) => {
+  const fastEma = computeEma(values5, fast);
+  const slowEma = computeEma(values5, slow);
+  const macd = values5.map((_, index3) => {
+    const fastValue = fastEma[index3];
+    const slowValue = slowEma[index3];
+    if (fastValue === null || fastValue === void 0) return null;
+    if (slowValue === null || slowValue === void 0) return null;
+    return fastValue - slowValue;
+  });
+  const compactMacd = [];
+  const compactIndices = [];
+  macd.forEach((value4, index3) => {
+    if (value4 !== null) {
+      compactMacd.push(value4);
+      compactIndices.push(index3);
+    }
+  });
+  const compactSignal = computeEma(compactMacd, signal);
+  const alignedSignal = Array.from({ length: values5.length }, () => null);
+  compactSignal.forEach((value4, compactIndex) => {
+    if (value4 === null) return;
+    const target = compactIndices[compactIndex];
+    if (target !== void 0) alignedSignal[target] = value4;
+  });
+  return values5.map((_, index3) => {
+    const macdValue = macd[index3] ?? null;
+    const signalValue = alignedSignal[index3] ?? null;
+    const histogram = macdValue !== null && signalValue !== null ? macdValue - signalValue : null;
+    return { macd: macdValue, signal: signalValue, histogram };
+  });
+};
+var computeDrawdown = (values5) => {
+  let peak = -Infinity;
+  return values5.map((value4) => {
+    peak = Math.max(peak, value4);
+    return peak > 0 ? (value4 - peak) / peak * 100 : 0;
+  });
+};
+var normalizeSeries = (values5, mode2) => {
+  if (mode2 === "none") return values5.slice();
+  const base = values5.find((value4) => Number.isFinite(value4) && value4 !== 0);
+  if (base === void 0) {
+    return mode2 === "percentChange" ? values5.map(() => 0) : values5.slice();
+  }
+  if (mode2 === "base100") return values5.map((value4) => value4 / base * 100);
+  return values5.map((value4) => (value4 - base) / Math.abs(base) * 100);
+};
+var computeWaterfallSpans = (rows) => {
+  let running = 0;
+  return rows.map((row) => {
+    const role = row.role ?? "delta";
+    if (role === "delta") {
+      const start = running;
+      const end4 = running + row.y;
+      running = end4;
+      return { start, end: end4, delta: row.y, role };
+    }
+    running = row.y;
+    return { start: 0, end: row.y, delta: row.y, role };
+  });
+};
+var quantile3 = (sorted2, p) => {
+  if (sorted2.length === 0) return 0;
+  const position = (sorted2.length - 1) * p;
+  const lowerIndex = Math.floor(position);
+  const upperIndex = Math.ceil(position);
+  const lower2 = sorted2[lowerIndex] ?? sorted2[sorted2.length - 1] ?? 0;
+  const upper = sorted2[upperIndex] ?? lower2;
+  const fraction = position - lowerIndex;
+  return lower2 + (upper - lower2) * fraction;
+};
+var clampBinCount = (count3) => Math.max(4, Math.min(24, count3));
+var computeHistogramBins = (values5, binCount) => {
+  const entries4 = [];
+  values5.forEach((value4, index3) => {
+    if (Number.isFinite(value4)) entries4.push({ value: value4, index: index3 });
+  });
+  const total = entries4.length;
+  if (total === 0) return [];
+  let min10 = Infinity;
+  let max9 = -Infinity;
+  for (const entry of entries4) {
+    if (entry.value < min10) min10 = entry.value;
+    if (entry.value > max9) max9 = entry.value;
+  }
+  if (min10 === max9) {
+    return [
+      {
+        x0: min10,
+        x1: max9,
+        count: total,
+        freq: 1,
+        indices: entries4.map((entry) => entry.index)
+      }
+    ];
+  }
+  let count3 = 0;
+  if (binCount !== void 0 && Number.isFinite(binCount) && binCount >= 1) {
+    count3 = Math.max(1, Math.floor(binCount));
+  }
+  if (count3 === 0) {
+    const sorted2 = entries4.map((entry) => entry.value).sort((a2, b) => a2 - b);
+    const iqr = quantile3(sorted2, 0.75) - quantile3(sorted2, 0.25);
+    const fdWidth = 2 * iqr / Math.cbrt(total);
+    const fdCount = Number.isFinite(fdWidth) && fdWidth > 0 ? Math.ceil((max9 - min10) / fdWidth) : Number.NaN;
+    if (Number.isFinite(fdCount) && fdCount >= 1) {
+      count3 = Math.max(1, fdCount);
+    } else {
+      count3 = clampBinCount(Math.ceil(Math.log2(total) + 1));
+    }
+  }
+  const width3 = (max9 - min10) / count3;
+  const bins = Array.from({ length: count3 }, (_, index3) => ({
+    x0: min10 + index3 * width3,
+    x1: index3 === count3 - 1 ? max9 : min10 + (index3 + 1) * width3,
+    count: 0,
+    indices: []
+  }));
+  for (const entry of entries4) {
+    const raw2 = entry.value === max9 ? count3 - 1 : Math.floor((entry.value - min10) / width3);
+    const target = Math.max(0, Math.min(count3 - 1, raw2));
+    const bin2 = bins[target];
+    if (bin2 !== void 0) {
+      bin2.count += 1;
+      bin2.indices.push(entry.index);
+    }
+  }
+  return bins.map((bin2) => ({
+    x0: bin2.x0,
+    x1: bin2.x1,
+    count: bin2.count,
+    freq: bin2.count / total,
+    indices: bin2.indices
+  }));
+};
+var computeBoxplotStats = (values5) => {
+  const sorted2 = values5.filter((value4) => Number.isFinite(value4)).sort((a2, b) => a2 - b);
+  if (sorted2.length === 0) {
+    return { min: 0, q1: 0, median: 0, q3: 0, max: 0, outliers: [] };
+  }
+  const q1 = quantile3(sorted2, 0.25);
+  const median2 = quantile3(sorted2, 0.5);
+  const q3 = quantile3(sorted2, 0.75);
+  const iqr = q3 - q1;
+  const lowerFence = q1 - 1.5 * iqr;
+  const upperFence = q3 + 1.5 * iqr;
+  const inFence = sorted2.filter((value4) => value4 >= lowerFence && value4 <= upperFence);
+  const outliers = sorted2.filter((value4) => value4 < lowerFence || value4 > upperFence);
+  return {
+    min: inFence[0] ?? sorted2[0] ?? 0,
+    q1,
+    median: median2,
+    q3,
+    max: inFence.at(-1) ?? sorted2.at(-1) ?? 0,
+    outliers
+  };
+};
+var worstAspect = (row, side) => {
+  if (row.length === 0 || side <= 0) return Number.POSITIVE_INFINITY;
+  let sum4 = 0;
+  let maxArea = 0;
+  let minArea = Number.POSITIVE_INFINITY;
+  for (const cell2 of row) {
+    sum4 += cell2.area;
+    maxArea = Math.max(maxArea, cell2.area);
+    minArea = Math.min(minArea, cell2.area);
+  }
+  if (sum4 <= 0 || minArea === Number.POSITIVE_INFINITY) return Number.POSITIVE_INFINITY;
+  const sideSquared = side * side;
+  return Math.max(sideSquared * maxArea / (sum4 * sum4), sum4 * sum4 / (sideSquared * minArea));
+};
+var squarifyTreemap = (items, x2, y2, width3, height) => {
+  if (!Number.isFinite(width3) || !Number.isFinite(height) || width3 <= 0 || height <= 0) return [];
+  const valid = items.filter((item) => Number.isFinite(item.value) && item.value > 0).slice().sort((a2, b) => b.value - a2.value);
+  if (valid.length === 0) return [];
+  const totalValue = valid.reduce((sum4, item) => sum4 + item.value, 0);
+  if (!Number.isFinite(totalValue) || totalValue <= 0) return [];
+  const totalArea = width3 * height;
+  const cells = valid.map((item) => ({
+    item,
+    area: item.value / totalValue * totalArea
+  }));
+  const result4 = [];
+  let rectX2 = x2;
+  let rectY2 = y2;
+  let rectWidth = width3;
+  let rectHeight = height;
+  let remaining = cells;
+  while (remaining.length > 0) {
+    const side = Math.min(rectWidth, rectHeight);
+    const row = [];
+    let cursor = 0;
+    while (cursor < remaining.length) {
+      const candidate = remaining[cursor];
+      if (candidate === void 0) break;
+      if (row.length === 0) {
+        row.push(candidate);
+        cursor += 1;
+        continue;
+      }
+      const currentWorst = worstAspect(row, side);
+      const nextWorst = worstAspect([...row, candidate], side);
+      if (nextWorst <= currentWorst) {
+        row.push(candidate);
+        cursor += 1;
+        continue;
+      }
+      break;
+    }
+    const rowCells = remaining.slice(0, Math.max(1, cursor));
+    const isLastRow = rowCells.length === remaining.length;
+    let rowArea = 0;
+    for (const cell2 of rowCells) rowArea += cell2.area;
+    if (rectWidth <= rectHeight) {
+      let cursorY = rectY2;
+      const rowEnd = rectY2 + rectHeight;
+      for (let index3 = 0; index3 < rowCells.length; index3 += 1) {
+        const cell2 = rowCells[index3];
+        if (cell2 === void 0) continue;
+        const isLastCell = isLastRow && index3 === rowCells.length - 1;
+        const cellHeight = isLastCell ? Math.max(0, rowEnd - cursorY) : Math.max(0, rectWidth > 0 ? cell2.area / rectWidth : 0);
+        result4.push({
+          datum: cell2.item.datum,
+          x: rectX2,
+          y: cursorY,
+          width: Math.max(0, rectWidth),
+          height: cellHeight,
+          value: cell2.item.value,
+          group: cell2.item.group
+        });
+        cursorY += cellHeight;
+      }
+      const used = isLastRow ? rectHeight : Math.max(0, rectWidth > 0 ? rowArea / rectWidth : 0);
+      rectY2 += used;
+      rectHeight = Math.max(0, rectHeight - used);
+    } else {
+      let cursorX = rectX2;
+      const rowEnd = rectX2 + rectWidth;
+      for (let index3 = 0; index3 < rowCells.length; index3 += 1) {
+        const cell2 = rowCells[index3];
+        if (cell2 === void 0) continue;
+        const isLastCell = isLastRow && index3 === rowCells.length - 1;
+        const cellWidth = isLastCell ? Math.max(0, rowEnd - cursorX) : Math.max(0, rectHeight > 0 ? cell2.area / rectHeight : 0);
+        result4.push({
+          datum: cell2.item.datum,
+          x: cursorX,
+          y: rectY2,
+          width: cellWidth,
+          height: Math.max(0, rectHeight),
+          value: cell2.item.value,
+          group: cell2.item.group
+        });
+        cursorX += cellWidth;
+      }
+      const used = isLastRow ? rectWidth : Math.max(0, rectHeight > 0 ? rowArea / rectHeight : 0);
+      rectX2 += used;
+      rectWidth = Math.max(0, rectWidth - used);
+    }
+    remaining = remaining.slice(rowCells.length);
+  }
+  return result4;
+};
+
+// packages/ui/src/viz/finance-format.ts
+var NUMBER_FORMAT_KINDS = [
+  "number",
+  "currency",
+  "percent",
+  "percentChange",
+  "bps",
+  "multiple",
+  "compact"
+];
+var UNICODE_MINUS = "\u2212";
+var DAY_MS = 864e5;
+var MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+var CURRENCY_SYMBOLS = {
+  USD: "$",
+  EUR: "\u20AC",
+  GBP: "\xA3",
+  JPY: "\xA5",
+  CAD: "CA$",
+  AUD: "A$",
+  CHF: "CHF "
+};
+var COMPACT_UNITS = [
+  { suffix: "T", divisor: 1e12 },
+  { suffix: "B", divisor: 1e9 },
+  { suffix: "M", divisor: 1e6 },
+  { suffix: "k", divisor: 1e3 }
+];
+var pad22 = (value4) => String(value4).padStart(2, "0");
+var isNearlyInteger = (value4) => {
+  const rounded = Math.round(value4);
+  return Math.abs(value4 - rounded) < 1e-9;
+};
+var trimTrailingZeros = (text5) => {
+  const trimmed = text5.replace(/0+$/u, "");
+  return trimmed.length > 0 ? trimmed : "0";
+};
+var formatGrouped = (value4, decimals, trim4) => {
+  const fixed2 = value4.toFixed(decimals);
+  const [whole = "0", fraction] = fixed2.split(".");
+  const grouped2 = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
+  if (fraction === void 0) return grouped2;
+  const fractionText = trim4 ? trimTrailingZeros(fraction) : fraction;
+  if (fractionText === "0" && trim4) return grouped2;
+  return `${grouped2}.${fractionText}`;
+};
+var currencySymbol = (code) => {
+  const key6 = code.toUpperCase();
+  return CURRENCY_SYMBOLS[key6] ?? `${code} `;
+};
+var formatMagnitude = (absValue, config, kind) => {
+  const compactActive = kind === "compact" || config.compact === true;
+  let divisor = 1;
+  let compactSuffix = "";
+  if (compactActive) {
+    const unit3 = COMPACT_UNITS.find((candidate) => absValue >= candidate.divisor);
+    if (unit3 !== void 0) {
+      divisor = unit3.divisor;
+      compactSuffix = unit3.suffix;
+    }
+  }
+  const scaled = absValue / divisor;
+  const hasDecimals = config.decimals !== void 0 && Number.isFinite(config.decimals);
+  let decimals;
+  if (hasDecimals && config.decimals !== void 0) {
+    decimals = Math.max(0, Math.floor(config.decimals));
+  } else if (compactActive) {
+    decimals = 2;
+  } else if (kind === "percent") {
+    decimals = isNearlyInteger(scaled) ? 0 : 1;
+  } else if (kind === "percentChange") {
+    decimals = 2;
+  } else if (kind === "bps") {
+    decimals = 0;
+  } else if (kind === "multiple") {
+    decimals = 1;
+  } else if (kind === "currency") {
+    decimals = 2;
+  } else {
+    decimals = isNearlyInteger(scaled) ? 0 : 2;
+  }
+  const trim4 = compactActive && !hasDecimals;
+  return { text: formatGrouped(scaled, decimals, trim4), compactSuffix };
+};
+var formatFinanceValue = (value4, config = { kind: "number" }) => {
+  if (!Number.isFinite(value4)) return "\u2014";
+  const { kind } = config;
+  const isPercentKind = kind === "percent" || kind === "percentChange";
+  const scaleFactor = isPercentKind && config.scale === "ratio" ? 100 : 1;
+  const scaledValue = value4 * scaleFactor;
+  const absValue = Math.abs(scaledValue);
+  const { text: text5, compactSuffix } = formatMagnitude(absValue, config, kind);
+  const signWanted = config.signed === true || kind === "percentChange";
+  const sign4 = scaledValue < 0 ? UNICODE_MINUS : signWanted && scaledValue > 0 ? "+" : "";
+  let prefix = "";
+  if (kind === "currency" || kind === "compact" && config.currencyCode !== void 0) {
+    prefix = currencySymbol(config.currencyCode ?? "USD");
+  }
+  let suffix = compactSuffix;
+  if (isPercentKind) suffix += "%";
+  if (kind === "bps") suffix += " bps";
+  if (kind === "multiple") suffix += "x";
+  return `${sign4}${prefix}${text5}${suffix}`;
+};
+var formatFinanceDelta = (value4, config = { kind: "number" }) => formatFinanceValue(value4, { ...config, signed: true });
+var isSameUtcDay = (a2, b) => a2.getUTCFullYear() === b.getUTCFullYear() && a2.getUTCMonth() === b.getUTCMonth() && a2.getUTCDate() === b.getUTCDate();
+var formatTimeTick = (ms, spanMs, prevMs) => {
+  if (!Number.isFinite(ms)) return "";
+  const date3 = new Date(ms);
+  const year = date3.getUTCFullYear();
+  const month = MONTHS[date3.getUTCMonth()] ?? "";
+  const day = date3.getUTCDate();
+  const hours2 = pad22(date3.getUTCHours());
+  const minutes2 = pad22(date3.getUTCMinutes());
+  const shortYear = pad22((year % 100 + 100) % 100);
+  const prevDate = prevMs !== void 0 && Number.isFinite(prevMs) ? new Date(prevMs) : void 0;
+  const yearChanged = prevDate !== void 0 && prevDate.getUTCFullYear() !== year;
+  if (spanMs <= 2 * DAY_MS) {
+    if (prevDate !== void 0 && !isSameUtcDay(date3, prevDate)) {
+      return `${month} ${day} ${hours2}:${minutes2}`;
+    }
+    return `${hours2}:${minutes2}`;
+  }
+  if (spanMs <= 140 * DAY_MS) {
+    if (yearChanged) return `${month} ${day} '${shortYear}`;
+    return `${month} ${day}`;
+  }
+  if (spanMs <= 800 * DAY_MS) return `${month} '${shortYear}`;
+  if (prevDate !== void 0 && !yearChanged) return `${month} '${shortYear}`;
+  return String(year);
+};
+var formatTimeFull = (ms, includeTime) => {
+  if (!Number.isFinite(ms)) return "";
+  const date3 = new Date(ms);
+  const datePart = `${date3.getUTCFullYear()}-${pad22(date3.getUTCMonth() + 1)}-${pad22(date3.getUTCDate())}`;
+  if (includeTime === true) {
+    return `${datePart} ${pad22(date3.getUTCHours())}:${pad22(date3.getUTCMinutes())} UTC`;
+  }
+  return datePart;
+};
+var boundaryScore = (timestamps, index3) => {
+  if (index3 <= 0) return 0;
+  const current = timestamps[index3];
+  const previous = timestamps[index3 - 1];
+  if (current === void 0 || previous === void 0) return 0;
+  if (!Number.isFinite(current) || !Number.isFinite(previous)) return 0;
+  if (current === previous) return 0;
+  const a2 = new Date(current);
+  const b = new Date(previous);
+  if (a2.getUTCFullYear() !== b.getUTCFullYear()) return 4;
+  if (a2.getUTCMonth() !== b.getUTCMonth()) return 3;
+  if (a2.getUTCDate() !== b.getUTCDate()) return 2;
+  if (a2.getUTCHours() !== b.getUTCHours()) return 1;
+  return 0;
+};
+var selectTimeTickIndices = (timestamps, maxTicks = 6) => {
+  const length4 = timestamps.length;
+  if (length4 === 0) return [];
+  const limit = Number.isFinite(maxTicks) && maxTicks >= 1 ? Math.max(1, Math.floor(maxTicks)) : 6;
+  if (limit === 1) return [0];
+  if (length4 <= limit) return Array.from({ length: length4 }, (_, index3) => index3);
+  const window4 = Math.max(1, Math.floor(length4 / (limit * 4)));
+  const result4 = [0];
+  for (let slot = 1; slot < limit - 1; slot += 1) {
+    const base = Math.round(slot * (length4 - 1) / (limit - 1));
+    const minIndex2 = (result4.at(-1) ?? 0) + 1;
+    const maxIndex2 = length4 - 1 - (limit - 1 - slot);
+    const start = Math.max(minIndex2, Math.min(maxIndex2, base));
+    let best = start;
+    let bestScore = boundaryScore(timestamps, best);
+    for (let offset2 = 1; offset2 <= window4; offset2 += 1) {
+      const candidates2 = [base - offset2, base + offset2];
+      for (const candidate of candidates2) {
+        if (candidate < minIndex2 || candidate > maxIndex2) continue;
+        const score2 = boundaryScore(timestamps, candidate);
+        if (score2 > bestScore) {
+          best = candidate;
+          bestScore = score2;
+        }
+      }
+      if (bestScore >= 4) break;
+    }
+    result4.push(best);
+  }
+  result4.push(length4 - 1);
+  return result4;
+};
+
+// packages/ui/src/viz/finance-marks.ts
+var FINANCE_MARK_TYPES = [
+  "candlestick",
+  "ohlc",
+  "heikinAshi",
+  "volume",
+  "sma",
+  "ema",
+  "vwap",
+  "bollinger",
+  "areaBand",
+  "confidenceBand",
+  "rsi",
+  "macd",
+  "drawdown",
+  "waterfall",
+  "waterfallX",
+  "stackedArea",
+  "stackedArea100",
+  "stackedBar100",
+  "bullet",
+  "bulletX",
+  "variance",
+  "varianceX",
+  "fan",
+  "heatmap",
+  "treemap",
+  "histogram",
+  "boxplot",
+  "event",
+  "sparkline"
+];
+var financeTypes = new Set(FINANCE_MARK_TYPES);
+var validColor = /^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu;
+var timeAxis = (spec2) => spec2.xScale === "time" || spec2.xScale === "tradingTime";
+var isFinancePlot = (spec2) => Boolean(
+  spec2.marks.some((m) => financeTypes.has(m.type) || m.axis === "right" || m.showVolume) || spec2.subPanes?.length || spec2.yRight || timeAxis(spec2) || spec2.normalize && spec2.normalize !== "none" || spec2.format || spec2.xFormat || spec2.frames || spec2.steps || spec2.interactive || spec2.presentation && spec2.presentation !== "document" || spec2.aspectRatio && spec2.aspectRatio !== "auto"
+);
+var safeEasing = /^(?:ease(?:-in|-out|-in-out)?|linear|cubic-bezier\([-+.\d ,]+\)|steps\(\d+(?:, *(?:start|end))?\))$/u;
+var chartAnimation = (option4) => {
+  const config = typeof option4 === "object" ? option4 : {};
+  const mode2 = typeof option4 === "string" ? option4 : config.mode ?? "auto";
+  const enabled = Boolean(option4 && mode2 !== "none");
+  const ease = config.easing && safeEasing.test(config.easing) ? config.easing : "cubic-bezier(0.22,1,0.36,1)";
+  const attributes = (kind, index3 = 0, negative2 = false) => {
+    if (!enabled) return {};
+    const anim = kind === "label" || mode2 === "fade" ? "fade" : mode2 === "reveal" ? "reveal" : kind;
+    const dur = config.duration ?? (anim.startsWith("rise") ? 520 : anim === "fade" ? 420 : 650);
+    const delay3 = Math.min(index3 * (config.stagger ?? 24), 280) + (kind === "label" ? 160 : 0);
+    const origin = anim === "rise-x" ? negative2 ? "right center" : "left center" : anim === "rise-y" ? negative2 ? "center top" : "center bottom" : "";
+    return {
+      "data-pb-anim": anim,
+      ...anim === "draw" ? { pathLength: "1" } : {},
+      style: `--pb-dur:${dur}ms;--pb-delay:${delay3}ms;--pb-ease:${ease};${origin ? `--pb-origin:${origin};` : ""}`
+    };
+  };
+  return {
+    enabled,
+    attributes,
+    figure: enabled ? ` data-pb-animate="${htmlEscape(mode2)}" data-pb-anim-trigger="${htmlEscape(config.trigger ?? "load")}"` : "",
+    svg: (kind, index3 = 0, negative2 = false) => enabled ? Object.entries(attributes(kind, index3, negative2)).map(([k2, v]) => ` ${k2}="${htmlEscape(v)}"`).join("") : ""
+  };
+};
+var isCandle = (m) => ["candlestick", "heikinAshi", "ohlc"].includes(m.type);
+var hasBar = (d) => d.open !== void 0 && d.high !== void 0 && d.low !== void 0 && d.close !== void 0;
+var rule2 = (m) => m.type.startsWith("rule") || m.type.startsWith("band");
+var horizontal = (m) => !rule2(m) && m.type.endsWith("X");
+var band2 = (m) => m.type === "areaBand" || m.type === "confidenceBand";
+var oscillator = (m) => ["macd", "drawdown", "rsi"].includes(m.type);
+var interval = (m) => m.type.startsWith("dumbbell") || m.type.startsWith("range");
+var stacking = (m) => m.type.startsWith("stacked");
+var zeroBased = (m) => stacking(m) || [
+  "bar",
+  "barX",
+  "area",
+  "waterfall",
+  "waterfallX",
+  "volume",
+  "variance",
+  "varianceX",
+  "bullet",
+  "bulletX",
+  "lollipop",
+  "lollipopX",
+  "histogram"
+].includes(m.type) || oscillator(m);
+var groupBy3 = (items, key6) => {
+  const groups = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const name = key6(item);
+    const group5 = groups.get(name);
+    if (group5) group5.push(item);
+    else groups.set(name, [item]);
+  }
+  return groups;
+};
+var select3 = (data, m) => {
+  const rows = m.series === void 0 ? data : data.filter((d) => d.series === m.series);
+  if (m.type === "event" && rows.some((d) => d.eventKind || d.badge))
+    return rows.filter((d) => d.eventKind || d.badge);
+  if (isCandle(m)) return rows.filter(hasBar);
+  return rows;
+};
+var percentiles = [
+  ["p5", "p95", 0.1],
+  ["p10", "p90", 0.16],
+  ["p25", "p75", 0.28]
+];
+var boxKeys = ["min", "q1", "median", "q3", "max"];
+var increasing = (values5) => values5.every((v, i) => !i || v >= values5[i - 1]);
+var requiredFields = (m, data) => {
+  const rows = select3(data, m);
+  if (isCandle(m) && !rows.length) return m.type + " requires open, high, low and close.";
+  if (isCandle(m) && rows.some((d) => d.low > Math.min(d.open, d.close) || d.high < Math.max(d.open, d.close)))
+    return "OHLC values must fit between low and high.";
+  if (m.type === "vwap" && !rows.some((d) => (d.volume ?? 0) > 0))
+    return "VWAP requires positive volume.";
+  if (band2(m) && !rows.some((d) => d.y2 !== void 0)) return m.type + " requires y2.";
+  if (m.type.startsWith("bullet") && rows.some((d) => d.target === void 0))
+    return "Bullet charts require a target.";
+  if (m.type === "heatmap" && rows.some((d) => d.row === void 0)) return "Heatmap requires row.";
+  if (m.type === "fan" && !rows.some((d) => percentiles.some(([lo, hi]) => d[lo] !== void 0 && d[hi] !== void 0)))
+    return "Fan requires a percentile pair.";
+  if (m.type === "boxplot" && rows.some(
+    (d) => boxKeys.some((k2) => d[k2] !== void 0) && (!boxKeys.every((k2) => d[k2] !== void 0) || !increasing(boxKeys.map((k2) => d[k2])))
+  ))
+    return "Boxplot requires an ordered five-number summary.";
+  if (m.type.endsWith("100") && rows.some((d) => d.y < 0))
+    return "Percentage stacks require nonnegative values.";
+  return void 0;
+};
+var minOf2 = (values5, initial = Infinity) => values5.reduce((a2, b) => Math.min(a2, b), initial);
+var maxOf = (values5, initial = -Infinity) => values5.reduce((a2, b) => Math.max(a2, b), initial);
+var category = (d) => d.x ?? d.label;
+var positions = (spec2) => {
+  const timed3 = timeAxis(spec2);
+  const matrix = spec2.marks.some((m) => m.type === "heatmap");
+  const histogram = spec2.marks.some((m) => m.type === "histogram");
+  const ordinal2 = !histogram && !timed3 && (matrix || spec2.marks.some((m) => horizontal(m) || m.type === "slope" || m.type === "boxplot") || spec2.data.some((d) => typeof d.x !== "number"));
+  const categories = [...new Set(spec2.data.map(category))];
+  const slots = new Map(categories.map((k2, i) => [k2, i]));
+  const value4 = (d) => timed3 ? parseTimeValue(category(d)) ?? 0 : ordinal2 ? slots.get(category(d)) ?? 0 : Number(d.x ?? 0);
+  const keys6 = [...new Set(spec2.data.map(value4))].sort((a2, b) => a2 - b);
+  return { keys: keys6, categories, ordinal: ordinal2, timed: timed3, histogram, value: value4 };
+};
+var summaries = (samples) => [...groupBy3(samples, (s2) => s2.x).values()].map((group5) => {
+  const first2 = group5[0];
+  const { min: min10, q1, median: median2, q3, max: max9, outliers = [] } = first2.d;
+  const stats = min10 !== void 0 && q1 !== void 0 && median2 !== void 0 && q3 !== void 0 && max9 !== void 0 ? { min: min10, q1, median: median2, q3, max: max9, outliers } : computeBoxplotStats(group5.map((s2) => s2.value));
+  return { ...first2, value: stats.median, stats, members: group5.map((s2) => s2.d) };
+});
+var binsFor = (rows, bins) => {
+  const values5 = rows.map((d) => d.y);
+  const { q1, q3 } = computeBoxplotStats(values5);
+  const width3 = 2 * (q3 - q1) / Math.cbrt(values5.length);
+  const limit = width3 > 0 && (maxOf(values5) - minOf2(values5)) / width3 > 100 ? 100 : void 0;
+  return computeHistogramBins(values5, bins ?? limit).map((bin2) => {
+    const members = bin2.indices.map((i) => rows[i]);
+    return {
+      bin: bin2,
+      members,
+      d: members[0] ?? rows[0],
+      x: bin2.x0 / 2 + bin2.x1 / 2,
+      value: bin2.count,
+      start: 0
+    };
+  });
+};
+var transform6 = (spec2, m, rows, pos) => {
+  const { type, period, fast, slow, signal } = m;
+  if (type === "histogram") return binsFor(rows, m.bins);
+  const samples = rows.map((d) => ({ d, x: pos.value(d), value: d.y })).sort((a2, b) => a2.x - b.x);
+  if (type === "boxplot") return summaries(samples);
+  if (type === "volume")
+    return samples.map((s2) => ({ ...s2, value: s2.d.volume ?? s2.value, start: 0 }));
+  if (type.startsWith("waterfall")) {
+    const spans = computeWaterfallSpans(samples.map((s2) => s2.d));
+    return samples.map((s2, i) => ({ ...s2, start: spans[i].start, value: spans[i].end }));
+  }
+  if (interval(m)) {
+    const paired = samples.filter((s2) => s2.d.y2 !== void 0).map((s2) => ({ ...s2, start: s2.d.y2 }));
+    const groups = groupBy3(
+      samples.filter((s2) => s2.d.y2 === void 0),
+      (s2) => s2.x
+    );
+    return [
+      ...paired,
+      ...[...groups.values()].map((group5) => ({
+        ...group5[0],
+        start: minOf2(group5.map((s2) => s2.value)),
+        value: maxOf(group5.map((s2) => s2.value)),
+        members: group5.map((s2) => s2.d)
+      }))
+    ];
+  }
+  const price = samples.map((s2) => s2.d.close ?? s2.value);
+  const mode2 = spec2.normalize ?? "none";
+  const values5 = normalizeSeries(price, mode2);
+  const base = price.find((v) => v !== 0);
+  const adjusted = (n) => !base || mode2 === "none" ? n : mode2 === "base100" ? n / base * 100 : (n - base) / Math.abs(base) * 100;
+  if (band2(m))
+    return samples.flatMap(
+      (s2) => s2.d.y2 === void 0 ? [] : [{ ...s2, start: adjusted(s2.d.y2), value: adjusted(s2.value) }]
+    );
+  if (type === "fan") return samples.map((s2) => ({ ...s2, value: s2.d.p50 ?? s2.value }));
+  if (isCandle(m) || type === "vwap") {
+    const bars = samples.map(({ d }, i) => ({
+      open: d.open ?? price[i],
+      high: d.high ?? price[i],
+      low: d.low ?? price[i],
+      close: price[i],
+      volume: d.volume
+    }));
+    if (type === "vwap") {
+      const vwap = computeVwap(bars);
+      return samples.flatMap(
+        (s2, i) => typeof vwap[i] !== "number" ? [] : [{ ...s2, value: adjusted(vwap[i]) }]
+      );
+    }
+    const candles2 = type === "heikinAshi" ? computeHeikinAshi(bars) : bars;
+    return samples.map((s2, i) => {
+      const { open: open3, high, low, close: close3 } = candles2[i];
+      const bar2 = {
+        open: adjusted(open3),
+        high: adjusted(high),
+        low: adjusted(low),
+        close: adjusted(close3)
+      };
+      return { ...s2, bar: bar2, value: bar2.close };
+    });
+  }
+  if (type === "bollinger") {
+    const bands = computeBollinger(values5, period, m.stdDev);
+    return samples.flatMap((s2, i) => {
+      const { middle, upper, lower: lower2 } = bands[i];
+      return middle === null || upper === null || lower2 === null ? [] : [{ ...s2, value: middle, upper, lower: lower2 }];
+    });
+  }
+  if (type === "macd") {
+    const macd = computeMacd(price, fast, slow, signal);
+    return samples.flatMap((s2, i) => {
+      const point3 = macd[i];
+      return point3.macd === null ? [] : [{ ...s2, value: point3.macd, signal: point3.signal, histogram: point3.histogram }];
+    });
+  }
+  if (["sma", "ema", "rsi", "drawdown"].includes(type)) {
+    const result4 = type === "sma" ? computeSma(values5, period ?? 20) : type === "ema" ? computeEma(values5, period ?? 20) : type === "rsi" ? computeRsi(price, period) : computeDrawdown(price);
+    return samples.flatMap(
+      (s2, i) => typeof result4[i] === "number" ? [{ ...s2, value: result4[i] }] : []
+    );
+  }
+  const normalized = mode2 !== "none" ? normalizeSeries(
+    samples.map((s2) => s2.value),
+    mode2
+  ) : void 0;
+  return samples.map((s2, i) => ({
+    ...s2,
+    value: normalized?.[i] ?? s2.value,
+    ...zeroBased(m) ? { start: 0 } : {}
+  }));
+};
+var stack2 = (groups, percent2) => {
+  const totals = /* @__PURE__ */ new Map();
+  const positive2 = /* @__PURE__ */ new Map();
+  const negative2 = /* @__PURE__ */ new Map();
+  if (percent2)
+    for (const rows of groups)
+      for (const s2 of rows) totals.set(s2.x, (totals.get(s2.x) ?? 0) + s2.value);
+  for (const rows of groups)
+    for (const s2 of rows) {
+      const running = s2.value < 0 ? negative2 : positive2;
+      s2.start = running.get(s2.x) ?? 0;
+      s2.value = s2.start + (percent2 ? s2.value / (totals.get(s2.x) || 1) * 100 : s2.value);
+      running.set(s2.x, s2.value);
+    }
+};
+var nameOf = (m) => {
+  if (m.label) return m.label;
+  const { type, period = 20 } = m;
+  if (type === "sma" || type === "ema") return `${type.toUpperCase()} ${period}`;
+  if (type === "bollinger") return `Bollinger (${period}, ${m.stdDev ?? 2}\u03C3)`;
+  if (type === "rsi") return `RSI (${m.period ?? 14})`;
+  if (type === "macd") return `MACD (${m.fast ?? 12}, ${m.slow ?? 26}, ${m.signal ?? 9})`;
+  if (type === "drawdown") return "Drawdown %";
+  if (type === "vwap" || type === "ohlc") return type.toUpperCase();
+  return type.charAt(0).toUpperCase() + type.slice(1).replace(/[A-Z]/gu, " $&");
+};
+var overlayDash = /* @__PURE__ */ new Map([
+  ["sma", "none"],
+  ["ema", "6 3"],
+  ["vwap", "2 3"],
+  ["bollinger", "8 3 2 3"]
+]);
+var palette2 = (slot) => `var(--viz-${slot % 8 + 1})`;
+var layersFor = (spec2, pos, marks2, pane = -1) => {
+  let slot = 0;
+  return marks2.flatMap((m, index3) => {
+    const rows = select3(spec2.data, m);
+    const single = rule2(m) || interval(m) || ["event", "heatmap", "treemap", "boxplot"].includes(m.type);
+    const grouped2 = single ? /* @__PURE__ */ new Map([[m.series, rule2(m) ? [] : rows]]) : groupBy3(rows, (d) => m.type === "slope" ? d.series ?? d.label : d.series);
+    const groups = [...grouped2].map(([series, data]) => ({
+      series,
+      samples: transform6(spec2, m, data, pos)
+    }));
+    if (stacking(m))
+      stack2(
+        groups.map((g) => g.samples),
+        m.type.endsWith("100")
+      );
+    return groups.map(({ series, samples }, i) => {
+      const n = rule2(m) ? 0 : slot++;
+      const color3 = m.color && validColor.test(m.color) ? m.color : rule2(m) ? "var(--viz-annotation)" : palette2(n);
+      const name = series && !m.label && !overlayDash.has(m.type) ? series : [nameOf(m), series].filter(Boolean).join(" \xB7 ");
+      const step3 = spec2.steps?.findIndex(
+        (s2) => pane >= 0 ? s2.subPanes?.includes(pane) : s2.marks?.includes(index3)
+      );
+      const key6 = pane >= 0 ? `pane-${pane}-${i}` : `mark-${index3}-${i}`;
+      return {
+        m,
+        index: index3,
+        samples,
+        key: key6,
+        name: name + (m.axis === "right" ? " (R)" : ""),
+        color: color3,
+        step: m.step ?? (step3 !== void 0 && step3 >= 0 ? step3 + 1 : void 0),
+        dash: overlayDash.get(m.type) ?? ["none", "6 3", "2 3", "8 3 2 3"][n % 4] ?? "none",
+        order: i,
+        count: groups.length
+      };
+    });
+  });
+};
+var extent3 = ({ m, samples }) => {
+  if (rule2(m)) return m.range ? [...m.range] : [m.value ?? 0];
+  if (m.type === "event") return [];
+  const values5 = samples.flatMap((s2) => {
+    if (s2.bar) return [s2.bar.high, s2.bar.low];
+    if (s2.stats) return [s2.stats.min, s2.stats.max, ...s2.stats.outliers];
+    if (m.type.startsWith("bullet")) return [s2.value, s2.d.target ?? 0, ...s2.d.ranges ?? []];
+    if (m.type === "fan")
+      return [s2.value, ...percentiles.flatMap(([a2, b]) => [s2.d[a2] ?? s2.value, s2.d[b] ?? s2.value])];
+    if (m.type === "bollinger") return [s2.lower, s2.upper];
+    if (m.type === "macd") return [s2.value, s2.signal ?? 0, s2.histogram ?? 0];
+    if (interval(m) || band2(m) || m.type.startsWith("waterfall")) return [s2.value, s2.start ?? 0];
+    return [s2.value];
+  });
+  if (m.baseline !== void 0) values5.push(m.baseline);
+  return values5;
+};
+var financeIssue = (spec2) => {
+  for (const m of spec2.marks) {
+    const problem = requiredFields(m, spec2.data);
+    if (problem) return problem;
+  }
+  const flipped = spec2.marks.some(horizontal);
+  if (flipped && (timeAxis(spec2) || spec2.subPanes?.length || spec2.yRight))
+    return "Time scales, right axes and lower panes require vertical marks.";
+  const pos = positions(spec2);
+  if (pos.timed && spec2.xDomain && pos.keys.some((t) => t < spec2.xDomain[0] || t > spec2.xDomain[1]))
+    return "X domain excludes dates.";
+  if (!spec2.yDomain && !spec2.xDomain && !spec2.yRight?.domain && spec2.yScale !== "log" && spec2.xScale !== "log" && spec2.yRight?.scale !== "log")
+    return void 0;
+  for (const layer12 of layersFor(spec2, pos, spec2.marks)) {
+    const { m } = layer12;
+    if (rule2(m)) continue;
+    const right2 = m.axis === "right";
+    const bounds = flipped ? spec2.xDomain : right2 ? spec2.yRight?.domain : spec2.yDomain;
+    const scale = flipped ? spec2.xScale : right2 ? spec2.yRight?.scale : spec2.yScale;
+    const values5 = extent3(layer12);
+    if (scale === "log" && (zeroBased(m) || values5.some((n) => n <= 0)))
+      return "Log scales require positive values and cannot start at zero.";
+    if (bounds && values5.some((n) => n < bounds[0] || n > bounds[1]))
+      return "Value domain excludes data.";
+    if (m.type === "histogram" && layer12.samples.some(
+      (s2) => spec2.xScale === "log" && s2.bin.x0 <= 0 || spec2.xDomain && (s2.bin.x0 < spec2.xDomain[0] || s2.bin.x1 > spec2.xDomain[1])
+    ))
+      return "Invalid histogram domain.";
+  }
+  return void 0;
+};
+var clamp5 = (n, low, high) => Math.min(high, Math.max(low, n));
+var numberText = (n, format12) => format12 ? formatFinanceValue(n, format12) : tickText(n);
+var tickLabels = (ticks2, format12) => {
+  let labels2 = ticks2.map((v) => numberText(v, format12));
+  if (format12 && new Set(labels2).size < ticks2.length) {
+    for (let decimals = (format12.decimals ?? 0) + 1; decimals <= 6; decimals++) {
+      labels2 = ticks2.map((v) => formatFinanceValue(v, { ...format12, decimals }));
+      if (new Set(labels2).size === ticks2.length) break;
+    }
+  }
+  const exact = new Set(labels2).size !== ticks2.length;
+  return ticks2.map((v, i) => ({ v, label: exact ? tickText(v) : labels2[i] }));
+};
+var numericAxis = (values5, bounds, log5, zero6, format12) => {
+  const valid = values5.filter((v) => Number.isFinite(v) && (!log5 || v > 0));
+  let low = bounds?.[0] ?? (valid.length ? minOf2(valid) : log5 ? 1 : 0);
+  let high = bounds?.[1] ?? (valid.length ? maxOf(valid) : log5 ? 10 : 1);
+  if (zero6 && !log5) {
+    low = Math.min(0, low);
+    high = Math.max(0, high);
+  }
+  if (low === high) {
+    if (!zero6) low -= Math.abs(low) * 0.05 || 1;
+    high += Math.abs(high) * 0.05 || 1;
+  }
+  const nice3 = niceScale(low, high);
+  if (!bounds && !log5) {
+    low = nice3.min;
+    high = nice3.max;
+  }
+  const coord = log5 ? Math.log : Number;
+  const ratio = (v) => (coord(v) - coord(low)) / (coord(high) - coord(low));
+  const ticks2 = log5 ? [low, Number((Math.sqrt(low) * Math.sqrt(high)).toPrecision(6)), high] : [low, ...nice3.ticks.filter((v) => ratio(v) > 0.15 && ratio(v) < 0.85), high];
+  return { low, high, ratio, format: format12, ticks: tickLabels(ticks2, format12) };
+};
+var compact2 = { kind: "compact" };
+var percent = { kind: "percent" };
+var valueAxis = (spec2, layers, right2 = false, pane = false) => {
+  const flipped = !pane && spec2.marks.some(horizontal);
+  const axis2 = right2 ? spec2.yRight : flipped ? { domain: spec2.xDomain, scale: spec2.xScale, format: spec2.xFormat ?? spec2.format } : { domain: spec2.yDomain, scale: spec2.yScale, format: spec2.format };
+  const data = layers.filter((l) => !rule2(l.m) && l.m.type !== "event");
+  const single = data[0]?.m;
+  const isPercent = single?.type.endsWith("100");
+  const isRsi = single?.type === "rsi";
+  const drawdown = single?.type === "drawdown";
+  const format12 = right2 && axis2?.format ? axis2.format : isPercent || drawdown ? percent : single?.type === "volume" ? compact2 : single?.type === "histogram" || isRsi || pane ? void 0 : !right2 && spec2.normalize === "percentChange" ? { kind: "percentChange" } : !right2 && spec2.normalize === "base100" ? void 0 : axis2?.format ?? (spec2.compactTicks ? compact2 : void 0);
+  const relevant = layers.filter((l) => !rule2(l.m) || l.m.type.endsWith(flipped ? "X" : "Y"));
+  const values5 = relevant.flatMap(extent3);
+  const bounds = isPercent || isRsi ? [0, 100] : drawdown ? [Math.min(-0.01, minOf2(values5)), 0] : pane ? void 0 : axis2?.domain;
+  const scale = numericAxis(
+    values5,
+    bounds,
+    !pane && axis2?.scale === "log",
+    data.some((l) => zeroBased(l.m)),
+    format12
+  );
+  if (isRsi) scale.ticks = tickLabels([0, 30, 70, 100]);
+  return scale;
+};
+var positionAxis = (spec2, layers, pos, flipped) => {
+  const { keys: keys6, ordinal: ordinal2, timed: timed3, histogram } = pos;
+  const references = layers.flatMap((l) => rule2(l.m) && l.m.type.endsWith("X") ? extent3(l) : []);
+  if (histogram) {
+    const edges = layers.flatMap(
+      (l) => l.samples.flatMap((s2) => s2.bin ? [s2.bin.x0, s2.bin.x1] : [])
+    );
+    return numericAxis(
+      [...edges, ...references],
+      spec2.xDomain,
+      spec2.xScale === "log",
+      false,
+      spec2.xFormat ?? spec2.format
+    );
+  }
+  const categoryCount = Math.max(1, keys6.length);
+  if (ordinal2)
+    return {
+      low: 0,
+      high: keys6.length - 1,
+      ratio: (v) => (v + 0.5) / categoryCount,
+      format: void 0,
+      ticks: pos.categories.map((v, i) => ({ v: i, label: String(v) }))
+    };
+  const trading = spec2.xScale === "tradingTime";
+  const log5 = spec2.xScale === "log";
+  const all6 = [...keys6, ...references];
+  const low = spec2.xDomain?.[0] ?? minOf2(all6);
+  const high = spec2.xDomain?.[1] ?? maxOf(all6);
+  const padded = !flipped && (trading || layers.some(
+    ({ m }) => isCandle(m) || m.type === "volume" || m.type === "macd" || m.type.startsWith("bar") || m.type === "stackedBar100" || m.type.startsWith("variance") || m.type.startsWith("bullet") || m.type.startsWith("waterfall")
+  ) || spec2.subPanes?.some((p) => p.type === "macd" || p.type === "volume") || layers.some((l) => l.m.showVolume));
+  if (!timed3 && !padded)
+    return numericAxis(
+      all6,
+      spec2.xDomain,
+      log5,
+      false,
+      spec2.xFormat ?? (spec2.compactTicks ? compact2 : void 0)
+    );
+  const slots = new Map(keys6.map((k2, i) => [k2, i]));
+  const coord = log5 ? Math.log : Number;
+  const spacing = minOf2(
+    keys6.slice(1).map((k2, i) => coord(k2) - coord(keys6[i])),
+    coord(high) - coord(low)
+  );
+  const pad5 = padded ? spacing / 2 : 0;
+  const ratio = (v) => {
+    if (trading) return ((slots.get(v) ?? keys6.filter((k2) => k2 < v).length) + 0.5) / categoryCount;
+    return high > low ? (coord(v) - coord(low) + pad5) / (coord(high) - coord(low) + 2 * pad5) : 0.5;
+  };
+  const indices = selectTimeTickIndices(keys6, 9);
+  const ticks2 = indices.map((index3, i) => {
+    const v = keys6[index3];
+    const previous = i ? keys6[indices[i - 1]] : void 0;
+    const span3 = high - low;
+    const label2 = timed3 ? formatTimeTick(v, span3, previous) : numberText(v, spec2.xFormat);
+    return { v, label: label2 };
+  });
+  return { low, high, ticks: ticks2, ratio, format: spec2.xFormat };
+};
+var round3 = (v) => Math.round(v * 1e3) / 1e3;
+var fg = "var(--foreground)";
+var bg = "var(--background)";
+var up = "var(--viz-up)";
+var down = "var(--viz-down)";
+var flat = "var(--viz-flat)";
+var track2 = "var(--viz-track)";
+var grid2 = "var(--viz-grid)";
+var annotation = "var(--viz-annotation)";
+var direction = (value4) => value4 < 0 ? down : value4 > 0 ? up : flat;
+var rect2 = (x12, y12, x2, y2, fill, attrs = "") => `<rect x="${round3(Math.min(x12, x2))}" y="${round3(Math.min(y12, y2))}" width="${round3(Math.abs(x2 - x12))}" height="${round3(Math.abs(y2 - y12))}" fill="${fill}"${attrs}/>`;
+var line3 = (x12, y12, x2, y2, stroke, width3 = 1, attrs = "") => `<line x1="${round3(x12)}" y1="${round3(y12)}" x2="${round3(x2)}" y2="${round3(y2)}" stroke="${stroke}" stroke-width="${width3}"${attrs}/>`;
+var dot2 = (x2, y2, r, fill, attrs = "") => `<circle cx="${round3(x2)}" cy="${round3(y2)}" r="${r}" fill="${fill}"${attrs}/>`;
+var label = (x2, y2, content, anchor2 = "middle", attrs = "", color3 = fg) => `<text x="${round3(x2)}" y="${round3(y2)}" text-anchor="${anchor2}" dominant-baseline="middle" fill="${color3}"${attrs}>${htmlEscape(content)}</text>`;
+var measure = (s2, font) => Math.ceil(textWidth(s2) * font / 12);
+var widest = (values5, font) => maxOf(
+  values5.map((v) => measure(v, font)),
+  0
+);
+var axisLine = "var(--viz-axis)";
+var axisLabel = "var(--viz-label)";
+var tick2 = (x2, y2, content, anchor2 = "middle") => label(x2, y2, content, anchor2, ' data-viz-tick="" style="font-size:inherit"', axisLabel);
+var title = (x2, y2, content, anchor2 = "start") => content ? label(
+  x2,
+  y2,
+  content,
+  anchor2,
+  ' data-viz-axis-label="" style="font-size:inherit" font-weight="600"',
+  axisLabel
+) : "";
+var labelFor = (s2, m, spec2, format12) => {
+  const { d } = s2;
+  if (d.valueLabel !== void 0) return d.valueLabel;
+  if (m.type.startsWith("variance") || m.type.startsWith("waterfall") && (d.role ?? "delta") === "delta")
+    return formatFinanceDelta(d.y, format12);
+  const value4 = formatFinanceValue(s2.value, format12);
+  if (m.type.startsWith("bullet"))
+    return `${value4} (${formatFinanceDelta(d.y - (d.target ?? 0), format12)})`;
+  if (spec2.directLabels === "label") return d.label;
+  if (spec2.directLabels === "both" || m.type === "slope") return `${d.label} (${value4})`;
+  return value4;
+};
+var paneList = (spec2, pos, broadcast2) => {
+  const panes = [...spec2.subPanes ?? []];
+  if (spec2.marks.some((m) => m.showVolume) && !panes.some((p) => p.type === "volume"))
+    panes.push({ type: "volume" });
+  return panes.map((m, i) => {
+    const layers = layersFor(spec2, pos, [m], i);
+    return {
+      m,
+      layers,
+      axis: valueAxis(spec2, layers, false, true),
+      height: m.height ?? (broadcast2 ? clamp5(Math.floor(225 / panes.length), 60, 88) : 100)
+    };
+  });
+};
+var eventLabels = (layers, x2, left2, right2, font) => {
+  const badges2 = /* @__PURE__ */ new Map();
+  const ends = [];
+  const events = layers.flatMap((l) => l.m.type === "event" ? l.samples : []).sort((a2, b) => a2.x - b.x);
+  for (const s2 of events) {
+    const text5 = s2.d.badge ?? s2.d.label;
+    const width3 = measure(text5, font) + 16;
+    const center2 = clamp5(x2(s2.x), left2 + width3 / 2, right2 - width3 / 2);
+    const slot = ends.findIndex((end4) => end4 + 4 <= center2 - width3 / 2);
+    const row = slot < 0 ? ends.length : slot;
+    ends[row] = center2 + width3 / 2;
+    badges2.set(s2, { x: center2, row, width: width3, text: text5 });
+  }
+  return { badges: badges2, height: ends.length * (font + 12) };
+};
+var layout = (spec2, pos, layers) => {
+  const flipped = spec2.marks.some(horizontal);
+  const spark = spec2.marks.some((m) => m.type === "sparkline");
+  const matrix = spec2.marks.some((m) => m.type === "heatmap");
+  const tree2 = spec2.marks.some((m) => m.type === "treemap");
+  const broadcast2 = spec2.presentation === "slide" || spec2.presentation === "stream";
+  const font = broadcast2 ? 15 : 12;
+  const stroke = broadcast2 ? 2.75 : 2.1;
+  const primary = valueAxis(
+    spec2,
+    layers.filter((l) => l.m.axis !== "right")
+  );
+  const secondary = spec2.yRight || layers.some((l) => l.m.axis === "right") ? valueAxis(
+    spec2,
+    layers.filter((l) => l.m.axis === "right"),
+    true
+  ) : void 0;
+  const position = positionAxis(spec2, layers, pos, flipped);
+  const panes = paneList(spec2, pos, broadcast2);
+  const rowNames = [...new Set(spec2.data.map((d) => d.row ?? d.label))];
+  const yTitle = [spec2.yLabel, spec2.yUnit ?? (flipped ? void 0 : spec2.unit)].filter(Boolean).join(" \xB7 ");
+  const rTitle = [spec2.yRight?.label, spec2.yRight?.unit].filter(Boolean).join(" \xB7 ");
+  const xTitle = [spec2.xLabel, spec2.xUnit ?? (flipped ? spec2.unit : void 0)].filter(Boolean).join(" \xB7 ");
+  const span3 = (axis2) => widest(
+    axis2.ticks.map((t) => t.label),
+    font
+  );
+  const yTicks = flipped ? span3(position) : matrix ? widest(rowNames, font) : tree2 || spark ? 0 : span3(primary);
+  const left2 = Math.max(yTicks, ...panes.map((p) => span3(p.axis))) + 16;
+  const captions = layers.flatMap((l) => {
+    if (l.m.type === "event") return l.samples.map((s2) => s2.d.badge ?? s2.d.label);
+    if (l.m.type.startsWith("bullet") || l.m.type.startsWith("waterfall") || l.m.type.startsWith("variance"))
+      return l.samples.map((s2) => labelFor(s2, l.m, spec2, primary.format));
+    if (rule2(l.m) && l.m.label) return [l.m.label];
+    return [];
+  });
+  const directWidth = widest(captions, font) + 20;
+  const bulletLabels = spec2.directLabels !== false && layers.some((l) => l.m.type === "bulletX");
+  const marginRight = (secondary ? span3(secondary) + 18 : 16) + (bulletLabels ? directWidth : 0);
+  const cellWidth = matrix ? Math.max(
+    span3(position),
+    widest(
+      spec2.data.map((d) => formatFinanceValue(d.y, spec2.format)),
+      font
+    )
+  ) + 16 : 0;
+  const columns = cellWidth || (!flipped && captions.length && !layers.some((l) => rule2(l.m) || l.m.type === "event") ? directWidth : 0);
+  const minimum = Math.max(
+    160,
+    columns * pos.keys.length,
+    span3(flipped ? primary : position) + 12,
+    measure(yTitle + rTitle, font) + 30,
+    measure(xTitle, font) + 12,
+    directWidth,
+    ...panes.map((p) => measure(nameOf(p.m), font))
+  );
+  const requestedWidth = Math.ceil(
+    Math.max(spec2.width ?? (broadcast2 ? 960 : spark ? 380 : 720), minimum + left2 + marginRight)
+  );
+  const placeEvents = (edge) => eventLabels(layers, (v) => left2 + position.ratio(v) * (edge - left2), left2, edge, font);
+  const packed = placeEvents(requestedWidth - marginRight);
+  const header = yTitle || rTitle || spark || tree2 ? font + 14 : 0;
+  const top2 = 14 + (matrix ? font + 6 : 0) + header + packed.height + (captions.length && !flipped && !packed.height ? font + 5 : 0);
+  const bottomSpace = ((spark || tree2 || matrix) && !panes.length ? 12 : font + 20) + (xTitle ? font + 8 : 0) + (captions.length && !flipped ? font + 5 : 0);
+  const paneHeight = panes.reduce((n, p) => n + p.height + font + 22, 0);
+  const ratio = spec2.aspectRatio === "4:3" ? 4 / 3 : spec2.aspectRatio === "16:10" ? 1.6 : broadcast2 || spec2.aspectRatio === "16:9" ? 16 / 9 : 0;
+  const minPlot = flipped ? Math.max(120, pos.keys.length * (font + 22)) : matrix ? Math.max(60, rowNames.length * (font + 22)) : spark ? 64 : 120;
+  const minHeight = minPlot + top2 + bottomSpace + paneHeight;
+  const width3 = ratio && !spec2.height ? Math.max(requestedWidth, Math.ceil(minHeight * ratio)) : requestedWidth;
+  const right2 = width3 - marginRight;
+  const mapX = (v) => left2 + position.ratio(v) * (right2 - left2);
+  const events = width3 === requestedWidth ? packed : placeEvents(right2);
+  const height = Math.ceil(
+    Math.max(
+      spec2.height ?? (ratio ? width3 / ratio : spark ? 140 : matrix ? 0 : 360 + paneHeight),
+      minHeight
+    )
+  );
+  const bottom2 = height - bottomSpace - paneHeight;
+  const positionAt = flipped ? (v) => top2 + position.ratio(v) * (bottom2 - top2) : mapX;
+  const gaps = pos.keys.slice(1).map((v, i) => Math.abs(positionAt(v) - positionAt(pos.keys[i])));
+  const slot = minOf2(gaps, flipped ? bottom2 - top2 : right2 - left2);
+  return {
+    font,
+    stroke,
+    primary,
+    secondary,
+    position,
+    panes,
+    left: left2,
+    right: right2,
+    top: top2,
+    bottom: bottom2,
+    height,
+    width: width3,
+    slot,
+    yTitle,
+    rTitle,
+    xTitle,
+    flipped,
+    positionAt,
+    spark,
+    tree: tree2,
+    matrix,
+    events,
+    rowNames,
+    broadcast: broadcast2
+  };
+};
+var mapValue = (box, frame2, n) => {
+  const ratio = frame2.axis.ratio(n);
+  return box.flipped ? box.left + ratio * (box.right - box.left) : frame2.bottom - ratio * (frame2.bottom - frame2.top);
+};
+var axisMarkup = (b, frame2, rightSide = false) => {
+  const { left: left2, right: right2, font, flipped } = b;
+  const { top: top2, bottom: bottom2, axis: axis2 } = frame2;
+  const parts2 = [];
+  const edge = rightSide ? right2 : left2;
+  const yAxis = flipped ? b.position : axis2;
+  const y2 = flipped ? b.positionAt : (v) => mapValue(b, frame2, v);
+  let previous = Infinity;
+  for (const t of yAxis.ticks) {
+    const pos = y2(t.v);
+    if (Math.abs(previous - pos) < font + 4) continue;
+    if (!flipped && !rightSide)
+      parts2.push(line3(left2, pos, right2, pos, grid2, 1, ' data-viz-grid=""'));
+    parts2.push(tick2(edge + (rightSide ? 9 : -9), pos, t.label, rightSide ? "start" : "end"));
+    previous = pos;
+  }
+  parts2.push(line3(edge, top2, edge, bottom2, axisLine, 1, ' data-viz-axis=""'));
+  if (flipped)
+    for (const t of axis2.ticks) {
+      const pos = mapValue(b, frame2, t.v);
+      parts2.push(line3(pos, top2, pos, bottom2, grid2, 1, ' data-viz-grid=""'));
+    }
+  if (!rightSide && axis2.low <= 0 && axis2.high >= 0) {
+    const at2 = mapValue(b, frame2, 0);
+    parts2.push(
+      flipped ? line3(at2, top2, at2, bottom2, axisLine, 1.25) : line3(left2, at2, right2, at2, axisLine, 1.25)
+    );
+  }
+  return `<g data-pb-axis="${rightSide ? "right" : "left"}">${parts2.join("")}</g>`;
+};
+var horizontalAxis = (b, bottom2) => {
+  const { left: left2, right: right2, font, flipped, primary, position } = b;
+  const frame2 = { ...b, axis: primary };
+  const axis2 = flipped ? primary : position;
+  const labels2 = [];
+  let end4 = left2 - 10;
+  for (const t of axis2.ticks) {
+    const x2 = flipped ? mapValue(b, frame2, t.v) : b.positionAt(t.v);
+    const half = measure(t.label, font) * 0.43;
+    const center2 = clamp5(x2, left2 + half, right2 - half);
+    if (center2 - half < end4 + 4) continue;
+    labels2.push(tick2(center2, bottom2 + font + 6, t.label));
+    end4 = center2 + half;
+  }
+  return `<g data-pb-axis="x">${line3(left2, bottom2, right2, bottom2, axisLine, 1, ' data-viz-axis=""')}${labels2.join("")}</g>`;
+};
+var stepAttr = (step3) => step3 === void 0 ? "" : ` data-pb-step="${step3}"`;
+var revealSteps = (spec2) => {
+  const steps = spec2.steps;
+  const result4 = /* @__PURE__ */ new Map();
+  if (!steps?.some((s2) => s2.datumCount !== void 0)) return result4;
+  let cursor = 0;
+  for (const [i, step3] of steps.entries()) {
+    const count3 = i === steps.length - 1 ? spec2.data.length : step3.datumCount ?? cursor;
+    while (cursor < Math.min(count3, spec2.data.length)) result4.set(spec2.data[cursor++], i + 1);
+  }
+  return result4;
+};
+var shapeContext = (scene, layer12, frame2) => {
+  const { b, anim, points, spec: spec2 } = scene;
+  const { m, samples, key: key6 } = layer12;
+  const { top: top2, bottom: bottom2, axis: axis2 } = frame2;
+  const { left: left2, right: right2, flipped } = b;
+  const grouped2 = m.type === "bar" || m.type === "barX" || m.type.startsWith("bullet") || m.type.startsWith("variance");
+  const span3 = b.slot * 0.76 / (grouped2 ? layer12.count : 1);
+  const w = Math.max(0.2, Math.min(span3 * 0.88, flipped ? 32 : 72));
+  const position = (s2) => b.positionAt(s2.x) + (grouped2 ? (layer12.order - (layer12.count - 1) / 2) * span3 : 0);
+  const value4 = (n) => mapValue(b, frame2, n);
+  const x2 = (s2) => flipped ? value4(s2.value) : position(s2);
+  const y2 = (s2) => flipped ? position(s2) : value4(s2.value);
+  const record2 = (s2, cx, cy) => {
+    if (!scene.interactive) return;
+    for (const d of s2.members ?? [s2.d]) {
+      if (!points.has(d)) points.set(d, { x: cx, y: cy, key: key6 });
+    }
+  };
+  const datumAttrs = (s2) => scene.interactive ? ` data-viz-id="${htmlEscape(s2.d.id)}"${stepAttr(scene.steps.get(s2.d))}` : "";
+  if (!b.matrix && !b.tree)
+    for (const s2 of samples) record2(s2, x2(s2), m.type === "event" ? top2 : y2(s2));
+  const rise = (i, negative2) => anim(flipped ? "rise-x" : "rise-y", i, negative2);
+  const block = (pos, from, to, half, fill, attrs = "") => flipped ? rect2(value4(from), pos - half, value4(to), pos + half, fill, attrs) : rect2(pos - half, value4(from), pos + half, value4(to), fill, attrs);
+  return {
+    ...scene,
+    ...layer12,
+    top: top2,
+    bottom: bottom2,
+    axis: axis2,
+    left: left2,
+    right: right2,
+    flipped,
+    w,
+    position,
+    value: value4,
+    x: x2,
+    y: y2,
+    record: record2,
+    datumAttrs,
+    rise,
+    block,
+    format: axis2.format,
+    spec: spec2
+  };
+};
+var direct = (c3, x2, y2, text5, i, callout = false) => {
+  const { b, labels: labels2, top: top2, bottom: bottom2, left: left2, right: right2, anim } = c3;
+  const half = measure(text5, b.font) / 2 + 3;
+  if (half * 2 > right2 - left2) return "";
+  const cx = clamp5(x2, left2 + half, right2 - half);
+  const cy = clamp5(y2, top2 + b.font / 2 + 1, bottom2 - b.font / 2 - 1);
+  if (labels2.some((l) => Math.abs(cx - l.x) < l.half + half && Math.abs(cy - l.y) < b.font + 5))
+    return "";
+  labels2.push({ x: cx, y: cy, half });
+  return label(
+    cx,
+    cy,
+    text5,
+    "middle",
+    ` data-viz-${callout ? "annotation" : "value"}="" font-weight="600" paint-order="stroke" stroke="${bg}" stroke-width="3"${callout ? "" : stepAttr(c3.steps.get(c3.samples[i].d))}${anim("label", i)}`
+  );
+};
+var directValues = (c3) => {
+  const { m, samples, spec: spec2, b, flipped, x: x2, y: y2, format: format12 } = c3;
+  const financial = ["waterfall", "bullet", "variance"].some((type) => m.type.startsWith(type));
+  const legacy = !financeTypes.has(m.type) && !rule2(m);
+  if (!legacy && !financial || spec2.directLabels === false || !financial && !spec2.directLabels && samples.length > 12)
+    return "";
+  return samples.map((s2, i) => {
+    if (m.type === "slope" && i && i !== samples.length - 1) return "";
+    const text5 = labelFor(s2, m, spec2, format12);
+    if (m.type === "bulletX")
+      return label(
+        b.right + 10,
+        y2(s2),
+        text5,
+        "start",
+        ' data-viz-value="" font-weight="600"' + c3.datumAttrs(s2) + c3.anim("label", i)
+      );
+    if (m.type === "bullet")
+      return label(
+        x2(s2),
+        c3.top - b.font - 2,
+        text5,
+        "middle",
+        ' data-viz-value="" font-weight="600"' + c3.datumAttrs(s2) + c3.anim("label", i)
+      );
+    const dir2 = s2.value < (s2.start ?? 0) ? -1 : 1;
+    return direct(
+      c3,
+      x2(s2) + (flipped ? dir2 * (measure(text5, b.font) / 2 + 8) : 0),
+      y2(s2) - (flipped ? 0 : dir2 * (b.font + 2)),
+      text5,
+      i
+    );
+  }).join("");
+};
+var sections = (c3, draw) => {
+  if (!c3.steps.size) return draw(c3.samples);
+  const parts2 = [];
+  let start = 0;
+  for (const [i, s2] of c3.samples.entries()) {
+    const step3 = c3.steps.get(s2.d);
+    const next2 = c3.samples[i + 1];
+    if (next2 && c3.steps.get(next2.d) === step3) continue;
+    parts2.push(`<g${stepAttr(step3)}>${draw(c3.samples.slice(Math.max(0, start - 1), i + 1))}</g>`);
+    start = i + 1;
+  }
+  return parts2.join("");
+};
+var curve = (c3, read4, color3 = c3.color, dash = c3.dash, width3 = c3.b.stroke) => sections(c3, (samples) => {
+  const { anim, m, x: x2, value: value4 } = c3;
+  const parts2 = [];
+  for (const s2 of samples) {
+    const v = read4(s2);
+    if (typeof v !== "number") continue;
+    const cx = round3(x2(s2)), cy = round3(value4(v));
+    if (!parts2.length) parts2.push(`M${cx},${cy}`);
+    else if (m.type === "step")
+      parts2.push(m.curve === "step-before" ? `V${cy}H${cx}` : `H${cx}V${cy}`);
+    else parts2.push(`L${cx},${cy}`);
+  }
+  if (!parts2.length) return "";
+  if (parts2.length === 1) parts2.push("h0.01");
+  return `<path d="${parts2.join("")}" fill="none" stroke="${color3}" stroke-width="${width3}" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${dash}"${anim(dash === "none" ? "draw" : "reveal")}/>`;
+});
+var envelope = (c3, lo, hi, opacity2, color3 = c3.color, stroke = "none") => sections(c3, (samples) => {
+  const upper = [], lower2 = [];
+  for (const s2 of samples) {
+    const a2 = lo(s2), b = hi(s2);
+    if (a2 === void 0 || b === void 0) continue;
+    const x2 = round3(c3.x(s2));
+    upper.push(`${x2},${round3(c3.value(b))}`);
+    lower2.push(`${x2},${round3(c3.value(a2))}`);
+  }
+  return upper.length ? `<path d="M${upper.join("L")}L${lower2.reverse().join("L")}Z" fill="${color3}" fill-opacity="${opacity2.toFixed(2)}" stroke="${stroke}" stroke-width="1"${c3.anim("reveal")}/>` : "";
+});
+var end3 = (s2) => s2.value;
+var curves2 = (c3) => {
+  const { m, b, color: color3, anim, samples, x: x2, y: y2, value: value4, left: left2, right: right2, format: format12 } = c3;
+  const { type } = m;
+  if (type === "bollinger")
+    return envelope(
+      c3,
+      (s2) => s2.lower,
+      (s2) => s2.upper,
+      0.14
+    ) + curve(c3, (s2) => s2.upper, color3, c3.dash, 1.5) + curve(c3, end3) + curve(c3, (s2) => s2.lower, color3, c3.dash, 1.5);
+  if (type === "fan")
+    return percentiles.map(
+      ([a2, z, opacity2]) => envelope(
+        c3,
+        (s2) => s2.d[a2],
+        (s2) => s2.d[z],
+        opacity2
+      )
+    ).join("") + curve(c3, end3, color3, "none", b.stroke + 0.6);
+  if (band2(m))
+    return envelope(c3, (s2) => s2.start, end3, 0.2) + (m.annotate === false ? "" : curve(c3, (s2) => s2.d.p50 ?? ((s2.start ?? s2.value) + s2.value) / 2, color3, "6 3"));
+  if (type.startsWith("stackedArea")) return envelope(c3, (s2) => s2.start, end3, 0.86, color3, bg);
+  if (type === "area") return envelope(c3, () => 0, end3, 0.32) + curve(c3, end3);
+  if (type === "sparkline") {
+    const first2 = samples[0], last2 = samples.at(-1);
+    if (!first2 || !last2) return "";
+    const values5 = samples.map(end3);
+    const text5 = `${formatFinanceValue(last2.value, format12)}   ${formatFinanceDelta(last2.value - first2.value, format12)}`;
+    const indices = /* @__PURE__ */ new Set([
+      values5.indexOf(minOf2(values5)),
+      values5.indexOf(maxOf(values5)),
+      samples.length - 1
+    ]);
+    const marks2 = [...indices].map(
+      (i) => dot2(
+        x2(samples[i]),
+        y2(samples[i]),
+        i === samples.length - 1 ? 4 : 2.75,
+        color3,
+        anim("fade", i)
+      )
+    ).join("");
+    const baseline = m.baseline === void 0 ? "" : line3(
+      left2,
+      value4(m.baseline),
+      right2,
+      value4(m.baseline),
+      axisLine,
+      1,
+      ' stroke-dasharray="4 3"'
+    );
+    return label(left2, 15, text5, "start", ' data-viz-tick="" font-weight="600"' + anim("label")) + envelope(c3, () => c3.axis.low, end3, 0.12) + baseline + curve(c3, end3) + marks2;
+  }
+  if (type === "rsi")
+    return rect2(left2, value4(70), right2, value4(30), track2, ' fill-opacity="0.6"') + [30, 70].map((n) => line3(left2, value4(n), right2, value4(n), axisLine, 1, ' stroke-dasharray="4 3"')).join("") + curve(c3, end3);
+  if (type === "macd")
+    return samples.map(
+      (s2, i) => typeof s2.histogram === "number" ? c3.block(
+        x2(s2),
+        0,
+        s2.histogram,
+        c3.w / 2,
+        direction(s2.histogram),
+        c3.datumAttrs(s2) + c3.rise(i, s2.histogram < 0)
+      ) : ""
+    ).join("") + line3(left2, value4(0), right2, value4(0), axisLine) + curve(c3, end3) + curve(c3, (s2) => s2.signal, palette2(1), "6 3");
+  if (type === "drawdown")
+    return envelope(c3, end3, () => 0, 1, "var(--viz-down-soft)") + curve(c3, end3, down);
+  if (overlayDash.has(type)) return curve(c3, end3);
+  const dots = samples.length > 32 && m.radius === void 0 ? "" : samples.map((s2, i) => dot2(x2(s2), y2(s2), m.radius ?? 3, color3, c3.datumAttrs(s2) + anim("fade", i))).join("");
+  return curve(c3, end3) + dots;
+};
+var candles = (c3) => c3.samples.map((s2, i) => {
+  const { open: open3, high, low, close: close3 } = s2.bar;
+  const x2 = c3.x(s2), y2 = c3.value;
+  const half = Math.min(16, c3.w / 2);
+  const color3 = direction(close3 - open3);
+  const stem = line3(x2, y2(high), x2, y2(low), color3, 1.35);
+  const ticks2 = line3(x2 - half, y2(open3), x2, y2(open3), color3, 1.8) + line3(x2, y2(close3), x2 + half, y2(close3), color3, 1.8);
+  const top2 = Math.min(y2(open3), y2(close3));
+  const body = rect2(
+    x2 - half,
+    top2,
+    x2 + half,
+    Math.max(top2 + 1.5, y2(open3), y2(close3)),
+    close3 > open3 ? "var(--viz-up-soft)" : color3,
+    ` stroke="${color3}" stroke-width="1.5"`
+  );
+  return `<g${c3.datumAttrs(s2)}${c3.rise(i, close3 < open3)}>${stem}${c3.m.type === "ohlc" ? ticks2 : body}</g>`;
+}).join("");
+var patternFor = (c3, negative2) => {
+  const style = negative2 ? "lattice" : c3.m.dither;
+  if (!style) return "";
+  const id3 = `${c3.id}-${c3.key}-${style}`;
+  c3.defs.push(svgDitherPattern({ id: id3, style, ink: bg, density: c3.m.ditherDensity ?? 0.28 }));
+  return `url(#${id3})`;
+};
+var barMarks = (c3) => {
+  const { m, flipped, position, value: value4, block, w, rise, samples } = c3;
+  const waterfall = m.type.startsWith("waterfall");
+  const signed = waterfall || m.type.startsWith("variance");
+  const pattern2 = patternFor(c3, signed);
+  const half = w / 2;
+  const links = [];
+  const bars = samples.map((s2, i) => {
+    const pos = position(s2);
+    const previous = samples[i - 1];
+    if (waterfall && previous) {
+      const a2 = position(previous) + half, z = pos - half;
+      const level = value4(previous.value);
+      const dashed = ' stroke-dasharray="3 3"' + stepAttr(c3.steps.get(s2.d));
+      links.push(
+        flipped ? line3(level, a2, level, z, axisLine, 1, dashed) : line3(a2, level, z, level, axisLine, 1, dashed)
+      );
+    }
+    const role = s2.d.role ?? "delta";
+    const anchor2 = waterfall && role !== "delta";
+    const color3 = anchor2 ? role === "total" ? "var(--primary)" : fg : signed ? direction(s2.d.y) : m.type === "volume" && s2.d.close !== void 0 && s2.d.open !== void 0 ? s2.d.close >= s2.d.open ? up : down : c3.color;
+    const attrs = stacking(m) ? ` stroke="${bg}" stroke-width="1"` : "";
+    const bar2 = block(pos, s2.start ?? 0, s2.value, half, color3, attrs);
+    const texture = pattern2 && (!signed || !anchor2 && s2.d.y < 0) ? block(
+      pos,
+      s2.start ?? 0,
+      s2.value,
+      half,
+      pattern2,
+      ` data-dither="${signed ? "lattice" : m.dither}" fill-opacity="0.55"`
+    ) : "";
+    return `<g${c3.datumAttrs(s2)}${rise(i, s2.value < (s2.start ?? 0))}>${bar2}${texture}</g>`;
+  }).join("");
+  return links.join("") + bars;
+};
+var bullets = (c3) => c3.samples.map((s2, i) => {
+  const { position, value: value4, block, w, flipped } = c3;
+  const pos = position(s2), target = value4(s2.d.target ?? 0);
+  const ranges = [...s2.d.ranges ?? []].sort((a2, b) => Math.abs(b) - Math.abs(a2));
+  const bands = ranges.map(
+    (v, j) => block(
+      pos,
+      0,
+      v,
+      w / 2,
+      j % 2 ? grid2 : track2,
+      ` fill-opacity="${0.48 + 0.5 * (j + 1) / ranges.length}"`
+    )
+  ).join("");
+  const actual = block(pos, 0, s2.value, w * 0.22, c3.color, c3.rise(i, s2.value < 0));
+  const marker = flipped ? line3(target, pos - w * 0.45, target, pos + w * 0.45, fg, 2.5) : line3(pos - w * 0.45, target, pos + w * 0.45, target, fg, 2.5);
+  return `<g${c3.datumAttrs(s2)}>${bands}${actual}${marker}</g>`;
+}).join("");
+var histogramBars = (c3) => c3.samples.map((s2, i) => {
+  const { x0: x02, x1: x12 } = s2.bin;
+  const a2 = x02 === x12 ? c3.x(s2) - c3.w / 2 : c3.b.positionAt(x02);
+  const z = x02 === x12 ? c3.x(s2) + c3.w / 2 : c3.b.positionAt(x12);
+  const pad5 = Math.min(0.75, (z - a2) / 6);
+  return rect2(a2 + pad5, c3.value(0), z - pad5, c3.y(s2), c3.color, c3.rise(i, false));
+}).join("");
+var boxes = (c3) => c3.samples.map((s2, i) => {
+  const { min: min10, q1, median: median2, q3, max: max9, outliers } = s2.stats;
+  const { value: y2, color: color3, anim } = c3;
+  const x2 = c3.x(s2), half = Math.min(34, c3.w / 2);
+  const whiskers = line3(x2, y2(min10), x2, y2(q1), color3, 1.5) + line3(x2, y2(q3), x2, y2(max9), color3, 1.5) + [min10, max9].map((n) => line3(x2 - half / 2, y2(n), x2 + half / 2, y2(n), color3, 1.5)).join("");
+  const box = rect2(
+    x2 - half,
+    y2(q3),
+    x2 + half,
+    y2(q1),
+    "var(--viz-up-soft)",
+    ` fill-opacity="0.22" stroke="${color3}" stroke-width="1.5"`
+  );
+  const mid2 = line3(x2 - half, y2(median2), x2 + half, y2(median2), fg, 2.75);
+  const points = outliers.map((v) => dot2(x2, y2(v), 3.25, bg, ` stroke="${color3}" stroke-width="1.5"`)).join("");
+  return `<g${c3.datumAttrs(s2)}${anim("fade", i)}>${whiskers}${box}${mid2}${points}</g>`;
+}).join("");
+var badges = (c3) => {
+  const stems = [];
+  const pills = c3.samples.map((s2, i) => {
+    const badge = c3.b.events.badges.get(s2);
+    const x2 = c3.x(s2), half = badge.width / 2, h = c3.b.font + 8;
+    const y2 = c3.top - 6 - h / 2 - badge.row * (h + 4);
+    stems.push(
+      line3(
+        x2,
+        y2 + h / 2,
+        x2,
+        c3.bottom,
+        annotation,
+        1,
+        ' stroke-dasharray="2 2"' + stepAttr(c3.steps.get(s2.d))
+      )
+    );
+    const pill = rect2(
+      badge.x - half,
+      y2 - h / 2,
+      badge.x + half,
+      y2 + h / 2,
+      bg,
+      ` rx="${h / 2}" stroke="${annotation}"`
+    );
+    return `<g${c3.datumAttrs(s2)}${c3.anim("fade", i)}>${pill}${label(badge.x, y2, badge.text, "middle", "", annotation)}</g>`;
+  }).join("");
+  return stems.join("") + pills;
+};
+var reference = (c3) => {
+  const { m, top: top2, bottom: bottom2, left: left2, right: right2, color: color3, b } = c3;
+  const vertical = m.type.endsWith("X");
+  const coord = vertical && !c3.flipped ? b.positionAt : c3.value;
+  const [lo, hi] = m.range ?? [m.value ?? 0, m.value ?? 0];
+  const a2 = coord(lo), z = coord(hi);
+  const pattern2 = patternFor(c3, false);
+  const attrs = ' stroke-dasharray="4 3"' + c3.anim("reveal");
+  const area2 = ` fill-opacity="${pattern2 ? 0.45 : 0.14}"${c3.anim("reveal")}`;
+  const shape = m.type.startsWith("band") ? vertical ? rect2(a2, top2, z, bottom2, pattern2 || color3, area2) : rect2(left2, a2, right2, z, pattern2 || color3, area2) : vertical ? line3(a2, top2, a2, bottom2, color3, 1.5, attrs) : line3(left2, a2, right2, a2, color3, 1.5, attrs);
+  if (!m.label || m.annotate === false) return shape;
+  const center2 = (a2 + z) / 2;
+  const textX2 = vertical ? center2 : right2 - measure(m.label, b.font) / 2 - 7;
+  const textY2 = vertical ? top2 + b.font : center2;
+  const callout = direct(c3, textX2, textY2, m.label, 0, true) || direct(c3, textX2, textY2 + b.font + 7, m.label, 0, true);
+  return shape + callout;
+};
+var samplesAsDots = (c3) => {
+  const { m, value: value4, color: color3, samples } = c3;
+  const weights = samples.flatMap((s2) => s2.d.size === void 0 ? [] : [Math.sqrt(s2.d.size)]);
+  const min10 = minOf2(weights), max9 = maxOf(weights);
+  return samples.map((s2, i) => {
+    const cx = c3.x(s2), cy = c3.y(s2);
+    const radius2 = s2.d.size === void 0 ? m.radius ?? 4 : min10 === max9 ? 9 : 4 + 10 * (Math.sqrt(s2.d.size) - min10) / (max9 - min10);
+    const start = value4(s2.start ?? 0);
+    const range7 = m.type.startsWith("range");
+    const stem = interval(m) || m.type.startsWith("lollipop") ? c3.flipped ? line3(start, cy, cx, cy, color3, range7 ? 7 : 2, c3.rise(i, cx < start)) : line3(cx, start, cx, cy, color3, range7 ? 7 : 2, c3.rise(i, cy > start)) : "";
+    if (range7) return `<g${c3.datumAttrs(s2)}>${stem}</g>`;
+    const hollow = m.type.startsWith("dumbbell") ? dot2(
+      c3.flipped ? start : cx,
+      c3.flipped ? cy : start,
+      radius2,
+      bg,
+      ` stroke="${color3}" stroke-width="2"${c3.anim("fade", i)}`
+    ) : "";
+    return `<g${c3.datumAttrs(s2)}>${stem}${hollow}${dot2(cx, cy, radius2, color3, c3.anim("fade", i))}</g>`;
+  }).join("");
+};
+var tone = (value4, extent4) => {
+  if (!value4) return { fill: track2, ink: fg };
+  const deep = Math.abs(value4) >= extent4 * 0.55;
+  return {
+    fill: deep ? direction(value4) : value4 > 0 ? "var(--viz-up-soft)" : "var(--viz-down-soft)",
+    // The token solver checks the directional ink against its own tint in every theme.
+    ink: deep ? bg : direction(value4)
+  };
+};
+var heatmap = (c3) => {
+  const { b, samples, top: top2, bottom: bottom2, left: left2 } = c3;
+  const row = new Map(b.rowNames.map((name, i) => [name, i]));
+  const h = (bottom2 - top2) / Math.max(row.size, 1);
+  const values5 = samples.map(end3);
+  const min10 = minOf2(values5), max9 = maxOf(values5);
+  const extent4 = Math.max(Math.abs(min10), Math.abs(max9));
+  const sequential = c3.m.scale === "sequential";
+  const columns = b.position.ticks.map((t) => tick2(b.positionAt(t.v), top2 - b.font, t.label)).join("");
+  const headers = b.rowNames.map((name, i) => tick2(left2 - 8, top2 + (i + 0.5) * h, name, "end")).join("");
+  const cells = samples.map((s2, i) => {
+    const x2 = c3.x(s2), y2 = top2 + ((row.get(s2.d.row ?? s2.d.label) ?? 0) + 0.5) * h;
+    const level = max9 === min10 ? 3 : Math.round((s2.value - min10) / (max9 - min10) * 4) + 1;
+    const { fill, ink } = sequential ? { fill: `var(--seq-${level})`, ink: level >= 4 ? bg : fg } : tone(s2.value, extent4);
+    c3.record(s2, x2, y2);
+    const shape = rect2(
+      x2 - b.slot / 2 + 1,
+      y2 - h / 2 + 1,
+      x2 + b.slot / 2 - 1,
+      y2 + h / 2 - 1,
+      fill,
+      ' rx="2"'
+    );
+    const contrast2 = sequential ? ` style="fill:contrast-color(${fill})"` : "";
+    const text5 = label(
+      x2,
+      y2,
+      formatFinanceValue(s2.value, c3.spec.format),
+      "middle",
+      ' font-weight="600"' + contrast2,
+      ink
+    );
+    return `<g${c3.datumAttrs(s2)}${c3.anim("fade", i)}>${shape}${text5}</g>`;
+  }).join("");
+  return columns + headers + cells;
+};
+var treemap = (c3) => {
+  const { samples, b, left: left2, right: right2, top: top2, bottom: bottom2, anim } = c3;
+  const weight = (s2) => s2.d.size ?? Math.abs(s2.value);
+  const groups = [...groupBy3(samples, (s2) => s2.d.group ?? "")].map(([group5, rows]) => ({
+    datum: rows,
+    group: group5,
+    value: rows.reduce((total2, s2) => total2 + weight(s2), 0)
+  }));
+  const max9 = maxOf(samples.map((s2) => Math.abs(s2.d.change ?? s2.value)));
+  const textFormat = c3.spec.format ?? percent;
+  let index3 = 0;
+  const tiles = squarifyTreemap(groups, left2, top2, right2 - left2, bottom2 - top2).map((group5) => {
+    const { width: width3, height, x: x2, y: y2 } = group5;
+    const header = group5.group && measure(group5.group, b.font) + 10 < width3 && height > b.font * 3 ? b.font + 10 : 0;
+    const heading2 = header ? title(x2 + 5, y2 + header / 2, group5.group ?? "") : "";
+    const items = group5.datum.map((datum2) => ({ datum: datum2, value: weight(datum2) }));
+    return heading2 + squarifyTreemap(items, x2, y2 + header, width3, height - header).map((tile) => {
+      const { datum: s2, width: w, height: h } = tile;
+      const cx = tile.x + w / 2, cy = tile.y + h / 2;
+      const change = s2.d.change ?? s2.value;
+      const text5 = formatFinanceDelta(change, textFormat);
+      const { fill, ink } = tone(change, max9);
+      c3.record(s2, cx, cy);
+      const pad5 = Math.min(1.5, w / 4, h / 4);
+      const shape = rect2(
+        tile.x + pad5,
+        tile.y + pad5,
+        tile.x + w - pad5,
+        tile.y + h - pad5,
+        fill,
+        ` stroke="${direction(change)}" stroke-width="1"`
+      );
+      const fits = widest([s2.d.label, text5], b.font) + 14 < w && h > b.font * 2 + 20;
+      const caption = fits ? label(cx, cy - b.font * 0.7, s2.d.label, "middle", ' font-weight="600"', ink) + label(cx, cy + b.font * 0.7, text5, "middle", "", ink) : "";
+      return `<g${c3.datumAttrs(s2)}${anim("fade", index3++)}>${shape}${caption}</g>`;
+    }).join("");
+  }).join("");
+  const total = groups.reduce((n, g) => n + g.value, 0);
+  return tick2(left2, 15, `Total weight  ${formatFinanceValue(total, compact2)}`, "start") + tiles;
+};
+var shapes2 = (c3) => {
+  const { m } = c3;
+  if (rule2(m)) return reference(c3);
+  if (isCandle(m)) return candles(c3);
+  if (m.type === "event") return badges(c3);
+  if (m.type === "treemap") return treemap(c3);
+  if (m.type === "heatmap") return heatmap(c3);
+  if (m.type === "histogram") return histogramBars(c3);
+  if (m.type === "boxplot") return boxes(c3);
+  if (m.type.startsWith("bullet")) return bullets(c3);
+  if (interval(m) || m.type.startsWith("lollipop") || ["scatter", "dot", "dotX"].includes(m.type))
+    return samplesAsDots(c3);
+  if (zeroBased(m) && !oscillator(m) && m.type !== "area" && !m.type.startsWith("stackedArea"))
+    return barMarks(c3);
+  return curves2(c3);
+};
+var paint = (scene, l, frame2) => {
+  const c3 = shapeContext(scene, l, frame2);
+  const { m, key: key6, step: step3 } = l;
+  const body = shapes2(c3);
+  const warmup = !body && scene.spec.data.length && (scene.spec.marks.length === 1 || frame2.top !== scene.b.top) && l.order === 0 && (oscillator(m) || overlayDash.has(m.type)) ? label((c3.left + c3.right) / 2, (c3.top + c3.bottom) / 2, "Insufficient history") : "";
+  return `<g data-mark="${m.type}" data-pb-layer="${key6}" data-pb-axis-side="${m.axis ?? "left"}"${stepAttr(step3)} opacity="${m.opacity ?? 1}">${body}${warmup}${directValues(c3)}</g>`;
+};
+var legendMarkup = (layers) => {
+  const keys6 = layers.map((l) => {
+    const { m, name, key: key6, color: color3, dash } = l;
+    if (layers.length === 1 && !overlayDash.has(m.type) && !oscillator(m) && m.type !== "fan" && !m.label && m.axis !== "right" && !isCandle(m))
+      return "";
+    const swatch = (shape, text5) => `<svg width="26" height="18" aria-hidden="true">${shape}</svg>${htmlEscape(text5)}`;
+    const candle = (x2, fill, stroke) => rect2(x2, 3, x2 + 7, 15, fill, ` stroke="${stroke}" stroke-width="1.5"`);
+    const symbol5 = isCandle(m) ? candle(3, "var(--viz-up-soft)", up) + candle(16, down, down) : zeroBased(m) && !oscillator(m) ? rect2(2, 4, 24, 14, color3) : line3(1, 9, 25, 9, color3, 2.5, ` stroke-dasharray="${dash}"`);
+    const fan = m.type === "fan" ? percentiles.filter(
+      ([a2, z]) => l.samples.some((s2) => s2.d[a2] !== void 0 && s2.d[z] !== void 0)
+    ).map(
+      ([a2, z, opacity2]) => swatch(
+        rect2(2, 3, 24, 15, color3, ` fill-opacity="${opacity2}"`),
+        `${a2.toUpperCase()}\u2013${z.toUpperCase()}`
+      )
+    ).join("") : "";
+    const signal = m.type === "macd" ? swatch(line3(1, 9, 25, 9, palette2(1), 2, ' stroke-dasharray="6 3"'), "Signal") : "";
+    return `<span data-pb-layer="${key6}"${stepAttr(l.step)}>${swatch(symbol5, m.type === "fan" ? name + " median" : name)}${fan}${signal}</span>`;
+  }).join("");
+  return keys6 ? `<div data-viz-legend>${keys6}</div>` : "";
+};
+var pointMetadata = (scene, pos) => {
+  const { points, spec: spec2, b } = scene;
+  const layers = /* @__PURE__ */ new Map();
+  spec2.data.forEach((d, i) => {
+    const at2 = pos.value(d);
+    const pt = points.get(d) ?? { x: b.positionAt(at2), y: b.bottom, key: "" };
+    const ts = pos.timed ? ` data-pb-ts="${at2}"` : "";
+    const rows = layers.get(pt.key) ?? [];
+    rows.push(
+      `<circle data-pb-pt="" data-viz-id="${htmlEscape(d.id)}" data-pb-index="${i}" data-pb-x="${round3(pt.x)}" data-pb-y="${round3(pt.y)}"${ts} r="0" opacity="0"/>`
+    );
+    layers.set(pt.key, rows);
+  });
+  return `<g data-pb-points="" aria-hidden="true" pointer-events="none">${[...layers].map(([key6, rows]) => `<g data-pb-layer="${key6}">${rows.join("")}</g>`).join("")}</g>`;
+};
+var renderFinancePlot = (spec2, id3, motion, interactive) => {
+  const pos = positions(spec2);
+  const layers = layersFor(spec2, pos, spec2.marks);
+  const b = layout(spec2, pos, layers);
+  const { font, width: width3, height, left: left2, right: right2, top: top2, bottom: bottom2, primary, secondary } = b;
+  const scene = {
+    id: id3,
+    spec: spec2,
+    b,
+    anim: motion.svg,
+    points: /* @__PURE__ */ new Map(),
+    interactive,
+    steps: revealSteps(spec2),
+    defs: [],
+    labels: []
+  };
+  const out2 = [];
+  const regular = !b.spark && !b.matrix && !b.tree;
+  if (regular) {
+    out2.push(title(left2, font, b.yTitle), axisMarkup(b, { top: top2, bottom: bottom2, axis: primary }));
+    if (secondary)
+      out2.push(
+        title(right2, font, b.rTitle, "end"),
+        axisMarkup(b, { top: top2, bottom: bottom2, axis: secondary }, true)
+      );
+  }
+  for (const l of layers) {
+    const axis2 = l.m.axis === "right" && secondary ? secondary : primary;
+    out2.push(paint(scene, l, { top: top2, bottom: bottom2, axis: axis2 }));
+  }
+  if (!spec2.data.length) out2.push(label((left2 + right2) / 2, (top2 + bottom2) / 2, "No data"));
+  let floor = bottom2;
+  for (const [i, pane] of b.panes.entries()) {
+    const start = floor + font + 22;
+    const frame2 = { top: start, bottom: start + pane.height, axis: pane.axis };
+    const separator = line3(left2, floor + 8, right2, floor + 8, axisLine, 1);
+    const heading2 = title(left2, floor + font + 10, nameOf(pane.m));
+    const content = pane.layers.map((l) => paint(scene, l, frame2)).join("");
+    out2.push(
+      `<g data-pb-pane="${pane.m.type}" data-pb-pane-index="${i}"${stepAttr(pane.layers[0]?.step)}>${separator}${heading2}${axisMarkup(b, frame2)}${content}</g>`
+    );
+    floor = frame2.bottom;
+  }
+  if (regular || b.panes.length) out2.push(horizontalAxis(b, floor));
+  if (b.xTitle) out2.push(title((left2 + right2) / 2, height - font, b.xTitle, "middle"));
+  if (interactive) out2.push(pointMetadata(scene, pos));
+  const defs = scene.defs.length ? `<defs>${scene.defs.join("")}</defs>` : "";
+  const box = [left2, top2, right2, bottom2, height].join(",");
+  const minWidth = !b.broadcast && (b.matrix || width3 > (spec2.width ?? 960)) ? `min-width:${width3}px;` : "";
+  const poster = `<svg class="pb-plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="${id3}-caption" width="${spec2.width ?? width3}" height="${height}" viewBox="0 0 ${width3} ${height}" font-size="${font}" font-family="inherit" style="display:block;width:100%;height:auto;${minWidth}margin:auto;font-variant-numeric:tabular-nums" data-pb-plot-box="${box}" data-pb-x-mode="${spec2.xScale ?? "linear"}">${defs}${out2.join("")}</svg>`;
+  return { poster, legend: legendMarkup(layers), note: "" };
+};
+
 // packages/ui/src/viz/plot-adapter.ts
 var PLOT_MARK_TYPES = [
   "dot",
@@ -89339,7 +91433,8 @@ var PLOT_MARK_TYPES = [
   "ruleY",
   "ruleX",
   "bandY",
-  "bandX"
+  "bandX",
+  ...FINANCE_MARK_TYPES
 ];
 var PlotMarkTypeSchema = Schema_exports.Literals(PLOT_MARK_TYPES);
 var safeLink = /^(?:https?:\/\/|#|\/[^/])[^\s<>"]+$/iu;
@@ -89348,6 +91443,16 @@ var domain = Schema_exports.Tuple([Schema_exports.Finite, Schema_exports.Finite]
 var text3 = Schema_exports.optionalKey(Schema_exports.String);
 var bounded3 = (minimum, maximum) => Schema_exports.optionalKey(Schema_exports.Finite.check(Schema_exports.isBetween({ minimum, maximum })));
 var scaleType = Schema_exports.optionalKey(Schema_exports.Literals(["linear", "log"]));
+var integer2 = (minimum, maximum) => Schema_exports.optionalKey(Schema_exports.Int.check(Schema_exports.isBetween({ minimum, maximum })));
+var finite2 = Schema_exports.optionalKey(Schema_exports.Finite);
+var flag = Schema_exports.optionalKey(Schema_exports.Boolean);
+var indicatorOptions = {
+  period: integer2(1, 400),
+  fast: integer2(1, 200),
+  slow: integer2(1, 200),
+  signal: integer2(1, 200),
+  step: integer2(0, 20)
+};
 var PlotDatumSchema = Schema_exports.Struct({
   id: Schema_exports.String,
   label: Schema_exports.String,
@@ -89360,7 +91465,35 @@ var PlotDatumSchema = Schema_exports.Struct({
   href: Schema_exports.optionalKey(href),
   fx: text3,
   fy: text3,
-  series: Schema_exports.optionalKey(Schema_exports.String)
+  series: Schema_exports.optionalKey(Schema_exports.String),
+  open: finite2,
+  high: finite2,
+  low: finite2,
+  close: finite2,
+  volume: finite2,
+  role: Schema_exports.optionalKey(Schema_exports.Literals(["start", "delta", "subtotal", "total"])),
+  target: finite2,
+  ranges: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.Finite)),
+  p5: finite2,
+  p10: finite2,
+  p25: finite2,
+  p50: finite2,
+  p75: finite2,
+  p90: finite2,
+  p95: finite2,
+  row: text3,
+  group: text3,
+  change: finite2,
+  min: finite2,
+  q1: finite2,
+  median: finite2,
+  q3: finite2,
+  max: finite2,
+  outliers: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.Finite)),
+  eventKind: Schema_exports.optionalKey(
+    Schema_exports.Literals(["earnings", "dividend", "split", "milestone", "macro"])
+  ),
+  badge: text3
 });
 var PlotMarkSchema = Schema_exports.Struct({
   type: PlotMarkTypeSchema,
@@ -89378,7 +91511,64 @@ var PlotMarkSchema = Schema_exports.Struct({
   endLabel: text3,
   annotate: Schema_exports.optionalKey(Schema_exports.Boolean),
   dither: Schema_exports.optionalKey(DitherStyleSchema),
-  ditherDensity: bounded3(0, 1)
+  ditherDensity: bounded3(0, 1),
+  ...indicatorOptions,
+  axis: Schema_exports.optionalKey(Schema_exports.Literals(["left", "right"])),
+  stdDev: bounded3(0.1, 5),
+  bins: integer2(1, 100),
+  scale: Schema_exports.optionalKey(Schema_exports.Literals(["diverging", "sequential"])),
+  baseline: finite2,
+  showVolume: flag
+});
+var NumberFormatSchema = Schema_exports.Struct({
+  kind: Schema_exports.Literals(NUMBER_FORMAT_KINDS),
+  currencyCode: text3,
+  decimals: integer2(0, 6),
+  signed: flag,
+  compact: flag,
+  scale: Schema_exports.optionalKey(Schema_exports.Literals(["percent", "ratio"]))
+});
+var SubPaneSpecSchema = Schema_exports.Struct({
+  type: Schema_exports.Literals(["volume", "rsi", "macd", "drawdown"]),
+  height: bounded3(60, 320),
+  label: text3,
+  ...indicatorOptions
+});
+var animationMode = Schema_exports.Literals(["auto", "draw", "rise", "reveal", "fade", "none"]);
+var AnimateConfigSchema = Schema_exports.Union([
+  Schema_exports.Boolean,
+  animationMode,
+  Schema_exports.Struct({
+    mode: Schema_exports.optionalKey(animationMode),
+    duration: bounded3(150, 2e3),
+    stagger: bounded3(0, 120),
+    easing: text3,
+    trigger: Schema_exports.optionalKey(Schema_exports.Literals(["load", "viewport", "slide", "manual"]))
+  })
+]);
+var InteractiveConfigSchema = Schema_exports.Union([
+  Schema_exports.Boolean,
+  Schema_exports.Struct({
+    crosshair: flag,
+    timeframes: Schema_exports.optionalKey(Schema_exports.Union([Schema_exports.Boolean, Schema_exports.Array(Schema_exports.String)])),
+    zoom: flag,
+    scaleToggle: flag,
+    rebaseToggle: flag,
+    legendToggle: flag,
+    syncGroup: text3,
+    playback: flag
+  })
+]);
+var PlotStepSchema = Schema_exports.Struct({
+  label: text3,
+  marks: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.Int)),
+  datumCount: Schema_exports.optionalKey(Schema_exports.Int),
+  subPanes: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.Int))
+});
+var PlotFrameSchema = Schema_exports.Struct({
+  id: Schema_exports.String,
+  label: Schema_exports.String,
+  data: Schema_exports.Array(PlotDatumSchema)
 });
 var PlotSpecSchema = Schema_exports.Struct({
   id: Schema_exports.String,
@@ -89391,8 +91581,33 @@ var PlotSpecSchema = Schema_exports.Struct({
   yUnit: text3,
   xDomain: Schema_exports.optionalKey(domain),
   yDomain: Schema_exports.optionalKey(domain),
-  xScale: scaleType,
+  xScale: Schema_exports.optionalKey(Schema_exports.Literals(["linear", "log", "time", "tradingTime"])),
   yScale: scaleType,
+  format: Schema_exports.optionalKey(NumberFormatSchema),
+  xFormat: Schema_exports.optionalKey(NumberFormatSchema),
+  yRight: Schema_exports.optionalKey(
+    Schema_exports.Struct({
+      label: text3,
+      unit: text3,
+      domain: Schema_exports.optionalKey(domain),
+      scale: scaleType,
+      format: Schema_exports.optionalKey(NumberFormatSchema)
+    })
+  ),
+  normalize: Schema_exports.optionalKey(Schema_exports.Literals(["none", "base100", "percentChange"])),
+  financePalette: Schema_exports.optionalKey(Schema_exports.Literals(["classic", "cb-safe"])),
+  subPanes: Schema_exports.optionalKey(Schema_exports.Array(SubPaneSpecSchema)),
+  animate: Schema_exports.optionalKey(AnimateConfigSchema),
+  interactive: Schema_exports.optionalKey(InteractiveConfigSchema),
+  syncGroup: text3,
+  presentation: Schema_exports.optionalKey(Schema_exports.Literals(["document", "slide", "stream"])),
+  aspectRatio: Schema_exports.optionalKey(Schema_exports.Literals(["auto", "16:9", "16:10", "4:3"])),
+  chrome: Schema_exports.optionalKey(Schema_exports.Literals(["full", "clean", "minimal"])),
+  cameraCorner: Schema_exports.optionalKey(
+    Schema_exports.Literals(["none", "bottom-right", "bottom-left", "top-right"])
+  ),
+  steps: Schema_exports.optionalKey(Schema_exports.Array(PlotStepSchema)),
+  frames: Schema_exports.optionalKey(Schema_exports.Array(PlotFrameSchema)),
   width: bounded3(280, 1200),
   height: bounded3(160, 1200),
   compactTicks: Schema_exports.optionalKey(Schema_exports.Boolean),
@@ -89450,29 +91665,52 @@ var renderPlotFigureEffect = Effect_exports.fn("renderPlotFigureEffect")(functio
 var renderPlotJsonEffect = Effect_exports.fn("renderPlotJsonEffect")(function* (json2) {
   return yield* renderPlotFigureEffect(yield* decodePlotJsonEffect(json2));
 });
-var validColor = /^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu;
 var invalidSpec = (spec2) => {
   if (!spec2.marks.length) return "Specify at least one mark.";
-  for (const bounds of [spec2.xDomain, spec2.yDomain])
+  for (const bounds of [spec2.xDomain, spec2.yDomain, spec2.yRight?.domain])
     if (bounds && bounds[0] >= bounds[1]) return "Axis domains must increase.";
-  const horizontal = spec2.marks.some(horizontalMark);
-  const ordinalX = !horizontal && (spec2.marks.some((m) => m.type === "slope") || spec2.data.some((d) => typeof d.x !== "number"));
-  const limits = horizontal ? spec2.xDomain : spec2.yDomain;
-  const logValues = (horizontal ? spec2.xScale : spec2.yScale) === "log";
-  const values5 = spec2.data.flatMap((d) => d.y2 === void 0 ? [d.y] : [d.y, d.y2]);
-  if (limits && values5.some((n) => n < limits[0] || n > limits[1]))
-    return "Value domain excludes data.";
-  if (logValues && (values5.some((n) => n <= 0) || spec2.marks.some(zeroBased)))
-    return "Log scales require positive values and cannot start at zero.";
-  if (horizontal && spec2.yScale === "log" || !horizontal && spec2.xScale === "log" && (spec2.data.some((d) => typeof d.x !== "number" || d.x <= 0) || spec2.marks.some((m) => m.type === "slope")))
+  if (spec2.frames && !spec2.frames.length) return "Specify at least one frame.";
+  for (const step3 of spec2.steps ?? []) {
+    if (step3.marks?.some((i) => i < 0 || i >= spec2.marks.length) || step3.subPanes?.some((i) => i < 0 || i >= (spec2.subPanes?.length ?? 0)) || step3.datumCount !== void 0 && step3.datumCount < 0)
+      return "Invalid chart step.";
+  }
+  for (const frame2 of spec2.frames ?? []) {
+    if (!frame2.data.length) return "Frames require data.";
+    const error2 = invalidData({ ...spec2, data: frame2.data });
+    if (error2) return error2;
+  }
+  return spec2.data.length || !spec2.frames ? invalidData(spec2) : void 0;
+};
+var invalidData = (spec2) => {
+  const horizontal2 = spec2.marks.some(horizontalMark);
+  const timed3 = spec2.xScale === "time" || spec2.xScale === "tradingTime";
+  const histogram = spec2.marks.some((m) => m.type === "histogram");
+  if (timed3 && spec2.data.some((d) => {
+    const ms = d.x === void 0 ? void 0 : parseTimeValue(d.x);
+    return ms === void 0 || Math.abs(ms) > 864e13;
+  }))
+    return "Time scales require valid dates in x.";
+  const ordinalX = !horizontal2 && !timed3 && !histogram && (spec2.marks.some((m) => m.type === "slope") || spec2.data.some((d) => typeof d.x !== "number"));
+  const limits = horizontal2 ? spec2.xDomain : spec2.yDomain;
+  const finance = isFinancePlot(spec2);
+  if (!finance) {
+    const logValues = (horizontal2 ? spec2.xScale : spec2.yScale) === "log";
+    const values5 = spec2.data.flatMap((d) => d.y2 === void 0 ? [d.y] : [d.y, d.y2]);
+    if (limits && values5.some((n) => n < limits[0] || n > limits[1]))
+      return "Value domain excludes data.";
+    if (logValues && (values5.some((n) => n <= 0) || spec2.marks.some(zeroBased2)))
+      return "Log scales require positive values and cannot start at zero.";
+  }
+  if (horizontal2 && spec2.yScale === "log" || !horizontal2 && !histogram && spec2.xScale === "log" && (spec2.data.some((d) => typeof d.x !== "number" || d.x <= 0) || spec2.marks.some((m) => m.type === "slope")))
     return "Log scales require positive numeric coordinates.";
-  for (const [scale, bounds, axis2] of [
-    [spec2.xScale, spec2.xDomain, "X"],
-    [spec2.yScale, spec2.yDomain, "Y"]
+  for (const [scale, bounds] of [
+    [spec2.xScale, spec2.xDomain],
+    [spec2.yScale, spec2.yDomain],
+    [spec2.yRight?.scale, spec2.yRight?.domain]
   ])
-    if (scale === "log" && (bounds && bounds[0] <= 0 || refs2(spec2, axis2).some((n) => n <= 0)))
+    if (scale === "log" && bounds && bounds[0] <= 0)
       return "Log scales require positive domains and references.";
-  if (!horizontal && spec2.xDomain && spec2.data.some(
+  if (!horizontal2 && !histogram && !timed3 && spec2.xDomain && spec2.data.some(
     (d) => typeof d.x === "number" && spec2.xDomain && (d.x < spec2.xDomain[0] || d.x > spec2.xDomain[1])
   ))
     return "X domain excludes data.";
@@ -89481,17 +91719,20 @@ var invalidSpec = (spec2) => {
     if (m.type.startsWith("band") && (!m.range || m.range[0] >= m.range[1]))
       return m.type + " requires an increasing range.";
     if (m.color && !validColor.test(m.color)) return "Invalid mark color.";
-    if (reference(m)) {
+    if (reference2(m)) {
       const x2 = m.type.endsWith("X");
-      if (x2 ? ordinalX : horizontal) return m.type + " requires a numeric axis.";
-      const bounds = x2 ? spec2.xDomain : spec2.yDomain;
+      if (x2 ? ordinalX : horizontal2) return m.type + " requires a numeric axis.";
+      const axis2 = m.axis === "right" ? spec2.yRight : { domain: spec2.yDomain, scale: spec2.yScale };
+      const bounds = x2 ? spec2.xDomain : axis2?.domain;
       const coords = referenceValues(m);
+      if ((x2 ? spec2.xScale : axis2?.scale) === "log" && coords.some((n) => n <= 0))
+        return "Log scales require positive references.";
       if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
         return m.type + " is outside the domain.";
     }
-    if (horizontal && !reference(m) && !horizontalMark(m))
+    if (horizontal2 && !reference2(m) && !horizontalMark(m))
       return "Do not mix horizontal and vertical marks.";
-    if (stacked(m) && seriesFor(spec2, m).some(
+    if (!finance && stacked(m) && seriesFor(spec2, m).some(
       (group5) => group5.data.some(
         (d) => !Number.isFinite(d.end) || limits && (d.end < limits[0] || d.end > limits[1])
       )
@@ -89503,39 +91744,72 @@ var invalidSpec = (spec2) => {
   for (const key6 of [spec2.facet?.fx, spec2.facet?.fy])
     if (key6 && !spec2.data.every((row) => Object.hasOwn(row, key6)))
       return "Missing facet field: " + key6;
-  return void 0;
+  return finance ? financeIssue(spec2) : void 0;
 };
-var reference = (m) => m.type.startsWith("rule") || m.type.startsWith("band");
-var horizontalMark = (m) => !reference(m) && m.type.endsWith("X");
+var reference2 = (m) => m.type.startsWith("rule") || m.type.startsWith("band");
+var horizontalMark = (m) => !reference2(m) && m.type.endsWith("X");
 var stacked = (m) => m.type === "stackedBar" || m.type === "stackedBarX";
 var bar = (m) => m.type === "bar" || m.type === "barX" || stacked(m);
-var zeroBased = (m) => bar(m) || m.type === "area" || m.type.startsWith("lollipop");
-var interval = (m) => m.type.startsWith("dumbbell") || m.type.startsWith("range");
-var dot2 = (m) => m.type === "dot" || m.type === "scatter" || m.type === "dotX";
-var dimension = (label, unit3) => [label, unit3].filter(Boolean).join(" \xB7 ");
-var link5 = (label, url) => url && safeLink.test(url) ? `<a href="${htmlEscape(url)}" target="_blank" rel="noopener noreferrer">${htmlEscape(label)}</a>` : htmlEscape(label);
+var zeroBased2 = (m) => bar(m) || m.type === "area" || m.type.startsWith("lollipop");
+var interval2 = (m) => m.type.startsWith("dumbbell") || m.type.startsWith("range");
+var dot3 = (m) => m.type === "dot" || m.type === "scatter" || m.type === "dotX";
+var dimension = (label2, unit3) => [label2, unit3].filter(Boolean).join(" \xB7 ");
+var link5 = (label2, url) => url && safeLink.test(url) ? `<a href="${htmlEscape(url)}" target="_blank" rel="noopener noreferrer">${htmlEscape(label2)}</a>` : htmlEscape(label2);
 var tableMarkup = (spec2) => {
-  const columns = ["x", "y2", "y", "size", "series", "fx", "fy", "note"].filter(
-    (k2) => k2 === "y" || spec2.data.some((d) => d[k2] !== void 0)
-  );
-  const horizontal = spec2.marks.some(horizontalMark);
-  const pair2 = spec2.marks.find(interval);
-  const unit3 = (horizontal ? spec2.xUnit : spec2.yUnit) ?? spec2.unit;
+  const horizontal2 = spec2.marks.some(horizontalMark);
+  const pair2 = spec2.marks.find(interval2);
+  const unit3 = (horizontal2 ? spec2.xUnit : spec2.yUnit) ?? spec2.unit;
   const headings = {
-    x: horizontal ? dimension(spec2.yLabel, spec2.yUnit) || "Category" : dimension(spec2.xLabel, spec2.xUnit) || "X",
+    x: horizontal2 ? dimension(spec2.yLabel, spec2.yUnit) || "Category" : dimension(spec2.xLabel, spec2.xUnit) || "X",
     y2: dimension(pair2?.startLabel ?? "Start", unit3),
-    y: dimension(pair2?.endLabel ?? (horizontal ? spec2.xLabel : spec2.yLabel), unit3) || (horizontal ? "Value" : "Y"),
+    y: dimension(pair2?.endLabel ?? (horizontal2 ? spec2.xLabel : spec2.yLabel), unit3) || (horizontal2 ? "Value" : "Y"),
     size: "Size",
-    note: "Note",
     series: "Series",
     fx: "Column",
-    fy: "Row"
+    fy: "Row",
+    note: "Note",
+    open: "Open",
+    high: "High",
+    low: "Low",
+    close: "Close",
+    volume: "Volume",
+    role: "Role",
+    target: "Target",
+    ranges: "Ranges",
+    row: "Row",
+    group: "Group",
+    change: "Change",
+    p5: "P5",
+    p10: "P10",
+    p25: "P25",
+    p50: "P50",
+    p75: "P75",
+    p90: "P90",
+    p95: "P95",
+    min: "Min",
+    q1: "Q1",
+    median: "Median",
+    q3: "Q3",
+    max: "Max",
+    outliers: "Outliers",
+    eventKind: "Event",
+    badge: "Badge"
   };
+  const columns = Object.keys(headings).filter(
+    (k2) => k2 === "y" || spec2.data.some((d) => d[k2] !== void 0)
+  );
   const align = (numeric2) => numeric2 ? ' data-align="end"' : "";
-  const numeric = (k2) => k2 === "y" || k2 === "y2" || k2 === "size" || k2 === "x" && spec2.data.every((d) => typeof d.x === "number");
+  const numeric = (k2) => k2 === "y" || spec2.data.every((d) => k2 !== "x" && d[k2] === void 0 || typeof d[k2] === "number");
+  const cell2 = (d, k2) => {
+    const value4 = d[k2];
+    const format12 = k2 === "x" ? spec2.xFormat : spec2.format;
+    const number7 = (n) => format12 ? formatFinanceValue(n, format12) : String(n);
+    const content = typeof value4 === "number" ? number7(value4) : typeof value4 === "object" ? value4.map(number7).join(", ") : value4 ?? "";
+    return `<td${align(typeof value4 === "number")}>${htmlEscape(content)}</td>`;
+  };
   const head6 = columns.map((k2) => `<th scope="col"${align(numeric(k2))}>${htmlEscape(headings[k2])}</th>`).join("");
   const body = spec2.data.map(
-    (d) => `<tr data-viz-id="${htmlEscape(d.id)}"><th scope="row">${link5(d.label, d.href)}</th>${columns.map((k2) => `<td${align(typeof d[k2] === "number")}>${htmlEscape(String(d[k2] ?? ""))}</td>`).join("")}</tr>`
+    (d) => `<tr data-viz-id="${htmlEscape(d.id)}"><th scope="row">${link5(d.label, d.href)}</th>${columns.map((k2) => cell2(d, k2)).join("")}</tr>`
   ).join("");
   return `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Chart data"><table data-viz-companion><caption>${htmlEscape(spec2.title)}</caption><thead><tr><th scope="col">Label</th>${head6}</tr></thead><tbody>${body}</tbody></table></div></details>`;
 };
@@ -89559,7 +91833,7 @@ var logTicks = (low, high) => {
   const center2 = Number((Math.sqrt(low) * Math.sqrt(high)).toPrecision(6));
   return center2 > low && center2 < high ? [low, center2, high] : [low, high];
 };
-var numericAxis = (values5, bounds, zero6, label, scale, compact3) => {
+var numericAxis2 = (values5, bounds, zero6, label2, scale, compact4) => {
   const log5 = scale === "log";
   let low = bounds?.[0] ?? values5.reduce((a2, b) => Math.min(a2, b), Infinity);
   let high = bounds?.[1] ?? values5.reduce((a2, b) => Math.max(a2, b), -Infinity);
@@ -89582,17 +91856,17 @@ var numericAxis = (values5, bounds, zero6, label, scale, compact3) => {
     ),
     high
   ] : nice3.ticks;
-  const short = compact3 ?? log5 ? ticks2.map(compactTick) : [];
-  const { title: title2, labels: labels2 } = new Set(short).size === ticks2.length ? { title: label, labels: short } : axisTicks(ticks2, label);
+  const short = compact4 ?? log5 ? ticks2.map(compactTick) : [];
+  const { title: title3, labels: labels2 } = new Set(short).size === ticks2.length ? { title: label2, labels: short } : axisTicks(ticks2, label2);
   return {
     domain: bounds || !nice3 ? [low, high] : [nice3.min, nice3.max],
     ticks: ticks2,
     tickFormat: (v) => labels2[ticks2.indexOf(v)] ?? "",
-    label: title2 || null
+    label: title3 || null
   };
 };
 var referenceValues = (m) => m.type.startsWith("band") ? m.range ?? [] : m.value === void 0 ? [] : [m.value];
-var refs2 = (spec2, axis2) => spec2.marks.flatMap((m) => reference(m) && m.type.endsWith(axis2) ? referenceValues(m) : []);
+var refs2 = (spec2, axis2) => spec2.marks.flatMap((m) => reference2(m) && m.type.endsWith(axis2) ? referenceValues(m) : []);
 var dashPatterns = ["none", "6 3", "2 3", "8 3 2 3", "1 4", "10 4", "5 2 1 2", "2 5"];
 var pointSymbols = [
   "circle",
@@ -89607,12 +91881,12 @@ var pointSymbols = [
 var facetKey = (spec2, d) => [spec2.facet?.fx, spec2.facet?.fy].map((k2) => k2 && Reflect.get(d, k2));
 var categoryKey = (spec2, d) => JSON.stringify([d.x ?? d.label, ...facetKey(spec2, d)]);
 var seriesFor = (spec2, mark) => {
-  if (reference(mark)) return [{ series: void 0, data: [] }];
+  if (reference2(mark)) return [{ series: void 0, data: [] }];
   const groups = /* @__PURE__ */ new Map();
   const ranges = /* @__PURE__ */ new Map();
   for (const d of spec2.data) {
     if (mark.series !== void 0 && d.series !== mark.series) continue;
-    if (interval(mark) && d.y2 === void 0) {
+    if (interval2(mark) && d.y2 === void 0) {
       const key7 = categoryKey(spec2, d);
       const span3 = ranges.get(key7);
       if (!span3) ranges.set(key7, { datum: d, start: d.y, end: d.y });
@@ -89627,7 +91901,7 @@ var seriesFor = (spec2, mark) => {
     }
     const key6 = mark.type === "slope" ? d.series ?? d.label : d.series;
     const rows = groups.get(key6) ?? [];
-    rows.push({ datum: d, start: interval(mark) ? d.y2 ?? d.y : 0, end: d.y });
+    rows.push({ datum: d, start: interval2(mark) ? d.y2 ?? d.y : 0, end: d.y });
     groups.set(key6, rows);
   }
   if (ranges.size)
@@ -89647,7 +91921,7 @@ var seriesFor = (spec2, mark) => {
   }
   return [...groups].map(([series, data]) => ({ series, data }));
 };
-var layersFor = (spec2, id3) => {
+var layersFor2 = (spec2, id3) => {
   const defs = [];
   let bars = 0, seriesIndex = 0, barIndex = 0, pointIndex = 0;
   const layers = spec2.marks.flatMap((mark) => {
@@ -89656,8 +91930,8 @@ var layersFor = (spec2, id3) => {
     if (bar(mark)) bars += stacked(mark) ? 1 : groups.length;
     return groups.map((group5, i) => ({ ...group5, mark, order: order + (stacked(mark) ? 0 : i) }));
   }).map(({ mark, series, data, order }, index3) => {
-    const slot = reference(mark) ? 0 : seriesIndex++;
-    const color3 = mark.color && validColor.test(mark.color) ? mark.color : reference(mark) ? "var(--primary)" : `var(--viz-${slot % 8 + 1})`;
+    const slot = reference2(mark) ? 0 : seriesIndex++;
+    const color3 = mark.color && validColor.test(mark.color) ? mark.color : reference2(mark) ? "var(--primary)" : `var(--viz-${slot % 8 + 1})`;
     const style = bar(mark) ? barIndex++ : 0;
     const texture = mark.dither ?? (style > 0 ? ["lattice", "bayer4", "halftone", "bayer8"][(style - 1) % 4] : void 0);
     const pattern2 = `${id3}-dither-${defs.length + 1}`;
@@ -89666,12 +91940,12 @@ var layersFor = (spec2, id3) => {
       defs.push(svgDitherPattern({ style: texture, id: pattern2, density: density2, ink: color3 }));
     const fill = texture ? `url(#${pattern2})` : color3;
     const dash = mark.type.startsWith("rule") ? "4 3" : dashPatterns[slot % 8] ?? "none";
-    const line4 = mark.type === "line" || mark.type === "step" || mark.type === "slope";
+    const line5 = mark.type === "line" || mark.type === "step" || mark.type === "slope";
     const name = [mark.label ?? (series ? "" : mark.type), series].filter(Boolean).join(" \xB7 ");
     const className = `layer-${index3}`;
-    const point3 = dot2(mark) || mark.type.startsWith("lollipop");
+    const point3 = dot3(mark) || mark.type.startsWith("lollipop");
     const symbol5 = point3 ? pointSymbols[pointIndex++ % pointSymbols.length] ?? "circle" : "circle";
-    const radius2 = mark.radius ?? (line4 ? 3 : mark.type === "dot" || mark.type === "dotX" ? 4 : 5);
+    const radius2 = mark.radius ?? (line5 ? 3 : mark.type === "dot" || mark.type === "dotX" ? 4 : 5);
     let sample;
     const sampleSymbol = (index4, scales, channels2, dims, context3, next2) => {
       const group5 = next2?.(index4, scales, channels2, dims, context3) ?? null;
@@ -89683,18 +91957,18 @@ var layersFor = (spec2, id3) => {
       return group5;
     };
     const key6 = () => {
-      const swatch = (shape2, label) => `<span><svg width="24" height="20" aria-hidden="true">${shape2}</svg>${htmlEscape(label)}</span>`;
+      const swatch = (shape2, label2) => `<span><svg width="24" height="20" aria-hidden="true">${shape2}</svg>${htmlEscape(label2)}</span>`;
       if (mark.type.startsWith("dumbbell")) {
         const paired = data.some((row) => row.datum.y2 !== void 0);
-        const endpoint = (open3, label) => swatch(
+        const endpoint = (open3, label2) => swatch(
           `<circle cx="12" cy="10" r="4" stroke="${htmlEscape(color3)}" stroke-width="2" fill="${open3 ? "var(--background)" : htmlEscape(color3)}"/>`,
-          [mark.label, series, label].filter(Boolean).join(" \xB7 ")
+          [mark.label, series, label2].filter(Boolean).join(" \xB7 ")
         );
         return endpoint(true, mark.startLabel ?? (paired ? "Before" : "Minimum")) + endpoint(false, mark.endLabel ?? (paired ? "After" : "Maximum"));
       }
-      const weighted = dot2(mark) && data.some((row) => row.datum.size !== void 0);
+      const weighted = dot3(mark) && data.some((row) => row.datum.size !== void 0);
       const scale = sample && (weighted || sample.radius > 5) ? ` scale(${5 / sample.radius})` : "";
-      const shape = point3 ? sample ? `<path transform="translate(12,10)${scale}" d="${sample.path}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${weighted ? 5 : Math.min(6, radius2)}" fill="${htmlEscape(fill)}"/>` : line4 || mark.type.startsWith("rule") || mark.type.startsWith("range") ? `<line x2="24" y1="10" y2="10" stroke="${htmlEscape(color3)}" stroke-width="${mark.type.startsWith("range") ? 6 : 2}" stroke-dasharray="${dash}"/>` : `<rect x="3" y="5" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
+      const shape = point3 ? sample ? `<path transform="translate(12,10)${scale}" d="${sample.path}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${weighted ? 5 : Math.min(6, radius2)}" fill="${htmlEscape(fill)}"/>` : line5 || mark.type.startsWith("rule") || mark.type.startsWith("range") ? `<line x2="24" y1="10" y2="10" stroke="${htmlEscape(color3)}" stroke-width="${mark.type.startsWith("range") ? 6 : 2}" stroke-dasharray="${dash}"/>` : `<rect x="3" y="5" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
       return swatch(shape, name);
     };
     return {
@@ -89705,7 +91979,7 @@ var layersFor = (spec2, id3) => {
       color: color3,
       fill,
       dash,
-      line: line4,
+      line: line5,
       key: key6,
       texture,
       density: density2,
@@ -89717,29 +91991,29 @@ var layersFor = (spec2, id3) => {
   });
   return { layers, bars, defs: defs.length ? `<defs>${defs.join("")}</defs>` : "" };
 };
-var annotation = (mark, color3, fill, className) => {
+var annotation2 = (mark, color3, fill, className) => {
   const { type, value: value4 = 0, range: [lo, hi] = [0, 0] } = mark;
-  const rule2 = {
+  const rule3 = {
     className,
     stroke: color3,
     strokeDasharray: "4 3",
     strokeWidth: 1.5,
     opacity: mark.opacity ?? 1
   };
-  const band2 = { className, fill, fillOpacity: mark.opacity ?? (mark.dither ? 0.48 : 0.12) };
-  if (type === "ruleX") return ruleX([value4], rule2);
-  if (type === "ruleY") return ruleY([value4], rule2);
-  if (type === "bandX") return rect([null], { ...band2, x1: lo, x2: hi });
-  return rect([null], { ...band2, y1: lo, y2: hi });
+  const band3 = { className, fill, fillOpacity: mark.opacity ?? (mark.dither ? 0.48 : 0.12) };
+  if (type === "ruleX") return ruleX([value4], rule3);
+  if (type === "ruleY") return ruleY([value4], rule3);
+  if (type === "bandX") return rect([null], { ...band3, x1: lo, x2: hi });
+  return rect([null], { ...band3, y1: lo, y2: hi });
 };
 var chartScales = (spec2, { bars, layers }) => {
-  const horizontal = spec2.marks.some(horizontalMark);
-  const zero6 = spec2.marks.some(zeroBased);
+  const horizontal2 = spec2.marks.some(horizontalMark);
+  const zero6 = spec2.marks.some(zeroBased2);
   const slope = spec2.marks.some((m) => m.type === "slope");
-  const logPosition = !horizontal && spec2.xScale === "log";
+  const logPosition = !horizontal2 && spec2.xScale === "log";
   const categories = [...new Set(spec2.data.map((d) => d.x ?? d.label))];
   const singletonBand = bars > 0 && categories.length === 1 && !spec2.xDomain && !refs2(spec2, "X").length && !logPosition;
-  const ordinal2 = horizontal || slope || singletonBand || categories.some((c3) => typeof c3 === "string");
+  const ordinal2 = horizontal2 || slope || singletonBand || categories.some((c3) => typeof c3 === "string");
   if (!slope && categories.every((c3) => typeof c3 === "number"))
     categories.sort((a2, b) => Number(a2) - Number(b));
   const coord = logPosition ? Math.log10 : Number;
@@ -89748,36 +92022,36 @@ var chartScales = (spec2, { bars, layers }) => {
     (smallest, c3, i) => Math.min(smallest, coord(Number(c3)) - coord(Number(categories[i]))),
     Infinity
   ) : 1;
-  const positions = new Map(categories.map((key6, i) => [key6, i]));
-  const pos = (d) => ordinal2 ? positions.get(d.x ?? d.label) ?? 0 : Number(d.x);
-  const value4 = numericAxis(
+  const positions2 = new Map(categories.map((key6, i) => [key6, i]));
+  const pos = (d) => ordinal2 ? positions2.get(d.x ?? d.label) ?? 0 : Number(d.x);
+  const value4 = numericAxis2(
     [
       ...spec2.data.map((d) => d.y),
-      ...refs2(spec2, horizontal ? "X" : "Y"),
+      ...refs2(spec2, horizontal2 ? "X" : "Y"),
       ...layers.flatMap(
-        (l) => interval(l.mark) ? l.data.map((row) => row.start) : stacked(l.mark) ? l.data.map((row) => row.end) : []
+        (l) => interval2(l.mark) ? l.data.map((row) => row.start) : stacked(l.mark) ? l.data.map((row) => row.end) : []
       )
     ],
-    horizontal ? spec2.xDomain : spec2.yDomain,
+    horizontal2 ? spec2.xDomain : spec2.yDomain,
     zero6,
     dimension(
-      horizontal ? spec2.xLabel : spec2.yLabel,
-      (horizontal ? spec2.xUnit : spec2.yUnit) ?? spec2.unit
+      horizontal2 ? spec2.xLabel : spec2.yLabel,
+      (horizontal2 ? spec2.xUnit : spec2.yUnit) ?? spec2.unit
     ),
-    horizontal ? spec2.xScale : spec2.yScale,
+    horizontal2 ? spec2.xScale : spec2.yScale,
     spec2.compactTicks
   );
   const categoryLabel = dimension(
-    horizontal ? spec2.yLabel : spec2.xLabel,
-    horizontal ? spec2.yUnit : spec2.xUnit
+    horizontal2 ? spec2.yLabel : spec2.xLabel,
+    horizontal2 ? spec2.yUnit : spec2.xUnit
   );
-  const stride = horizontal ? 1 : Math.max(1, Math.ceil(categories.length / 6));
+  const stride = horizontal2 ? 1 : Math.max(1, Math.ceil(categories.length / 6));
   const position = ordinal2 ? {
     domain: slope && categories.length > 1 ? [0, categories.length - 1] : [-0.5, Math.max(0.5, categories.length - 0.5)],
     ticks: categories.map((_, i) => i).filter((i) => i % stride === 0),
     tickFormat: (i) => String(categories[i]),
     label: categoryLabel || null
-  } : numericAxis(
+  } : numericAxis2(
     [...spec2.data.map(pos), ...refs2(spec2, "X")],
     spec2.xDomain,
     false,
@@ -89794,13 +92068,13 @@ var chartScales = (spec2, { bars, layers }) => {
     ];
     if (!spec2.xDomain && categories.length <= 6 && gap * 7 >= Number(categories.at(-1)) - Number(categories[0])) {
       position.ticks = categories.map(Number);
-      const { title: title2, labels: labels2 } = axisTicks(position.ticks, categoryLabel);
+      const { title: title3, labels: labels2 } = axisTicks(position.ticks, categoryLabel);
       position.tickFormat = spec2.compactTicks ?? logPosition ? compactTick : (v) => labels2[position.ticks.indexOf(v)] ?? "";
-      position.label = (spec2.compactTicks ?? logPosition ? categoryLabel : title2) || null;
+      position.label = (spec2.compactTicks ?? logPosition ? categoryLabel : title3) || null;
     }
   }
-  const x2 = horizontal ? value4 : position;
-  const y2 = horizontal ? position : value4;
+  const x2 = horizontal2 ? value4 : position;
+  const y2 = horizontal2 ? position : value4;
   const offset2 = (p, delta) => invert(coord(p) + delta * gap);
   return {
     x: x2,
@@ -89808,7 +92082,7 @@ var chartScales = (spec2, { bars, layers }) => {
     pos,
     offset: offset2,
     ordinal: ordinal2,
-    horizontal,
+    horizontal: horizontal2,
     slope,
     zero: zero6,
     value: value4,
@@ -89825,11 +92099,11 @@ var directText = (spec2, mark, d) => {
     return `${d.series ?? d.label} (${value4})`;
   return value4;
 };
-var referenceLabels = (spec2, { x: x2, y: y2, horizontal }) => {
+var referenceLabels = (spec2, { x: x2, y: y2, horizontal: horizontal2 }) => {
   const panels = new Map(spec2.data.map((d) => [JSON.stringify(facetKey(spec2, d)), d]));
   const labels2 = [];
-  for (const { type, label, annotate: annotate9, value: value4, range: range7 } of spec2.marks) {
-    if (!label || annotate9 === false || !(type === "ruleX" || type === "ruleY" || type === "bandX" || type === "bandY"))
+  for (const { type, label: label2, annotate: annotate9, value: value4, range: range7 } of spec2.marks) {
+    if (!label2 || annotate9 === false || !(type === "ruleX" || type === "ruleY" || type === "bandX" || type === "bandY"))
       continue;
     const vertical = type.endsWith("X");
     const log5 = (vertical ? spec2.xScale : spec2.yScale) === "log";
@@ -89838,16 +92112,16 @@ var referenceLabels = (spec2, { x: x2, y: y2, horizontal }) => {
       labels2.push({
         datum: datum2,
         side: type,
-        text: label,
+        text: label2,
         radius: 0,
         x: vertical ? coord : x2.domain[1],
-        y: vertical ? y2.domain[horizontal ? 0 : 1] : coord
+        y: vertical ? y2.domain[horizontal2 ? 0 : 1] : coord
       });
   }
   return labels2;
 };
 var plotLayers = (spec2, { layers, bars }, scales) => {
-  const { horizontal, pos, offset: offset2, categoryCount } = scales;
+  const { horizontal: horizontal2, pos, offset: offset2, categoryCount } = scales;
   const facets = spec2.facet ?? {};
   const marks2 = [];
   const points = /* @__PURE__ */ new Map();
@@ -89863,41 +92137,41 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
     fill,
     dash,
     order,
-    line: line4,
+    line: line5,
     className,
     symbol: symbol5,
     sampleSymbol,
     radius: radius2,
     data: spans
   } of layers) {
-    if (reference(mark)) {
-      marks2.push(annotation(mark, color3, fill, className));
+    if (reference2(mark)) {
+      marks2.push(annotation2(mark, color3, fill, className));
       continue;
     }
     const span3 = bar(mark) ? 0.76 / bars : 0;
-    const data = spans.map(({ datum: datum2, start, end: end3, interior }) => {
+    const data = spans.map(({ datum: datum2, start, end: end4, interior }) => {
       const p = pos(datum2);
       const lo = -0.38 + span3 * order;
-      const r = dot2(mark) && datum2.size !== void 0 ? max9 === min10 ? 9 : 4 + 10 * (Math.sqrt(datum2.size) - min10) / (max9 - min10) : radius2;
+      const r = dot3(mark) && datum2.size !== void 0 ? max9 === min10 ? 9 : 4 + 10 * (Math.sqrt(datum2.size) - min10) / (max9 - min10) : radius2;
       return {
         ...datum2,
         datum: datum2,
         start,
-        end: end3,
+        end: end4,
         interior,
         r,
         pos: span3 ? offset2(p, lo + span3 / 2) : p,
         lo: offset2(p, lo),
         hi: offset2(p, lo + span3),
-        title: `${datum2.label}: ${interval(mark) ? start + " \u2192 " : ""}${datum2.y}`
+        title: `${datum2.label}: ${interval2(mark) ? start + " \u2192 " : ""}${datum2.y}`
       };
     }).sort((a2, b) => a2.pos - b.pos);
     const common = { ...facets, className, opacity: mark.opacity ?? 1 };
-    const xy = { ...common, x: horizontal ? "end" : "pos", y: horizontal ? "pos" : "end" };
+    const xy = { ...common, x: horizontal2 ? "end" : "pos", y: horizontal2 ? "pos" : "end" };
     if (bar(mark)) {
       const options3 = { ...common, fill, title: "title" };
       marks2.push(
-        horizontal ? rect(data, { ...options3, x1: "start", x2: "end", y1: "lo", y2: "hi", insetTop: 1 }) : rect(data, {
+        horizontal2 ? rect(data, { ...options3, x1: "start", x2: "end", y1: "lo", y2: "hi", insetTop: 1 }) : rect(data, {
           ...options3,
           x1: "lo",
           x2: "hi",
@@ -89911,7 +92185,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
         areaY(data, { ...xy, y1: 0, y2: "y", fill, fillOpacity: 0.4, stroke: color3 })
       );
     } else {
-      if (line4)
+      if (line5)
         marks2.push(
           line2(data, {
             ...xy,
@@ -89921,19 +92195,19 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
             curve: mark.type === "step" ? mark.curve ?? "step-after" : "linear"
           })
         );
-      if (interval(mark) || mark.type.startsWith("lollipop")) {
+      if (interval2(mark) || mark.type.startsWith("lollipop")) {
         const range7 = mark.type.startsWith("range");
         const options3 = { ...common, stroke: color3, strokeWidth: range7 ? 7 : 2, title: "title" };
         marks2.push(
-          horizontal ? ruleY(data, { ...options3, y: "pos", x1: "start", x2: "end" }) : ruleX(data, { ...options3, x: "pos", y1: "start", y2: "end" })
+          horizontal2 ? ruleY(data, { ...options3, y: "pos", x1: "start", x2: "end" }) : ruleX(data, { ...options3, x: "pos", y1: "start", y2: "end" })
         );
         if (range7) continue;
-        if (interval(mark))
+        if (interval2(mark))
           marks2.push(
             dot(data, {
               ...common,
-              x: horizontal ? "start" : "pos",
-              y: horizontal ? "pos" : "start",
+              x: horizontal2 ? "start" : "pos",
+              y: horizontal2 ? "pos" : "start",
               r: radius2,
               stroke: color3,
               strokeWidth: 2,
@@ -89945,36 +92219,36 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
       marks2.push(
         dot(data, {
           ...xy,
-          r: dot2(mark) && weights.length ? "r" : radius2,
+          r: dot3(mark) && weights.length ? "r" : radius2,
           symbol: symbol5,
           ...symbol5 === "circle" ? {} : { render: sampleSymbol },
-          fill: line4 ? color3 : fill,
+          fill: line5 ? color3 : fill,
           title: "title"
         })
       );
     }
     for (const [i, d] of data.entries()) {
-      const extent3 = symbol5 === "circle" || symbol5 === "square" ? d.r : Math.ceil(1.75 * d.r);
+      const extent4 = symbol5 === "circle" || symbol5 === "square" ? d.r : Math.ceil(1.75 * d.r);
       const point3 = {
-        radius: bar(mark) || mark.type === "area" ? 0 : extent3,
-        x: horizontal ? d.end : d.pos,
-        y: horizontal ? d.pos : d.end
+        radius: bar(mark) || mark.type === "area" ? 0 : extent4,
+        x: horizontal2 ? d.end : d.pos,
+        y: horizontal2 ? d.pos : d.end
       };
       if (point3.radius > 0) {
         maxRadius = Math.max(maxRadius, point3.radius);
         const key6 = panel(d.datum);
         const group5 = markers3.get(key6) ?? [];
         group5.push(point3);
-        if (interval(mark))
-          group5.push({ radius: radius2, x: horizontal ? d.start : d.pos, y: horizontal ? d.pos : d.start });
+        if (interval2(mark))
+          group5.push({ radius: radius2, x: horizontal2 ? d.start : d.pos, y: horizontal2 ? d.pos : d.start });
         markers3.set(key6, group5);
       }
       if (spec2.directLabels === false || d.interior) continue;
       if (mark.type === "step" && !facets.fx && !facets.fy && data[i + (mark.curve === "step-before" ? -1 : 1)]?.y === d.y)
         continue;
       if (mark.type === "slope" && d.pos !== 0 && d.pos !== categoryCount - 1) continue;
-      const negative2 = interval(mark) ? d.end < d.start : d.y < 0;
-      const side = mark.type === "slope" ? d.pos === 0 ? "before" : "after" : horizontal ? negative2 ? "left" : "right" : dot2(mark) ? "point" : negative2 && (bar(mark) || interval(mark) || mark.type === "lollipop") ? "bottom" : "top";
+      const negative2 = interval2(mark) ? d.end < d.start : d.y < 0;
+      const side = mark.type === "slope" ? d.pos === 0 ? "before" : "after" : horizontal2 ? negative2 ? "left" : "right" : dot3(mark) ? "point" : negative2 && (bar(mark) || interval2(mark) || mark.type === "lollipop") ? "bottom" : "top";
       points.set(d.datum, {
         datum: d.datum,
         side,
@@ -89996,12 +92270,11 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
     markers: (datum2) => datum2 ? markers3.get(panel(datum2)) ?? [] : []
   };
 };
-var renderPlotFigure = (spec2) => {
-  const id3 = safeId(spec2.id, "plot");
-  const prepared = layersFor(spec2, id3);
+var renderPlotPoster = (spec2, id3, motion) => {
+  const prepared = layersFor2(spec2, id3);
   const { layers, bars, defs } = prepared;
   const scales = chartScales(spec2, prepared);
-  const { x: x2, y: y2, ordinal: ordinal2, horizontal, zero: zero6, value: value4, categoryCount, slope } = scales;
+  const { x: x2, y: y2, ordinal: ordinal2, horizontal: horizontal2, zero: zero6, value: value4, categoryCount, slope } = scales;
   const { marks: content, labels: labels2, markers: markers3, maxRadius: radius2 } = plotLayers(spec2, prepared, scales);
   const truncated = (value4.domain[0] ?? 0) > 0 || (value4.domain[1] ?? 0) < 0;
   const facets = spec2.facet ?? {};
@@ -90024,22 +92297,22 @@ var renderPlotFigure = (spec2) => {
   const insetRight = slope ? room("after") : faceted ? room("right") : 0;
   const minPanel = Math.max(
     80,
-    tickWidth * (ordinal2 && !horizontal && !slope ? x2.ticks.length : x2.ticks.length - 1),
+    tickWidth * (ordinal2 && !horizontal2 && !slope ? x2.ticks.length : x2.ticks.length - 1),
     textWidth(x2.label ?? "")
   );
-  const preferred = slope ? 135 : horizontal ? Math.max(190, 350 - left2 - right2) : 250;
+  const preferred = slope ? 135 : horizontal2 ? Math.max(190, 350 - left2 - right2) : 250;
   const panelWidth = Math.max(spec2.width ? 0 : preferred, minPanel) + insetLeft + insetRight;
   const width3 = Math.max(spec2.width ?? 0, left2 + panelWidth * nx + right2);
   const top2 = Math.max(facets.fx ? 54 : 30, radius2 + 4);
-  const extra = room("bottom") ? Math.max(24, radius2 + 12) : radius2 > 0 && !horizontal ? Math.max(6, radius2 - 4) : 0;
+  const extra = room("bottom") ? Math.max(24, radius2 + 12) : radius2 > 0 && !horizontal2 ? Math.max(6, radius2 - 4) : 0;
   const bottom2 = (x2.label ? 54 : 32) + extra;
-  const verticalInset = (side) => faceted && !horizontal && labels2.some((l) => l.side === side || l.side === "point") ? radius2 + 22 : 0;
+  const verticalInset = (side) => faceted && !horizontal2 && labels2.some((l) => l.side === side || l.side === "point") ? radius2 + 22 : 0;
   const insetTop = verticalInset("top");
   const insetBottom = verticalInset("bottom");
   const minPlotHeight = Math.max(
     174,
     (y2.label?.length ?? 0) * 8,
-    horizontal ? categoryCount * Math.max(labels2.length > categoryCount ? 40 : 34, bars * 25) : 0,
+    horizontal2 ? categoryCount * Math.max(labels2.length > categoryCount ? 40 : 34, bars * 25) : 0,
     slope ? labels2.filter((l) => l.side === "before").length * 20 : 0
   ) + insetTop + insetBottom;
   const height = Math.max(spec2.height ?? 0, top2 + minPlotHeight * ny + bottom2);
@@ -90050,10 +92323,10 @@ var renderPlotFigure = (spec2) => {
     labelArrow: false,
     fill: "var(--viz-label)"
   };
-  const grid2 = { stroke: "var(--viz-grid)", strokeOpacity: 1, ticks: value4.ticks };
+  const grid3 = { stroke: "var(--viz-grid)", strokeOpacity: 1, ticks: value4.ticks };
   const frame2 = { stroke: "var(--viz-axis)" };
   const marks2 = [
-    horizontal ? gridX(grid2) : gridY(grid2),
+    horizontal2 ? gridX(grid3) : gridY(grid3),
     frame({ ...frame2, anchor: "left" }),
     frame({ ...frame2, anchor: "bottom" }),
     axisX({ ...axis2, ...x2, tickPadding: 9 + extra, labelOffset: 38 + extra }),
@@ -90062,7 +92335,7 @@ var renderPlotFigure = (spec2) => {
     ...facets.fy ? [axisFy({ ...axis2, label: null })] : []
   ];
   if (zero6 && (value4.domain[0] ?? 0) < 0) {
-    marks2.push(horizontal ? ruleX([0], frame2) : ruleY([0], frame2));
+    marks2.push(horizontal2 ? ruleX([0], frame2) : ruleY([0], frame2));
   }
   marks2.push(...content);
   if (!spec2.data.length) marks2.push(text2(["No data"], { frameAnchor: "middle" }));
@@ -90077,11 +92350,11 @@ var renderPlotFigure = (spec2) => {
     marginRight: right2,
     marginTop: top2,
     marginBottom: bottom2,
-    x: { domain: x2.domain, type: spec2.xScale ?? "linear", insetLeft, insetRight },
+    x: { domain: x2.domain, type: spec2.xScale === "log" ? "log" : "linear", insetLeft, insetRight },
     y: {
       domain: y2.domain,
       type: spec2.yScale ?? "linear",
-      reverse: horizontal,
+      reverse: horizontal2,
       insetTop,
       insetBottom
     },
@@ -90093,6 +92366,11 @@ var renderPlotFigure = (spec2) => {
   svg2.setAttribute("font-family", "inherit");
   svg2.setAttribute("role", "img");
   svg2.setAttribute("aria-labelledby", id3 + "-caption");
+  svg2.setAttribute(
+    "data-pb-plot-box",
+    [left2, top2, width3 - right2, height - bottom2, height].join(",")
+  );
+  svg2.setAttribute("data-pb-x-mode", spec2.xScale ?? "linear");
   if (spec2.width) svg2.setAttribute("width", String(spec2.width));
   svg2.setAttribute(
     "style",
@@ -90105,21 +92383,98 @@ var renderPlotFigure = (spec2) => {
   ]) {
     for (const el of svg2.querySelectorAll(selector2)) el.setAttribute("data-viz-" + hook, "");
   }
-  for (const { className, mark, texture, density: density2 } of layers) {
+  const animate = (el, ...args2) => {
+    const transform8 = el.getAttribute("transform");
+    if (transform8) {
+      const wrapper = el.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "g");
+      wrapper.setAttribute("transform", transform8);
+      el.removeAttribute("transform");
+      el.replaceWith(wrapper);
+      wrapper.append(el);
+    }
+    for (const [name, value5] of Object.entries(motion.attributes(...args2)))
+      el.setAttribute(name, value5);
+  };
+  for (const { className, mark, texture, density: density2, data, dash, line: line5 } of layers) {
+    const ordered = motion.enabled && bar(mark) ? [...data].sort((a2, b) => scales.pos(a2.datum) - scales.pos(b.datum)) : [];
     for (const el of svg2.querySelectorAll("." + className)) {
       el.setAttribute("data-mark", mark.type);
+      el.setAttribute("data-pb-layer", className);
+      if (mark.step !== void 0) el.setAttribute("data-pb-step", String(mark.step));
+      if (motion.enabled) {
+        const curve2 = line5 && el.getAttribute("aria-label") === "line";
+        Array.from(el.querySelectorAll("rect,path,circle,line")).forEach((shape, i) => {
+          if (bar(mark))
+            animate(shape, horizontal2 ? "rise-x" : "rise-y", i, (ordered[i]?.datum.y ?? 0) < 0);
+          else if (curve2) animate(shape, dash === "none" ? "draw" : "reveal");
+          else if (mark.type === "area" || reference2(mark)) animate(shape, "reveal");
+          else if (shape.localName === "line")
+            animate(shape, horizontal2 ? "rise-x" : "rise-y", i, (data[i]?.datum.y ?? 0) < 0);
+          else animate(shape, "fade", i);
+        });
+      }
       if (texture) {
         el.setAttribute("data-dither", texture);
         el.setAttribute("data-dither-density", String(density2));
       }
     }
   }
+  if (motion.enabled)
+    Array.from(svg2.querySelectorAll("[data-viz-value],[data-viz-annotation]")).forEach(
+      (el, i) => animate(el, "label", i)
+    );
   const notch = truncated ? `<path data-viz-break d="M${left2 - 4} ${height - bottom2 - 6}l8 -5" stroke="var(--viz-axis)" stroke-width="2"/>` : "";
   const poster = svg2.outerHTML.replace("</svg>", () => defs + notch + "</svg>");
-  const legend = layers.length > 1 || spec2.marks.some((m) => reference(m) || m.type.startsWith("dumbbell")) ? `<div data-viz-legend>${layers.map((l) => l.key()).join("")}</div>` : "";
+  const legend = layers.length > 1 || spec2.marks.some((m) => reference2(m) || m.type.startsWith("dumbbell")) ? `<div data-viz-legend>${layers.map((l) => l.key()).join("")}</div>` : "";
   const note = truncated ? `<p data-viz-baseline-note>Scale starts at ${value4.domain[0]}, not 0.</p>` : "";
+  return { poster, legend, note };
+};
+var hudMarkup = (spec2) => {
+  const timed3 = spec2.xScale === "time" || spec2.xScale === "tradingTime";
+  const last2 = timed3 ? spec2.data.reduce(
+    (latest, d) => !latest || (parseTimeValue(d.x ?? "") ?? 0) >= (parseTimeValue(latest.x ?? "") ?? 0) ? d : latest,
+    void 0
+  ) : spec2.data.at(-1);
+  if (!last2) return "<div data-pb-hud></div>";
+  const ts = timed3 ? parseTimeValue(last2.x ?? "") : void 0;
+  const name = ts === void 0 ? last2.label : formatTimeFull(ts, ts % 864e5 !== 0);
+  const item = (key6, value4) => `<span data-pb-hud-item><span>${htmlEscape(key6)}</span><strong>${htmlEscape(value4)}</strong></span>`;
+  const values5 = ["open", "high", "low", "close", "volume"].flatMap((k2) => {
+    const v = last2[k2];
+    if (v === void 0) return [];
+    return [
+      item(
+        k2 === "volume" ? "Volume" : k2.charAt(0).toUpperCase(),
+        formatFinanceValue(v, k2 === "volume" ? { kind: "compact" } : spec2.format)
+      )
+    ];
+  });
+  if (last2.close === void 0)
+    values5.unshift(item(spec2.yLabel ?? "Value", formatFinanceValue(last2.y, spec2.format)));
+  return `<div data-pb-hud>${item(last2.series ?? "", name)}${values5.join("")}</div>`;
+};
+var renderPlotFigure = (spec2) => {
+  const id3 = safeId(spec2.id, "plot");
+  const interactive = Boolean(spec2.interactive || spec2.frames?.length || spec2.steps?.length);
+  const sync6 = spec2.syncGroup ?? (typeof spec2.interactive === "object" ? spec2.interactive.syncGroup : void 0);
+  const motion = chartAnimation(spec2.animate);
+  const initial = !spec2.data.length && spec2.frames?.[0] ? { ...spec2, data: spec2.frames[0].data } : spec2;
+  const { poster, legend, note } = isFinancePlot(spec2) ? renderFinancePlot(initial, id3, motion, interactive) : renderPlotPoster(initial, id3, motion);
+  const attr = (name, value4) => value4 ? ` data-${name}="${htmlEscape(value4)}"` : "";
+  const hooks = [
+    attr("finance-palette", spec2.financePalette),
+    attr("pb-presentation", spec2.presentation),
+    attr("pb-aspect-ratio", spec2.aspectRatio),
+    attr("pb-chrome", spec2.chrome),
+    attr("pb-camera-corner", spec2.cameraCorner),
+    motion.figure,
+    interactive ? ' data-pb-chart="1"' + attr("pb-sync-group", sync6) : ""
+  ].join("");
+  const stage = interactive ? `${hudMarkup(initial)}<div data-plot-scroll data-pb-stage tabindex="0" role="group" aria-label="${htmlEscape(spec2.title)}">${poster}</div>` : `<div data-plot-scroll>${poster}</div>`;
+  const payload = `id="${id3}-data" data-viz-data>${jsonForTemplate(spec2)}`;
+  const data = interactive ? `<script type="application/json" ${payload}</script>` : `<template ${payload}</template>`;
   const source = spec2.source ? `<p data-slot="chart-source">${link5(spec2.source.label, spec2.source.href)}</p>` : "";
-  return `<figure data-slot="viz" data-viz-tier="2" id="${id3}"><figcaption id="${id3}-caption">${htmlEscape(spec2.title)}${spec2.caption ? ` <span>${htmlEscape(spec2.caption)}</span>` : ""}</figcaption>${legend}<div data-plot-scroll>${poster}</div>${note}${source}<template id="${id3}-data" data-viz-data>${jsonForTemplate(spec2)}</template>${tableMarkup(spec2)}</figure>`;
+  return `<figure data-slot="viz" data-viz-tier="2" id="${id3}"${hooks}><figcaption id="${id3}-caption">${htmlEscape(spec2.title)}${spec2.caption ? ` <span>${htmlEscape(spec2.caption)}</span>` : ""}</figcaption>${legend}${stage}${note}${source}${data}${tableMarkup(initial)}</figure>`;
 };
 
 // packages/ui/src/viz/reference-cube.ts
@@ -90766,7 +93121,10 @@ var REFERENCE_CUBE_RUNTIME_SHA256 = scriptHash(RUNTIME_SCRIPT);
 
 // packages/ui/src/verify.ts
 var PROG = "pressbed-ui";
-var TRUSTED_VIZ_DIGESTS = /* @__PURE__ */ new Set([REFERENCE_CUBE_RUNTIME_SHA256]);
+var TRUSTED_VIZ_DIGESTS = /* @__PURE__ */ new Set([
+  REFERENCE_CUBE_RUNTIME_SHA256,
+  PB_CHART_RUNTIME_SHA256
+]);
 var JS_URL_RE = /^(?:javascript|vbscript):/iu;
 var URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 var URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href"];
@@ -90780,17 +93138,17 @@ var UNSAFE_RUNTIME_RES = [
   /\bEventSource\b/u,
   /\bsendBeacon\b/u
 ];
-var scriptElementIssue = (line4) => ({
+var scriptElementIssue = (line5) => ({
   code: "ui-script",
   message: "The page has a script element.",
   fix: "Remove it. Pressbed UI needs no JavaScript.",
-  line: line4
+  line: line5
 });
-var issueAt = (code, message2, fix, line4) => ({
+var issueAt = (code, message2, fix, line5) => ({
   code,
   message: message2,
   fix,
-  line: line4
+  line: line5
 });
 var isPlainObject = (value4) => typeof value4 === "object" && value4 !== null && !Array.isArray(value4);
 var isFiniteNumber = (value4) => typeof value4 === "number" && Number.isFinite(value4);
@@ -90842,23 +93200,23 @@ var SafetyParser = class extends Parser2 {
   add(code, message2, fix) {
     this.errors.push(issueAt(code, message2, fix, this.getpos()[0]));
   }
-  reserve(line4) {
+  reserve(line5) {
     const errorIndex = this.errors.length;
-    this.errors.push({ code: "", message: "", fix: "", line: line4 });
+    this.errors.push({ code: "", message: "", fix: "", line: line5 });
     return errorIndex;
   }
   startScript(attrs) {
-    const line4 = this.getpos()[0];
-    const errorIndex = this.reserve(line4);
+    const line5 = this.getpos()[0];
+    const errorIndex = this.reserve(line5);
     this.openScript = {
       attrs,
-      line: line4,
+      line: line5,
       insideViz: this.figureStack.some((isViz) => isViz),
       errorIndex,
       body: ""
     };
   }
-  bundleIssues(attrs, body, line4) {
+  bundleIssues(attrs, body, line5) {
     this.bundleCount += 1;
     if (this.bundleCount > 1) {
       return [
@@ -90866,7 +93224,7 @@ var SafetyParser = class extends Parser2 {
           "ui-viz-multiple-bundles",
           "The page has more than one viz bundle.",
           "Keep one data-pb-viz-bundle script.",
-          line4
+          line5
         )
       ];
     }
@@ -90879,7 +93237,7 @@ var SafetyParser = class extends Parser2 {
           "ui-viz-bundle-hash",
           "The viz bundle hash does not match.",
           "Rebuild the bundle so data-pb-viz-sha256 matches the script.",
-          line4
+          line5
         )
       );
     } else if (!this.trustedDigests.has(hash2)) {
@@ -90888,7 +93246,7 @@ var SafetyParser = class extends Parser2 {
           "ui-viz-bundle-untrusted",
           "The viz bundle digest is not in the trusted runtime manifest.",
           "Use a certified Pressbed viz runtime bundle or pass its independently verified digest.",
-          line4
+          line5
         )
       );
     }
@@ -90898,7 +93256,7 @@ var SafetyParser = class extends Parser2 {
           "ui-viz-unsafe-runtime",
           "The viz bundle uses a forbidden runtime API.",
           "Remove eval, Function, fetch, XMLHttpRequest, WebSocket, EventSource and sendBeacon.",
-          line4
+          line5
         )
       );
     }
@@ -91026,7 +93384,8 @@ var verifyHtml = (source, options3) => {
   const targets = stamped ? TARGETS : TARGETS.slice(0, 1);
   const outputs = targets.map((target) => bundle(source, target));
   const first2 = outputs[0];
-  const resolvedProfile = first2?.[1].uiInteractive === "viz" ? "viz" : "static";
+  const chartFragment = isChartFragment(source);
+  const resolvedProfile = first2?.[1].uiInteractive === "viz" || chartFragment && source.includes('data-pb-chart="1"') ? "viz" : "static";
   const trusted = options3?.trustedVizDigests ?? TRUSTED_VIZ_DIGESTS;
   const parser = new SafetyParser(resolvedProfile, trusted);
   parser.parse(source);
@@ -91034,7 +93393,7 @@ var verifyHtml = (source, options3) => {
   const errors = parser.errors;
   for (const message2 of new Set(first2 === void 0 ? [] : first2[1].warnings))
     warnings2.push(bundlerWarning(message2));
-  if (!features.optedIn && !isChartFragment(source)) {
+  if (!features.optedIn && !chartFragment) {
     warnings2.push({
       code: "ui-not-opted-in",
       message: "The page has no pressbed-ui meta tag, so it gets no Pressbed UI CSS.",
@@ -91209,8 +93568,8 @@ var hostnameOf = (netloc) => {
   const [, open3, bracketed] = partition6(hostinfo, "[");
   const host = open3 !== "" ? partition6(bracketed, "]")[0] : partition6(hostinfo, ":")[0];
   if (host === "") return void 0;
-  const [name, percent, zone] = partition6(host, "%");
-  return name.toLowerCase() + percent + zone;
+  const [name, percent2, zone] = partition6(host, "%");
+  return name.toLowerCase() + percent2 + zone;
 };
 var portOk = (netloc) => {
   const hostinfo = rpartition(netloc, "@")[2];
@@ -91263,14 +93622,14 @@ var splitLinesKeepEnds = (text5) => {
   const re3 = new RegExp(`\\r\\n|[${BREAKS}]`, "gu");
   let at2 = 0;
   for (const m of text5.matchAll(re3)) {
-    const end3 = m.index + m[0].length;
-    out2.push(text5.slice(at2, end3));
-    at2 = end3;
+    const end4 = m.index + m[0].length;
+    out2.push(text5.slice(at2, end4));
+    at2 = end4;
   }
   if (at2 < text5.length) out2.push(text5.slice(at2));
   return out2;
 };
-var splitLinesPlain = (text5) => splitLinesKeepEnds(text5).map((line4) => line4.replace(TRAILING_BREAK, ""));
+var splitLinesPlain = (text5) => splitLinesKeepEnds(text5).map((line5) => line5.replace(TRAILING_BREAK, ""));
 var safeLinkDestination = (destination) => {
   if (destination === "" || destination.includes("\\")) return false;
   for (const char of destination) {
@@ -91282,17 +93641,17 @@ var safeLinkDestination = (destination) => {
   if (!portOk(parsed.netloc)) return false;
   return (parsed.scheme === "http" || parsed.scheme === "https") && parsed.netloc !== "" && Predicate_exports.isNotUndefined(hostname5);
 };
-var anchor = (destination, label) => `<a href="${htmlEscape(destination)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+var anchor = (destination, label2) => `<a href="${htmlEscape(destination)}" target="_blank" rel="noopener noreferrer">${label2}</a>`;
 var scanMarkdownLinks = (text5) => {
   const closers = /* @__PURE__ */ new Map();
-  const stack2 = [];
+  const stack3 = [];
   for (let cursor = 0; cursor < text5.length; cursor++) {
     const char = text5.charAt(cursor);
     const escaped = cursor > 0 && text5.charAt(cursor - 1) === "\\";
     if (char === "(" && !escaped) {
-      stack2.push(cursor);
-    } else if (char === ")" && !escaped && stack2.length > 0) {
-      const open3 = stack2.pop();
+      stack3.push(cursor);
+    } else if (char === ")" && !escaped && stack3.length > 0) {
+      const open3 = stack3.pop();
       if (Predicate_exports.isNotUndefined(open3)) closers.set(open3, cursor);
     }
   }
@@ -91334,10 +93693,10 @@ var bareUrlAt = (text5, start) => {
     const before2 = previousCodePoint(text5, start);
     if (ALNUM.test(before2) || before2 === "_" || before2 === "@") return Option_exports.none();
   }
-  let end3 = start;
-  while (end3 < text5.length && !isSpaceChar(text5.charAt(end3)) && !text5.startsWith("\\\n", end3) && !"<>\"'`".includes(text5.charAt(end3)))
-    end3++;
-  const candidate = text5.slice(start, end3);
+  let end4 = start;
+  while (end4 < text5.length && !isSpaceChar(text5.charAt(end4)) && !text5.startsWith("\\\n", end4) && !"<>\"'`".includes(text5.charAt(end4)))
+    end4++;
+  const candidate = text5.slice(start, end4);
   let urlEnd = candidate.length;
   const opening = candidate.split("(").length - 1;
   let closing = candidate.split(")").length - 1;
@@ -91353,7 +93712,7 @@ var bareUrlAt = (text5, start) => {
     }
   }
   const destination = candidate.slice(0, urlEnd);
-  return safeLinkDestination(destination) ? Option_exports.some({ end: end3, destination, suffix: candidate.slice(urlEnd) }) : Option_exports.none();
+  return safeLinkDestination(destination) ? Option_exports.some({ end: end4, destination, suffix: candidate.slice(urlEnd) }) : Option_exports.none();
 };
 var renderInline = (text5, allowLinks) => {
   const rendered = [];
@@ -91387,12 +93746,12 @@ var renderInline = (text5, allowLinks) => {
     if (allowLinks && char === "[") {
       const link6 = links.get(cursor);
       if (Predicate_exports.isNotUndefined(link6)) {
-        const [end3, labelStart, labelEnd, destinationStart, destinationEnd] = link6;
+        const [end4, labelStart, labelEnd, destinationStart, destinationEnd] = link6;
         const destination = text5.slice(destinationStart, destinationEnd);
         rendered.push(
-          safeLinkDestination(destination) ? anchor(destination, renderInline(text5.slice(labelStart, labelEnd), false)) : htmlEscape(text5.slice(cursor, end3))
+          safeLinkDestination(destination) ? anchor(destination, renderInline(text5.slice(labelStart, labelEnd), false)) : htmlEscape(text5.slice(cursor, end4))
         );
-        cursor = end3;
+        cursor = end4;
         continue;
       }
     }
@@ -91431,8 +93790,8 @@ var renderInline = (text5, allowLinks) => {
   return rendered.join("");
 };
 var inline = (text5) => renderInline(text5, true);
-var splitTableRow = (line4) => {
-  let text5 = pyStrip(line4);
+var splitTableRow = (line5) => {
+  let text5 = pyStrip(line5);
   if (text5.startsWith("|")) text5 = text5.slice(1);
   if (text5.endsWith("|")) text5 = text5.slice(0, -1);
   const cells = [];
@@ -91456,15 +93815,15 @@ var splitTableRow = (line4) => {
   return cells;
 };
 var SEPARATOR_CELL = /^:?-{3,}:?$/u;
-var parseTableSeparator = (line4) => {
-  const cells = splitTableRow(line4);
+var parseTableSeparator = (line5) => {
+  const cells = splitTableRow(line5);
   const aligns = [];
   for (const cell2 of cells) {
-    const compact3 = cell2.replaceAll(" ", "");
-    if (!SEPARATOR_CELL.test(compact3)) return Option_exports.none();
-    if (compact3.startsWith(":") && compact3.endsWith(":")) aligns.push("center");
-    else if (compact3.endsWith(":")) aligns.push("right");
-    else if (compact3.startsWith(":")) aligns.push("left");
+    const compact4 = cell2.replaceAll(" ", "");
+    if (!SEPARATOR_CELL.test(compact4)) return Option_exports.none();
+    if (compact4.startsWith(":") && compact4.endsWith(":")) aligns.push("center");
+    else if (compact4.endsWith(":")) aligns.push("right");
+    else if (compact4.startsWith(":")) aligns.push("left");
     else aligns.push("");
   }
   return Option_exports.some(aligns);
@@ -91514,8 +93873,8 @@ var lineText = (rawLine) => {
 var FENCE_OPEN = pyRegex("^ {0,3}(`{3,}|~{3,})([^\\r\\n]*)$", "s");
 var LANGUAGE = /^[A-Za-z0-9_+-]+$/u;
 var WHITESPACE_RUN = pyRegex(`[${PY_SPACE}]+`);
-var fenceOpening = (line4) => {
-  const match10 = FENCE_OPEN.exec(line4);
+var fenceOpening = (line5) => {
+  const match10 = FENCE_OPEN.exec(line5);
   const run10 = match10?.[1];
   const rest = match10?.[2];
   if (Predicate_exports.isUndefined(run10) || Predicate_exports.isUndefined(rest)) return Option_exports.none();
@@ -91528,36 +93887,36 @@ var fenceOpening = (line4) => {
     language: first2 !== "" && LANGUAGE.test(first2) ? first2 : ""
   });
 };
-var fenceCloses = (line4, marker, minimumLength) => new RegExp(`^ {0,3}(?:${marker === "`" ? "`" : "~"}){${minimumLength},}[ \\t]*$`, "u").test(line4);
+var fenceCloses = (line5, marker, minimumLength) => new RegExp(`^ {0,3}(?:${marker === "`" ? "`" : "~"}){${minimumLength},}[ \\t]*$`, "u").test(line5);
 var HEADING = pyRegex("^ {0,3}(#{1,6})(?:[ \\t]+(.*)|[ \\t]*)$", "s");
 var HEADING_CLOSER = /[ \t]+#+[ \t]*$/u;
-var heading = (line4) => {
-  const match10 = HEADING.exec(line4);
+var heading = (line5) => {
+  const match10 = HEADING.exec(line5);
   const hashes = match10?.[1];
   if (Predicate_exports.isUndefined(hashes)) return Option_exports.none();
   const content = pyStrip(match10?.[2] ?? "").replace(HEADING_CLOSER, "");
   return Option_exports.some([hashes.length, content]);
 };
-var isHorizontalRule = (line4) => {
-  const compact3 = pyStrip(line4).replaceAll(" ", "").replaceAll("	", "");
-  const first2 = compact3.charAt(0);
-  return compact3.length >= 3 && "*_-".includes(first2) && [...compact3].every((char) => char === first2);
+var isHorizontalRule = (line5) => {
+  const compact4 = pyStrip(line5).replaceAll(" ", "").replaceAll("	", "");
+  const first2 = compact4.charAt(0);
+  return compact4.length >= 3 && "*_-".includes(first2) && [...compact4].every((char) => char === first2);
 };
 var LIST_ITEM = pyRegex("^[ \\t]*([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
 var TASK = /^\[([ xX])\][ \t]+(.+)$/su;
-var indentation = (line4) => {
+var indentation = (line5) => {
   let column2 = 0;
-  for (const char of line4) {
+  for (const char of line5) {
     if (char === " ") column2++;
     else if (char === "	") column2 += 4 - column2 % 4;
     else return column2;
   }
   return -1;
 };
-var listItem = (line4, nested2 = false) => {
-  const match10 = LIST_ITEM.exec(line4);
-  if (!match10 || isHorizontalRule(line4)) return Option_exports.none();
-  const indent = indentation(line4);
+var listItem = (line5, nested2 = false) => {
+  const match10 = LIST_ITEM.exec(line5);
+  if (!match10 || isHorizontalRule(line5)) return Option_exports.none();
+  const indent = indentation(line5);
   if (!nested2 && indent > 3) return Option_exports.none();
   return Option_exports.some({
     type: match10[1]?.length === 1 ? "ul" : "ol",
@@ -91566,11 +93925,11 @@ var listItem = (line4, nested2 = false) => {
   });
 };
 var paragraphHtml = (lines2) => {
-  const text5 = lines2.map((line4, i) => {
-    const content = pyStrip(line4);
+  const text5 = lines2.map((line5, i) => {
+    const content = pyStrip(line5);
     if (i === lines2.length - 1) return content;
-    if (line4.endsWith("  ")) return content + "  \n";
-    return content + (line4.endsWith("\\") ? "\n" : " ");
+    if (line5.endsWith("  ")) return content + "  \n";
+    return content + (line5.endsWith("\\") ? "\n" : " ");
   });
   return inline(text5.join("")).replaceAll("  \n", "<br>").replaceAll(/(?<!\\)\\+\n/gu, (run10) => {
     const slashes = run10.length - 1;
@@ -91581,12 +93940,12 @@ var openItem = (lines2) => {
   const task = TASK.exec(lines2[0] ?? "");
   if (!task) return `<li>${paragraphHtml(lines2)}`;
   const checked = task[1] === " " ? "" : " checked";
-  const label = paragraphHtml([task[2] ?? "", ...lines2.slice(1)]);
-  return `<li class="task-list-item"><label><input type="checkbox" disabled${checked}> ${label}</label>`;
+  const label2 = paragraphHtml([task[2] ?? "", ...lines2.slice(1)]);
+  return `<li class="task-list-item"><label><input type="checkbox" disabled${checked}> ${label2}</label>`;
 };
 var BLOCKQUOTE = /^ {0,3}>/u;
 var BLOCKQUOTE_MARK = /^ {0,3}>[ \t]?/u;
-var isBlockquote = (line4) => BLOCKQUOTE.test(line4);
+var isBlockquote = (line5) => BLOCKQUOTE.test(line5);
 var startsTable = (lines2, index3) => {
   const current = lines2[index3];
   const next2 = lines2[index3 + 1];
@@ -91666,12 +94025,12 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
     return parts2.join("\n");
   };
   while (index3 < lines2.length) {
-    const line4 = at2(index3);
-    if (pyStrip(line4) === "") {
+    const line5 = at2(index3);
+    if (pyStrip(line5) === "") {
       index3 += 1;
       continue;
     }
-    const fence = fenceOpening(line4);
+    const fence = fenceOpening(line5);
     if (Option_exports.isSome(fence)) {
       const { marker, length: length4, language } = fence.value;
       index3 += 1;
@@ -91701,24 +94060,24 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
       );
       continue;
     }
-    const head6 = heading(line4);
+    const head6 = heading(line5);
     if (Option_exports.isSome(head6)) {
       const [level, content] = head6.value;
       out2.push(`<h${level}>${inline(content)}</h${level}>`);
       index3 += 1;
       continue;
     }
-    if (isHorizontalRule(line4)) {
+    if (isHorizontalRule(line5)) {
       out2.push("<hr>");
       index3 += 1;
       continue;
     }
-    const item = listItem(line4);
+    const item = listItem(line5);
     if (Option_exports.isSome(item)) {
       out2.push(renderList(item.value, 1));
       continue;
     }
-    if (quoteDepth < MAX_QUOTE_DEPTH && isBlockquote(line4)) {
+    if (quoteDepth < MAX_QUOTE_DEPTH && isBlockquote(line5)) {
       const quoted2 = [];
       while (index3 < lines2.length && isBlockquote(at2(index3))) {
         quoted2.push(at2(index3).replace(BLOCKQUOTE_MARK, ""));
@@ -91727,10 +94086,10 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
       const callout = brief2 ? CALLOUT.exec(pyStrip(quoted2[0] ?? "")) : null;
       const kind = callout?.[1]?.toLowerCase();
       if (Predicate_exports.isNotUndefined(kind) && Object.hasOwn(CALLOUT_TITLES, kind)) {
-        const title2 = pyStrip(callout?.[2] ?? "") || (CALLOUT_TITLES[kind] ?? "");
+        const title3 = pyStrip(callout?.[2] ?? "") || (CALLOUT_TITLES[kind] ?? "");
         const quoteBody = markdownToBody(quoted2.slice(1).join("\n"), true, quoteDepth + 1);
         out2.push(
-          `<aside class="callout callout-${kind}"><p class="callout-title">${inline(title2)}</p>
+          `<aside class="callout callout-${kind}"><p class="callout-title">${inline(title3)}</p>
 ${quoteBody}
 </aside>`
         );
@@ -91762,11 +94121,11 @@ var LEADING_DOTS = /^\.+/;
 var pathStem = (path2) => {
   const parts2 = path2.split("/").filter((part) => part !== "" && part !== ".");
   const name = parts2[parts2.length - 1] ?? "";
-  const dot3 = name.lastIndexOf(".");
-  return name.replace(LEADING_DOTS, "").includes(".") ? name.slice(0, dot3) : name;
+  const dot4 = name.lastIndexOf(".");
+  return name.replace(LEADING_DOTS, "").includes(".") ? name.slice(0, dot4) : name;
 };
 var isCased = (char) => char.toLowerCase() !== char || char.toUpperCase() !== char;
-var title = (text5) => {
+var title2 = (text5) => {
   let previousCased = false;
   let out2 = "";
   for (const char of text5) {
@@ -91777,11 +94136,11 @@ var title = (text5) => {
   return out2;
 };
 var titleFromContent = (filename, text5) => {
-  for (const line4 of splitLinesPlain(text5)) {
-    const found = TITLE_LINE.exec(pyStrip(line4))?.[1];
+  for (const line5 of splitLinesPlain(text5)) {
+    const found = TITLE_LINE.exec(pyStrip(line5))?.[1];
     if (Predicate_exports.isNotUndefined(found)) return codePointSlice2(pyStrip(found), 100);
   }
-  return pyStrip(title(pathStem(filename).replaceAll("-", " ").replaceAll("_", " "))) || "Tailplan Draft";
+  return pyStrip(title2(pathStem(filename).replaceAll("-", " ").replaceAll("_", " "))) || "Tailplan Draft";
 };
 
 // packages/themes/src/brief.ts
@@ -91864,19 +94223,19 @@ var splitFrontMatter = (content) => Effect_exports.gen(function* () {
   const lines2 = splitLinesPlain(content);
   if (lines2.length === 0 || pyStrip(lines2[0] ?? "") !== "---")
     return { fields: /* @__PURE__ */ new Map(), body: content };
-  let end3 = -1;
+  let end4 = -1;
   for (let at2 = 1; at2 < Math.min(lines2.length, MAX_FRONT_MATTER_LINES + 2); at2++) {
     if (pyStrip(lines2[at2] ?? "") === "---") {
-      end3 = at2;
+      end4 = at2;
       break;
     }
   }
-  if (end3 < 0) return yield* fail20("Front matter has no closing --- line within 64 lines");
+  if (end4 < 0) return yield* fail20("Front matter has no closing --- line within 64 lines");
   const fields2 = /* @__PURE__ */ new Map();
-  for (let at2 = 1; at2 < end3; at2++) {
-    const line4 = pyStrip(lines2[at2] ?? "");
-    if (line4 === "") continue;
-    const match10 = FRONT_MATTER_LINE.exec(line4);
+  for (let at2 = 1; at2 < end4; at2++) {
+    const line5 = pyStrip(lines2[at2] ?? "");
+    if (line5 === "") continue;
+    const match10 = FRONT_MATTER_LINE.exec(line5);
     const key6 = match10?.[1];
     if (Predicate_exports.isUndefined(key6))
       return yield* fail20(`Front matter line ${at2 + 1} must be key: value`);
@@ -91891,7 +94250,7 @@ var splitFrontMatter = (content) => Effect_exports.gen(function* () {
       return yield* fail20(`Front matter value for ${key6} is too long`);
     fields2.set(key6, value4);
   }
-  return { fields: fields2, body: lines2.slice(end3 + 1).join("\n") };
+  return { fields: fields2, body: lines2.slice(end4 + 1).join("\n") };
 });
 var TOPIC = pyRegex("^([a-z][a-z0-9-]{0,31})\\s*=\\s*(.+)$", "s");
 var parseTopics = (value4) => Effect_exports.gen(function* () {
@@ -91899,13 +94258,13 @@ var parseTopics = (value4) => Effect_exports.gen(function* () {
   for (const item of value4.split(",").map((part) => pyStrip(part)).filter((part) => part !== "")) {
     const match10 = TOPIC.exec(item);
     const ident = match10?.[1];
-    const label = match10?.[2];
-    if (Predicate_exports.isUndefined(ident) || Predicate_exports.isUndefined(label)) {
+    const label2 = match10?.[2];
+    if (Predicate_exports.isUndefined(ident) || Predicate_exports.isUndefined(label2)) {
       return yield* fail20("Each topic must be id=Label, for example pol=Politics");
     }
     if (topics.has(ident)) return yield* fail20(`Duplicate topic: ${ident}`);
     if (topics.size === TOPIC_SLOTS) return yield* fail20(`Use no more than ${TOPIC_SLOTS} topics`);
-    topics.set(ident, { slot: topics.size + 1, label: pyStrip(label) });
+    topics.set(ident, { slot: topics.size + 1, label: pyStrip(label2) });
   }
   return topics;
 });
@@ -91913,9 +94272,9 @@ var HEADING_WITH_ATTRIBUTES = pyRegex("^(.*?)[ \\t]*\\{([^{}]*)\\}[ \\t]*$", "s"
 var ATTRIBUTE_TOKEN = pyRegex('\\s*([a-z]+)=(?:"([^"]*)"|([^\\s"]+))\\s*', "y");
 var parseHeading = (text5) => Effect_exports.gen(function* () {
   const match10 = HEADING_WITH_ATTRIBUTES.exec(text5);
-  const title2 = match10?.[1];
+  const title3 = match10?.[1];
   const raw2 = match10?.[2];
-  if (Predicate_exports.isUndefined(title2) || Predicate_exports.isUndefined(raw2))
+  if (Predicate_exports.isUndefined(title3) || Predicate_exports.isUndefined(raw2))
     return { title: text5, attributes: /* @__PURE__ */ new Map() };
   const attributes = /* @__PURE__ */ new Map();
   let position = 0;
@@ -91932,38 +94291,38 @@ var parseHeading = (text5) => Effect_exports.gen(function* () {
     attributes.set(key6, found[2] ?? found[3] ?? "");
     position = ATTRIBUTE_TOKEN.lastIndex;
   }
-  return { title: title2, attributes };
+  return { title: title3, attributes };
 });
 var splitSections = (body) => {
-  let title2;
+  let title3;
   const preamble = [];
-  const sections = [];
+  const sections2 = [];
   let fence;
-  for (const line4 of splitLinesPlain(body)) {
-    const target = sections[sections.length - 1]?.lines ?? preamble;
+  for (const line5 of splitLinesPlain(body)) {
+    const target = sections2[sections2.length - 1]?.lines ?? preamble;
     if (Predicate_exports.isNotUndefined(fence)) {
-      if (fenceCloses(line4, fence.marker, fence.length)) fence = void 0;
-      target.push(line4);
+      if (fenceCloses(line5, fence.marker, fence.length)) fence = void 0;
+      target.push(line5);
       continue;
     }
-    const opening = fenceOpening(line4);
+    const opening = fenceOpening(line5);
     if (Option_exports.isSome(opening)) {
       fence = { marker: opening.value.marker, length: opening.value.length };
-      target.push(line4);
+      target.push(line5);
       continue;
     }
-    const head6 = heading(line4);
+    const head6 = heading(line5);
     const level = Option_exports.match(head6, { onNone: () => 0, onSome: ([found]) => found });
     const text5 = Option_exports.match(head6, { onNone: () => "", onSome: ([, content]) => content });
-    if (level === 1 && Predicate_exports.isUndefined(title2) && sections.length === 0) {
-      title2 = text5;
+    if (level === 1 && Predicate_exports.isUndefined(title3) && sections2.length === 0) {
+      title3 = text5;
     } else if (level === 2) {
-      sections.push({ heading: text5, lines: [] });
+      sections2.push({ heading: text5, lines: [] });
     } else {
-      target.push(line4);
+      target.push(line5);
     }
   }
-  return { title: title2, preamble, sections };
+  return { title: title3, preamble, sections: sections2 };
 };
 var topicColor = (topic, topics, heading2) => Effect_exports.gen(function* () {
   if (Predicate_exports.isUndefined(topic)) return "";
@@ -91979,16 +94338,16 @@ var axisTicks2 = (total) => {
   const ticks2 = [];
   for (let at2 = 0; at2 < total; at2 += step3) {
     if (at2 > 0 && total - at2 < minimumTail) break;
-    const label = longForm ? clock(at2, true) : String(Math.floor(at2 / 60));
-    ticks2.push([pyRoundN(at2 / total * 100, 1), label]);
+    const label2 = longForm ? clock(at2, true) : String(Math.floor(at2 / 60));
+    ticks2.push([pyRoundN(at2 / total * 100, 1), label2]);
   }
-  const end3 = longForm ? `${clock(total, true)} h` : `${pyRound(total / 60)} min`;
-  ticks2.push([100, end3]);
+  const end4 = longForm ? `${clock(total, true)} h` : `${pyRound(total / 60)} min`;
+  ticks2.push([100, end4]);
   return ticks2;
 };
 var styleAttribute = (color3) => color3 !== "" ? ` style="${pyStrip(color3)}"` : "";
-var runOfShow = (sections, topics, length4, longForm) => {
-  const timed3 = sections.filter((section) => Predicate_exports.isNotUndefined(section.seconds));
+var runOfShow = (sections2, topics, length4, longForm) => {
+  const timed3 = sections2.filter((section) => Predicate_exports.isNotUndefined(section.seconds));
   const out2 = ['<nav class="ros" aria-label="Contents">', "<h2>Contents</h2>"];
   if (Predicate_exports.isNotUndefined(length4) && timed3.length >= 2) {
     out2.push(
@@ -91998,18 +94357,18 @@ var runOfShow = (sections, topics, length4, longForm) => {
     if (firstStart > 0) out2.push(`<span style="flex: ${firstStart}"></span>`);
     for (const section of timed3) {
       const seconds3 = section.seconds ?? 0;
-      const label = `${plain(section.heading)}, ${stamp(seconds3, longForm)}`;
+      const label2 = `${plain(section.heading)}, ${stamp(seconds3, longForm)}`;
       out2.push(
-        `<a href="#${section.id}" title="${label}" aria-label="${label}" style="${section.color}flex: ${(section.end ?? length4) - seconds3}"></a>`
+        `<a href="#${section.id}" title="${label2}" aria-label="${label2}" style="${section.color}flex: ${(section.end ?? length4) - seconds3}"></a>`
       );
     }
     out2.push("</div>");
     const ticks2 = axisTicks2(length4);
     out2.push(
-      '<div class="axis" aria-hidden="true">' + ticks2.map(([left2, label]) => `<span style="left: ${fmtFixed(left2, 1)}%">${label}</span>`).join("") + "</div>"
+      '<div class="axis" aria-hidden="true">' + ticks2.map(([left2, label2]) => `<span style="left: ${fmtFixed(left2, 1)}%">${label2}</span>`).join("") + "</div>"
     );
     const used = [...topics.keys()].filter(
-      (ident) => sections.some((section) => section.topic === ident)
+      (ident) => sections2.some((section) => section.topic === ident)
     );
     if (used.length > 0) {
       out2.push(
@@ -92021,7 +94380,7 @@ var runOfShow = (sections, topics, length4, longForm) => {
     }
   }
   out2.push('<ol class="toc">');
-  for (const section of sections) {
+  for (const section of sections2) {
     const labelTime = Predicate_exports.isNotUndefined(section.seconds) ? stamp(section.seconds, longForm) : plain(section.locator ?? "");
     out2.push(
       `<li><a href="#${section.id}"${styleAttribute(section.color)}><span class="ts">${labelTime}</span><span class="t">${plain(section.heading)}</span></a></li>`
@@ -92035,19 +94394,19 @@ var extractDesignFrontMatter = (content) => {
   if (lines2.length === 0 || pyStrip(lines2[0] ?? "") !== "---") {
     return { fields: /* @__PURE__ */ new Map(), body: content };
   }
-  let end3 = -1;
+  let end4 = -1;
   for (let at2 = 1; at2 < Math.min(lines2.length, MAX_FRONT_MATTER_LINES + 2); at2++) {
     if (pyStrip(lines2[at2] ?? "") === "---") {
-      end3 = at2;
+      end4 = at2;
       break;
     }
   }
-  if (end3 < 0) return { fields: /* @__PURE__ */ new Map(), body: content };
+  if (end4 < 0) return { fields: /* @__PURE__ */ new Map(), body: content };
   const fields2 = /* @__PURE__ */ new Map();
-  for (let at2 = 1; at2 < end3; at2++) {
-    const line4 = pyStrip(lines2[at2] ?? "");
-    if (line4 === "") continue;
-    const match10 = FRONT_MATTER_LINE.exec(line4);
+  for (let at2 = 1; at2 < end4; at2++) {
+    const line5 = pyStrip(lines2[at2] ?? "");
+    if (line5 === "") continue;
+    const match10 = FRONT_MATTER_LINE.exec(line5);
     const key6 = match10?.[1];
     if (Predicate_exports.isUndefined(key6) || !DESIGN_FRONT_MATTER_KEYS.has(key6) || fields2.has(key6)) {
       return { fields: /* @__PURE__ */ new Map(), body: content };
@@ -92059,12 +94418,12 @@ var extractDesignFrontMatter = (content) => {
     fields2.set(key6, value4);
   }
   if (fields2.size === 0) return { fields: /* @__PURE__ */ new Map(), body: content };
-  return { fields: fields2, body: lines2.slice(end3 + 1).join("\n") };
+  return { fields: fields2, body: lines2.slice(end4 + 1).join("\n") };
 };
 var briefToBody = (content) => Effect_exports.gen(function* () {
   const { fields: fields2, body } = yield* splitFrontMatter(content);
   const split4 = splitSections(body);
-  const { title: title2, preamble } = split4;
+  const { title: title3, preamble } = split4;
   const topics = yield* parseTopics(fields2.get("topics") ?? "");
   const kind = fields2.get("kind") ?? "other";
   if (!SOURCE_LABELS.has(kind)) {
@@ -92107,7 +94466,7 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
   }
   const longForm = (length4 ?? lastStart ?? 0) >= 3600;
   let timedCount = 0;
-  const sections = drafts.map((draft, at2) => {
+  const sections2 = drafts.map((draft, at2) => {
     const id3 = `s${at2 + 1}`;
     if (Predicate_exports.isUndefined(draft.seconds)) return { ...draft, id: id3, end: void 0 };
     timedCount += 1;
@@ -92116,14 +94475,14 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
   const out2 = ['<header class="brief-head">'];
   const kicker = fields2.get("kicker");
   if (Predicate_exports.isNotUndefined(kicker)) out2.push(`<p class="kicker">${inline(kicker)}</p>`);
-  out2.push(Predicate_exports.isNotUndefined(title2) && title2 !== "" ? `<h1>${inline(title2)}</h1>` : "");
+  out2.push(Predicate_exports.isNotUndefined(title3) && title3 !== "" ? `<h1>${inline(title3)}</h1>` : "");
   const dek = fields2.get("dek");
   if (Predicate_exports.isNotUndefined(dek)) out2.push(`<p class="dek">${inline(dek)}</p>`);
   const facts = [];
   if (Predicate_exports.isNotUndefined(source)) {
-    const label = fields2.get("source-label") || (SOURCE_LABELS.get(kind) ?? "");
+    const label2 = fields2.get("source-label") || (SOURCE_LABELS.get(kind) ?? "");
     facts.push(
-      `<a class="source" href="${htmlEscape(source)}" target="_blank" rel="noopener noreferrer">${plain(label)} \u2197</a>`
+      `<a class="source" href="${htmlEscape(source)}" target="_blank" rel="noopener noreferrer">${plain(label2)} \u2197</a>`
     );
   }
   if (Predicate_exports.isNotUndefined(length4))
@@ -92139,9 +94498,9 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
   out2.push("</header>");
   const intro = markdownToBody(preamble.join("\n"), true);
   if (intro !== "") out2.push(intro);
-  if (sections.length >= 2) out2.push(runOfShow(sections, topics, length4, longForm));
+  if (sections2.length >= 2) out2.push(runOfShow(sections2, topics, length4, longForm));
   let count3 = 0;
-  for (const section of sections) {
+  for (const section of sections2) {
     const head6 = [];
     if (Predicate_exports.isNotUndefined(section.locator)) {
       count3 += 1;
@@ -92168,7 +94527,7 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
       `<section class="seg" id="${section.id}"${styleAttribute(section.color)}><div class="seg-head">${head6.join("")}</div>` + markdownToBody(section.lines.join("\n"), true) + "</section>"
     );
   }
-  return { body: out2.join("\n"), title: title2, fields: fields2 };
+  return { body: out2.join("\n"), title: title3, fields: fields2 };
 });
 
 // packages/themes/src/catalog.ts
@@ -92377,22 +94736,22 @@ var validateTheme = (theme) => Effect_exports.gen(function* () {
   const schema2 = yield* jsonAsset(join11(THEMES_DIR, "schema.json"));
   const problem = validateNode(theme, schema2, "theme");
   if (Option_exports.isSome(problem)) return yield* fail21(problem.value);
-  const palette2 = decodePalette2(theme);
+  const palette3 = decodePalette2(theme);
   for (const [foreground, background] of CONTRAST_PAIRS) {
-    if (contrast(need(palette2.tokens, foreground), need(palette2.tokens, background)) < 4.5) {
-      return yield* fail21(`${palette2.id}: contrast below 4.5 for ${foreground}/${background}`);
+    if (contrast(need(palette3.tokens, foreground), need(palette3.tokens, background)) < 4.5) {
+      return yield* fail21(`${palette3.id}: contrast below 4.5 for ${foreground}/${background}`);
     }
   }
-  return palette2;
+  return palette3;
 });
 var loadTheme = (path2) => jsonAsset(path2).pipe(
   Effect_exports.flatMap(validateTheme),
   Effect_exports.mapError((fault) => fail21(`Invalid theme ${basename(path2)}: ${fault.message}`))
 );
-var loadFolders = (label, builtIn, extra, load2) => Effect_exports.gen(function* () {
+var loadFolders = (label2, builtIn, extra, load2) => Effect_exports.gen(function* () {
   const directories = [builtIn];
   if (extra !== "") {
-    if (!isDirectory(extra)) return yield* fail21(`${label} directory does not exist`);
+    if (!isDirectory(extra)) return yield* fail21(`${label2} directory does not exist`);
     directories.push(extra);
   }
   const result4 = /* @__PURE__ */ new Map();
@@ -92400,7 +94759,7 @@ var loadFolders = (label, builtIn, extra, load2) => Effect_exports.gen(function*
     for (const name of jsonNames(directory)) {
       const item = yield* load2(join11(directory, name));
       if (result4.has(item.id))
-        return yield* fail21(`Duplicate ${label.toLowerCase()} ID: ${item.id}`);
+        return yield* fail21(`Duplicate ${label2.toLowerCase()} ID: ${item.id}`);
       result4.set(item.id, item);
     }
   }
@@ -92495,8 +94854,8 @@ var catalog2 = Effect_exports.gen(function* () {
     for (const name of need(LAYOUTS, id3).css) yield* readAsset(join11(THEMES_DIR, name));
   }
   const combined = /* @__PURE__ */ new Map();
-  for (const [ident, palette2] of themes) {
-    combined.set(ident, families.has(ident) ? { ...palette2, modes: [...MODES3] } : { ...palette2 });
+  for (const [ident, palette3] of themes) {
+    combined.set(ident, families.has(ident) ? { ...palette3, modes: [...MODES3] } : { ...palette3 });
   }
   const presets2 = rawPresets();
   for (const [ident, preset] of families) {
@@ -92538,8 +94897,8 @@ var resolveTarget = (theme, documentType, mode2) => Effect_exports.gen(function*
   const rules2 = yield* policy(themes);
   const ident = selectId(rules2, theme, documentType);
   const families = pigmentFamilies();
-  const palette2 = themes.get(ident);
-  if (Predicate_exports.isNotUndefined(palette2)) {
+  const palette3 = themes.get(ident);
+  if (Predicate_exports.isNotUndefined(palette3)) {
     const alias = Record_exports.get(LEGACY_ALIASES, ident);
     if (Option_exports.isSome(alias)) {
       const [preset, legacyMode] = alias.value;
@@ -92550,12 +94909,12 @@ var resolveTarget = (theme, documentType, mode2) => Effect_exports.gen(function*
       else if (mode2 === void 0) pinned = legacyMode;
       else if (mode2 === "auto") pinned = void 0;
       else pinned = pinMode(mode2);
-      return { kind: "preset", id: ident, preset, pinned, v1: palette2 };
+      return { kind: "preset", id: ident, preset, pinned, v1: palette3 };
     }
-    if (Predicate_exports.isNotUndefined(mode2) && mode2 !== "auto" && mode2 !== palette2.mode) {
-      return yield* fail22(`Custom theme ${ident} supports only ${palette2.mode} mode`);
+    if (Predicate_exports.isNotUndefined(mode2) && mode2 !== "auto" && mode2 !== palette3.mode) {
+      return yield* fail22(`Custom theme ${ident} supports only ${palette3.mode} mode`);
     }
-    return { kind: "v1", id: ident, preset: void 0, pinned: palette2.mode, v1: palette2 };
+    return { kind: "v1", id: ident, preset: void 0, pinned: palette3.mode, v1: palette3 };
   }
   if (families.has(ident)) {
     const pinned = mode2 === void 0 || mode2 === "auto" ? void 0 : pinMode(mode2);
@@ -92563,21 +94922,21 @@ var resolveTarget = (theme, documentType, mode2) => Effect_exports.gen(function*
   }
   return yield* fail22(`Unknown theme: ${ident}. List themes with tailplan themes --json`);
 });
-var v1PigmentTokens = (palette2, withViz) => {
-  const t = palette2.tokens;
-  const mode2 = palette2.mode;
-  const bg = normalizeHex(need(t, "background"));
+var v1PigmentTokens = (palette3, withViz) => {
+  const t = palette3.tokens;
+  const mode2 = palette3.mode;
+  const bg2 = normalizeHex(need(t, "background"));
   const surface = normalizeHex(need(t, "surface"));
-  const planes = [bg, surface];
+  const planes = [bg2, surface];
   const toward = mode2 === LIGHT ? DARK : LIGHT;
   const text5 = normalizeHex(need(t, "text"));
   const border = normalizeHex(need(t, "border"));
-  const solvedAccent = solveMode(need(t, "accent"), bg, surface, { mode: mode2, muted: surface });
+  const solvedAccent = solveMode(need(t, "accent"), bg2, surface, { mode: mode2, muted: surface });
   const mutedForeground = solveLightness(need(t, "muted"), planes, TEXT_TARGET, {
     toward
   });
   const out2 = {
-    background: bg,
+    background: bg2,
     foreground: text5,
     card: surface,
     "card-foreground": text5,
@@ -92588,7 +94947,7 @@ var v1PigmentTokens = (palette2, withViz) => {
     secondary: surface,
     "secondary-foreground": text5,
     border,
-    "border-subtle": mixOklab(need(t, "border"), bg, 0.5),
+    "border-subtle": mixOklab(need(t, "border"), bg2, 0.5),
     "border-strong": border,
     input: border,
     "code-background": normalizeHex(need(t, "code-background")),
@@ -92602,9 +94961,9 @@ var v1PigmentTokens = (palette2, withViz) => {
   const statusL = mode2 === LIGHT ? 0.52 : 0.74;
   for (const [key6, spec2] of Object.entries(primitives().status)) {
     const seed = oklchHex(statusL, spec2.chroma, spec2.hue);
-    const soft2 = mixOklab(bg, seed, mode2 === LIGHT ? 0.12 : 0.2);
+    const soft2 = mixOklab(bg2, seed, mode2 === LIGHT ? 0.12 : 0.2);
     out2[`${key6}-surface`] = soft2;
-    out2[key6] = solveLightness(seed, [bg, surface, soft2], TEXT_TARGET, { toward });
+    out2[key6] = solveLightness(seed, [bg2, surface, soft2], TEXT_TARGET, { toward });
   }
   if (withViz) {
     const viz = need(vizSets(), DEFAULT_VIZ);
@@ -92653,20 +95012,20 @@ var tokenDecls = (target, withViz) => {
   return decls;
 };
 var legacyVariables = (target, fonts, withViz) => {
-  const palette2 = target.v1;
-  if (Predicate_exports.isNotUndefined(palette2) && target.pinned === palette2.mode) {
-    const adapted = v1PigmentTokens(palette2, withViz);
-    const merged = { ...adapted, ...palette2.tokens, ...fonts.tokens };
-    merged["foreground"] = need(palette2.tokens, "text");
-    merged["card"] = need(palette2.tokens, "surface");
+  const palette3 = target.v1;
+  if (Predicate_exports.isNotUndefined(palette3) && target.pinned === palette3.mode) {
+    const adapted = v1PigmentTokens(palette3, withViz);
+    const merged = { ...adapted, ...palette3.tokens, ...fonts.tokens };
+    merged["foreground"] = need(palette3.tokens, "text");
+    merged["card"] = need(palette3.tokens, "surface");
     merged["muted-foreground"] = need(adapted, "muted-foreground");
-    merged["muted"] = need(palette2.tokens, "surface");
-    merged["code-foreground"] = need(palette2.tokens, "code-text");
-    merged["primary-ink"] = need(palette2.tokens, "accent");
-    merged["primary-edge"] = need(palette2.tokens, "accent");
-    merged["ring"] = need(palette2.tokens, "accent");
+    merged["muted"] = need(palette3.tokens, "surface");
+    merged["code-foreground"] = need(palette3.tokens, "code-text");
+    merged["primary-ink"] = need(palette3.tokens, "accent");
+    merged["primary-edge"] = need(palette3.tokens, "accent");
+    merged["ring"] = need(palette3.tokens, "accent");
     return [
-      palette2.mode,
+      palette3.mode,
       Object.entries(merged).map(([key6, value4]) => `--${key6}: ${value4}`).join("; ")
     ];
   }
@@ -92680,27 +95039,27 @@ var legacyVariables = (target, fonts, withViz) => {
   ];
 };
 var canonical2 = (value4) => dumps(value4, { sortKeys: true, compact: true });
-var frozenMetadata = (target, fonts, layout, css, documentType, selection2, engine) => {
+var frozenMetadata = (target, fonts, layout2, css, documentType, selection2, engine) => {
   const fontsSha = sha2562(canonical2(fonts));
   const typography = { ...fonts, sha256: fontsSha };
   const rendererVersion = engine === "ui" ? 5 : 4;
   const renderedMode = target.pinned ?? "auto";
-  const layoutVersion = need(LAYOUTS, layout).version;
+  const layoutVersion = need(LAYOUTS, layout2).version;
   const layoutSha = sha2562(css);
-  const palette2 = target.v1;
-  const useV1 = target.kind === "v1" || engine === "legacy" && Predicate_exports.isNotUndefined(palette2) && target.pinned === palette2.mode;
-  if (useV1 && Predicate_exports.isNotUndefined(palette2)) {
+  const palette3 = target.v1;
+  const useV1 = target.kind === "v1" || engine === "legacy" && Predicate_exports.isNotUndefined(palette3) && target.pinned === palette3.mode;
+  if (useV1 && Predicate_exports.isNotUndefined(palette3)) {
     return {
-      id: palette2.id,
-      version: palette2.version,
+      id: palette3.id,
+      version: palette3.version,
       schemaVersion: 1,
-      sha256: sha2562(canonical2(palette2)),
-      mode: palette2.mode,
+      sha256: sha2562(canonical2(palette3)),
+      mode: palette3.mode,
       engine,
-      tokens: { ...palette2.tokens },
-      source: { ...palette2.source },
+      tokens: { ...palette3.tokens },
+      source: { ...palette3.source },
       typography,
-      layout,
+      layout: layout2,
       layoutVersion,
       layoutSha256: layoutSha,
       rendererVersion,
@@ -92722,9 +95081,9 @@ var frozenMetadata = (target, fonts, layout, css, documentType, selection2, engi
   const rawSource = raw2["source"];
   const rawVersion = raw2["version"];
   const presetSource = Predicate_exports.isObject(rawSource) ? rawSource : {};
-  const source = Predicate_exports.isNotUndefined(palette2) ? { ...palette2.source } : { ...presetSource };
-  const version = Predicate_exports.isNotUndefined(palette2) ? palette2.version : rawVersion;
-  const schemaVersion = Predicate_exports.isNotUndefined(palette2) && target.pinned === palette2.mode ? 1 : 2;
+  const source = Predicate_exports.isNotUndefined(palette3) ? { ...palette3.source } : { ...presetSource };
+  const version = Predicate_exports.isNotUndefined(palette3) ? palette3.version : rawVersion;
+  const schemaVersion = Predicate_exports.isNotUndefined(palette3) && target.pinned === palette3.mode ? 1 : 2;
   return {
     id: target.id,
     version,
@@ -92735,7 +95094,7 @@ var frozenMetadata = (target, fonts, layout, css, documentType, selection2, engi
     tokens: solvedTokens,
     source,
     typography,
-    layout,
+    layout: layout2,
     layoutVersion,
     layoutSha256: layoutSha,
     rendererVersion,
@@ -92749,28 +95108,28 @@ var render2 = (content, options3 = {}) => Effect_exports.gen(function* () {
   const filename = options3.filename ?? "document.md";
   const theme = options3.theme ?? "auto";
   const documentType = options3.documentType ?? "document";
-  const layout = options3.layout ?? "reading";
+  const layout2 = options3.layout ?? "reading";
   if (pyStrip(content) === "") return yield* fail22("Content must be a nonempty string");
   if (format12 !== "markdown" && format12 !== "text")
     return yield* fail22("Format must be markdown or text");
-  if (!isLayout(layout)) return yield* fail22("Unknown layout. Supported layouts: reading, brief");
-  if (layout === "brief" && format12 !== "markdown")
+  if (!isLayout(layout2)) return yield* fail22("Unknown layout. Supported layouts: reading, brief");
+  if (layout2 === "brief" && format12 !== "markdown")
     return yield* fail22("The brief layout requires Markdown content");
   const engine = yield* renderEngine;
   const layoutParts = yield* Effect_exports.forEach(
-    need(LAYOUTS, layout).css,
+    need(LAYOUTS, layout2).css,
     (name) => readAsset(join12(THEMES_DIR, name))
   );
   const layoutCss = layoutParts.join("\n");
   const fonts = yield* resolveTypography(options3.typography);
-  const withViz = layout === "brief";
+  const withViz = layout2 === "brief";
   let rawBody;
   let bodyClass = "";
   let fileLabel = "";
   let frontMatterFields = /* @__PURE__ */ new Map();
   let titleSource = content;
   let briefTitle;
-  if (layout === "brief") {
+  if (layout2 === "brief") {
     const brief2 = yield* briefToBody(content).pipe(
       Effect_exports.mapError((fault) => fail22(fault.message))
     );
@@ -92832,7 +95191,7 @@ var render2 = (content, options3 = {}) => Effect_exports.gen(function* () {
   const baseFrozen = frozenMetadata(
     target,
     fonts,
-    layout,
+    layout2,
     layoutCss,
     documentType,
     effectiveTheme,
@@ -92843,11 +95202,11 @@ var render2 = (content, options3 = {}) => Effect_exports.gen(function* () {
     ...Predicate_exports.isNotUndefined(resolvedPack) ? { pack: resolvedPack } : {},
     ...Predicate_exports.isNotUndefined(resolvedArchetype) ? { archetype: resolvedArchetype } : {}
   };
-  let title2 = titleFromContent(filename, titleSource);
+  let title3 = titleFromContent(filename, titleSource);
   const bodyMode = target.pinned ?? "auto";
-  if (layout === "brief") {
-    title2 = codePointSlice2(
-      Predicate_exports.isNotUndefined(briefTitle) && briefTitle !== "" ? unescape(plain(briefTitle)) : title2,
+  if (layout2 === "brief") {
+    title3 = codePointSlice2(
+      Predicate_exports.isNotUndefined(briefTitle) && briefTitle !== "" ? unescape(plain(briefTitle)) : title3,
       100
     );
     bodyClass = ` class="brief" data-mode="${bodyMode}"`;
@@ -92860,7 +95219,7 @@ var render2 = (content, options3 = {}) => Effect_exports.gen(function* () {
   if (engine === "ui") {
     const tokenRule = `@layer tp.tokens{${rule(":root", tokenDecls(target, withViz))}}`;
     const packChunk = Predicate_exports.isNotUndefined(resolvedPack) && isLaunchPackId(resolvedPack) ? uiMetaChunkCss("pack", resolvedPack) : "";
-    const archetypeChunk = layout === "reading" && packChunk !== "" && Predicate_exports.isNotUndefined(resolvedArchetype) ? uiMetaChunkCss("archetype", resolvedArchetype) : "";
+    const archetypeChunk = layout2 === "reading" && packChunk !== "" && Predicate_exports.isNotUndefined(resolvedArchetype) ? uiMetaChunkCss("archetype", resolvedArchetype) : "";
     const fontDecls = Object.entries(fonts.tokens).map(([key6, value4]) => `--${key6}: ${value4}`).join("; ");
     const blocksLayer = packChunk !== "" && Predicate_exports.isUndefined(options3.typography) ? `@layer tp.blocks { body { padding-bottom: 0; }
 ${layoutCss}
@@ -92876,7 +95235,7 @@ ${READING_LAYOUT}` : "");
 ${layoutCss}`;
   }
   const metadata = htmlEscape(canonical2(frozen));
-  const doc = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' + themeColorMetas(target) + `<meta name="tailplan-theme" content="${metadata}"><title>${htmlEscape(title2)}</title><style>${styleCss}</style></head><body${bodyClass}><main>${fileLabel}${body}</main></body></html>
+  const doc = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' + themeColorMetas(target) + `<meta name="tailplan-theme" content="${metadata}"><title>${htmlEscape(title3)}</title><style>${styleCss}</style></head><body${bodyClass}><main>${fileLabel}${body}</main></body></html>
 `;
   return { doc, frozen };
 });
@@ -92884,8 +95243,8 @@ ${layoutCss}`;
 // packages/public-share/src/html-prep.ts
 var prepFail = (message2) => new PrepError({ message: message2 });
 var extensionOf = (path2) => {
-  const dot3 = path2.lastIndexOf(".");
-  return dot3 === -1 ? "" : path2.slice(dot3).toLowerCase();
+  const dot4 = path2.lastIndexOf(".");
+  return dot4 === -1 ? "" : path2.slice(dot4).toLowerCase();
 };
 var htmlPathOf = (path2) => `${path2.slice(0, path2.length - extensionOf(path2).length)}.html`;
 var SOURCE_FORMATS = /* @__PURE__ */ new Map([
@@ -92932,8 +95291,8 @@ var prepareSources = (sources, options3 = {}) => Effect_exports.gen(function* ()
   const requested = options3.entry === void 0 ? void 0 : htmlPathOf(options3.entry);
   const entry = requested ?? (names.includes("index.html") ? "index.html" : names[0] ?? "");
   if (!(entry in pages)) return yield* prepFail(`The entry page ${entry} is not in the share.`);
-  const title2 = [options3.titleOverride?.trim(), ...titles].find(Predicate_exports.isTruthy) ?? entry;
-  return { entry, pages, externalLinks: [], title: title2 };
+  const title3 = [options3.titleOverride?.trim(), ...titles].find(Predicate_exports.isTruthy) ?? entry;
+  return { entry, pages, externalLinks: [], title: title3 };
 });
 var isElement3 = (node) => "tagName" in node;
 var childrenOf2 = (node) => {
@@ -93211,15 +95570,15 @@ var openShare = (input) => Effect_exports.gen(function* () {
     return yield* usage("No key. Put it in the link as #k=KEY, or use --key-stdin.");
   if (!DOC_KEY_RE.test(key6)) return yield* usage("The key is not valid.");
   const html = target.kind === "url" ? yield* fetchPage(target.location, input.config) : yield* readCapsule(target.location);
-  const envelope = yield* extractEnvelope(html);
+  const envelope2 = yield* extractEnvelope(html);
   const archive = yield* decryptEnvelope({
-    envelope,
+    envelope: envelope2,
     docKey: key6,
     passphrase: input.passphrase,
     publicKeys: input.config.publicKeys,
     now: input.now
   });
-  return { shareId: envelope.shareId, expiresAt: envelope.expiresAt, archive };
+  return { shareId: envelope2.shareId, expiresAt: envelope2.expiresAt, archive };
 });
 var writeArchive = (dir2, archive) => Effect_exports.gen(function* () {
   const root3 = resolve8(dir2);
@@ -93451,13 +95810,13 @@ var extractHeadMeta = (html) => {
   );
   const lastTheme = (test) => themeColors.filter((meta) => test(meta.media)).at(-1)?.content;
   const fallbackBg = lastTheme((media) => media === "");
-  const bg = (test, otherwise) => lastTheme(test) ?? fallbackBg ?? otherwise;
+  const bg2 = (test, otherwise) => lastTheme(test) ?? fallbackBg ?? otherwise;
   return {
     colorScheme: esc(first2("color-scheme") ?? "light dark"),
     description: first2("description"),
     themeColors,
-    lightBg: bg((media) => !DARK_MEDIA_RE.test(media) && LIGHT_MEDIA_RE.test(media), "#FFFCF0"),
-    darkBg: bg((media) => DARK_MEDIA_RE.test(media), "#100F0F")
+    lightBg: bg2((media) => !DARK_MEDIA_RE.test(media) && LIGHT_MEDIA_RE.test(media), "#FFFCF0"),
+    darkBg: bg2((media) => DARK_MEDIA_RE.test(media), "#100F0F")
   };
 };
 var buildPublicSandboxWrapper = (input) => {
@@ -94375,7 +96734,7 @@ var BLOCK_LEN2 = 64;
 var CHUNK_LEN = 1024;
 var at = (words2, i) => words2[i] ?? 0;
 var rotr = (x2, n) => (x2 >>> n | x2 << 32 - n) >>> 0;
-var round3 = (s2, m) => {
+var round4 = (s2, m) => {
   G_LANES.forEach(([a2, b, c3, d], g) => {
     s2[a2] = at(s2, a2) + at(s2, b) + at(m, 2 * g);
     s2[d] = rotr(at(s2, d) ^ at(s2, a2), 16);
@@ -94398,7 +96757,7 @@ var compress = ({ cv, block, counter, blockLen, flags }) => {
   );
   let message2 = block;
   for (let r = 0; r < 7; r++) {
-    round3(state, message2);
+    round4(state, message2);
     const current = message2;
     message2 = PERMUTATION.map((i) => at(current, i));
   }
@@ -94542,12 +96901,12 @@ var send = (request3, token2, body) => execute2(
   ),
   (response) => response.text.pipe(
     Effect_exports.map((text5) => {
-      const envelope = Option_exports.getOrUndefined(decodeEnvelope(text5));
+      const envelope2 = Option_exports.getOrUndefined(decodeEnvelope(text5));
       return {
         status: response.status,
-        success: envelope?.success === true && response.status >= 200 && response.status < 300,
-        codes: (envelope?.errors ?? []).map((item) => item.code),
-        result: envelope?.result
+        success: envelope2?.success === true && response.status >= 200 && response.status < 300,
+        codes: (envelope2?.errors ?? []).map((item) => item.code),
+        result: envelope2?.result
       };
     })
   ),
@@ -95069,21 +97428,21 @@ var reorderLine = (parts2, paragraphRtl) => {
     if (cls === "L" || cls === "R") lastStrong = cls;
     else if (cls === "EN" && lastStrong === "L") types3[at2] = "L";
   }
-  const direction = (cls) => cls === "EN" || cls === "AN" ? "R" : cls;
+  const direction2 = (cls) => cls === "EN" || cls === "AN" ? "R" : cls;
   const levels = Array.from({ length: parts2.length }).fill(base);
   const levelOf = (cls) => cls === "R" ? 1 : cls === "L" ? base * 2 : 2;
   let index3 = 0;
   while (index3 < parts2.length) {
     let resolved = types3[index3] ?? "N";
-    let end3 = index3 + 1;
+    let end4 = index3 + 1;
     if (resolved === "N") {
-      while (end3 < parts2.length && types3[end3] === "N") end3++;
-      const before2 = direction(types3[index3 - 1] ?? paragraph);
-      const after2 = direction(types3[end3] ?? paragraph);
+      while (end4 < parts2.length && types3[end4] === "N") end4++;
+      const before2 = direction2(types3[index3 - 1] ?? paragraph);
+      const after2 = direction2(types3[end4] ?? paragraph);
       resolved = before2 === after2 ? before2 : paragraph;
     }
-    for (let at2 = index3; at2 < end3; at2++) levels[at2] = levelOf(resolved);
-    index3 = end3;
+    for (let at2 = index3; at2 < end4; at2++) levels[at2] = levelOf(resolved);
+    index3 = end4;
   }
   const order = parts2.map((_, at2) => at2);
   const highest = Math.max(0, ...levels);
@@ -95094,10 +97453,10 @@ var reorderLine = (parts2, paragraphRtl) => {
   for (let level = highest; level >= lowestOdd; level--) {
     let at2 = 0;
     while (at2 < order.length) {
-      let end3 = at2;
-      while (end3 < order.length && (levels[order[end3] ?? 0] ?? 0) >= level) end3++;
-      order.splice(at2, end3 - at2, ...order.slice(at2, end3).reverse());
-      at2 = Math.max(end3, at2 + 1);
+      let end4 = at2;
+      while (end4 < order.length && (levels[order[end4] ?? 0] ?? 0) >= level) end4++;
+      order.splice(at2, end4 - at2, ...order.slice(at2, end4).reverse());
+      at2 = Math.max(end4, at2 + 1);
     }
   }
   return order.map((from) => {
@@ -95610,28 +97969,28 @@ var tokenize3 = (graphemes2, tracking, splitHyphens) => {
 var greedyWrapUnits = (tokens, limitUnits, tracking) => {
   const space = spaceUnits(tracking);
   const lines2 = [];
-  let line4 = [];
+  let line5 = [];
   let used = 0;
   const flush2 = () => {
-    if (line4.length > 0) {
-      lines2.push(line4);
-      line4 = [];
+    if (line5.length > 0) {
+      lines2.push(line5);
+      line5 = [];
       used = 0;
     }
   };
   for (const token2 of tokens) {
-    const needsSpace = line4.length > 0 && !token2.glue;
+    const needsSpace = line5.length > 0 && !token2.glue;
     const sepWidth = needsSpace ? space : 0;
-    const joinedWidth = line4.length === 0 ? token2.widthUnits : used + tracking + sepWidth + token2.widthUnits;
+    const joinedWidth = line5.length === 0 ? token2.widthUnits : used + tracking + sepWidth + token2.widthUnits;
     if (joinedWidth <= limitUnits) {
-      if (needsSpace) line4.push(" ");
-      line4.push(...token2.graphemes);
-      used = spanUnits(line4, tracking);
+      if (needsSpace) line5.push(" ");
+      line5.push(...token2.graphemes);
+      used = spanUnits(line5, tracking);
       continue;
     }
     flush2();
     if (token2.widthUnits <= limitUnits) {
-      line4.push(...token2.graphemes);
+      line5.push(...token2.graphemes);
       used = token2.widthUnits;
       continue;
     }
@@ -95646,8 +98005,8 @@ var greedyWrapUnits = (tokens, limitUnits, tracking) => {
       }
     }
     if (slice5.length > 0) {
-      line4 = slice5;
-      used = spanUnits(line4, tracking);
+      line5 = slice5;
+      used = spanUnits(line5, tracking);
     }
   }
   flush2();
@@ -95710,7 +98069,7 @@ var layoutHorizonTitle = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
   const attempt4 = (size9, maxLines2) => {
     const wrapped = wrapHorizon(fullParts, t.maxWidth * 1e3 / size9, maxLines2, t.tracking);
     const height = titleHeightOf(size9, wrapped.lines.length, t.capHeight, t.lineHeight);
-    const layout = {
+    const layout2 = {
       size: size9,
       lines: wrapped.lines,
       truncated: wrapped.truncated,
@@ -95719,11 +98078,11 @@ var layoutHorizonTitle = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
       titleHeight: height,
       lastBaseline: t.top + height
     };
-    return { layout, fits: !wrapped.truncated && !wrapped.broken && height <= maxHeight };
+    return { layout: layout2, fits: !wrapped.truncated && !wrapped.broken && height <= maxHeight };
   };
   for (const size9 of t.tiers) {
-    const { layout, fits } = attempt4(size9, t.maxLines);
-    if (fits) return layout;
+    const { layout: layout2, fits } = attempt4(size9, t.maxLines);
+    if (fits) return layout2;
   }
   const fallbackSize = t.tiers[t.tiers.length - 1] ?? 64;
   let maxLines = t.maxLines;
@@ -95745,20 +98104,20 @@ var drawHorizonLine = (surface, visual, size9, x2, baseline, tracking, color3, s
 var seedFor = (payload) => payload.kind === "encrypted" ? ENCRYPTED_SEED : fnv1a(cleanText(payload.title));
 var renderHorizonSurface = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
   const surface = newSurface(spec2.width, spec2.height, spec2.background);
-  const layout = layoutHorizonTitle(payload, spec2);
+  const layout2 = layoutHorizonTitle(payload, spec2);
   const t = spec2.title;
-  const step3 = lineStepOf(layout.size, t.lineHeight);
-  const firstBaseline = t.top + capOf(layout.size, t.capHeight);
-  const lastRow = layout.lines.length - 1;
-  layout.lines.forEach((line4, row) => {
-    const visual = reorderLine(line4, layout.rtl);
-    const widthPx = spanUnits(visual, t.tracking) * layout.size / 1e3;
-    const x2 = layout.rtl ? t.x + t.maxWidth - widthPx : t.x;
-    const stopIndex = row === lastRow && layout.hasCrimsonStop ? layout.rtl ? 0 : visual.length - 1 : -1;
+  const step3 = lineStepOf(layout2.size, t.lineHeight);
+  const firstBaseline = t.top + capOf(layout2.size, t.capHeight);
+  const lastRow = layout2.lines.length - 1;
+  layout2.lines.forEach((line5, row) => {
+    const visual = reorderLine(line5, layout2.rtl);
+    const widthPx = spanUnits(visual, t.tracking) * layout2.size / 1e3;
+    const x2 = layout2.rtl ? t.x + t.maxWidth - widthPx : t.x;
+    const stopIndex = row === lastRow && layout2.hasCrimsonStop ? layout2.rtl ? 0 : visual.length - 1 : -1;
     drawHorizonLine(
       surface,
       visual,
-      layout.size,
+      layout2.size,
       x2,
       firstBaseline + row * step3,
       t.tracking,
@@ -95769,14 +98128,14 @@ var renderHorizonSurface = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
   });
   const b = spec2.band;
   const g = b.pitch;
-  const freeRows = Math.floor((spec2.height - layout.lastBaseline - b.gap) / g);
+  const freeRows = Math.floor((spec2.height - layout2.lastBaseline - b.gap) / g);
   const rows = Math.max(b.minRows, Math.min(b.maxRows, freeRows));
   const bandHeight = rows * g;
   const bandY = spec2.height - bandHeight;
   const cols = Math.floor(spec2.width / g);
-  const palette2 = b[payload.kind];
+  const palette3 = b[payload.kind];
   if (payload.kind === "public") {
-    paintRect(surface, 0, bandY, spec2.width, bandHeight, palette2.background);
+    paintRect(surface, 0, bandY, spec2.width, bandHeight, palette3.background);
   }
   const seed = seedFor(payload);
   const f1 = Math.max(1, Math.round(2458 / cols));
@@ -95793,7 +98152,7 @@ var renderHorizonSurface = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
       if (cell2 === 0) continue;
       const cx = u * g + g / 2;
       const cy = bandY + v * g + g / 2;
-      const color3 = cell2 === 3 ? palette2.red : cell2 === 2 ? palette2.big : palette2.small;
+      const color3 = cell2 === 3 ? palette3.red : cell2 === 2 ? palette3.big : palette3.small;
       if (isCipher) {
         const side = cell2 === 1 ? smallSide : bigSide;
         paintRect(surface, Math.floor(cx - side / 2), Math.floor(cy - side / 2), side, side, color3);
@@ -95894,9 +98253,9 @@ var compareEdits = (a2, b) => a2[0] - b[0] || a2[1] - b[1] || compareCodePoints(
 var applyEdits2 = (text5, edits) => {
   const pieces = [];
   let previous = 0;
-  for (const [start, end3, replacement] of [...edits].sort(compareEdits)) {
+  for (const [start, end4, replacement] of [...edits].sort(compareEdits)) {
     pieces.push(text5.slice(previous, start), replacement);
-    previous = end3;
+    previous = end4;
   }
   pieces.push(text5.slice(previous));
   return pieces.join("");
@@ -95922,24 +98281,24 @@ var PreviewHead = class extends HtmlParser {
   }
   handleStartTag(tag2, attrs) {
     const start = this.tokenStart;
-    const end3 = start + (this.getStartTagText() ?? "").length;
+    const end4 = start + (this.getStartTagText() ?? "").length;
     if (tag2 === "head" && this.head === void 0) {
-      this.head = end3;
+      this.head = end4;
     } else if (tag2 === "html") {
-      this.fallback = end3;
+      this.fallback = end4;
     } else if (tag2 === "meta" && attrs.some(
       ([key6, value4]) => (key6 === "name" || key6 === "property") && ["og:", "twitter:"].some((prefix) => (value4 ?? "").toLowerCase().startsWith(prefix))
     )) {
-      this.remove.push([start, end3]);
+      this.remove.push([start, end4]);
     }
   }
 };
-var previewDocument = (doc, title2, imageUrl, shareUrl, description = "") => {
+var previewDocument = (doc, title3, imageUrl, shareUrl, description = "") => {
   const described = (key6) => description === "" ? [] : [[key6, description]];
   const tags = [
     ["og:type", "article"],
     ["og:site_name", "Pressbed"],
-    ["og:title", title2],
+    ["og:title", title3],
     ...described("og:description"),
     ["og:url", shareUrl],
     ["og:image", imageUrl],
@@ -95947,12 +98306,12 @@ var previewDocument = (doc, title2, imageUrl, shareUrl, description = "") => {
     ["og:image:type", "image/png"],
     ["og:image:width", "1200"],
     ["og:image:height", "630"],
-    ["og:image:alt", title2],
+    ["og:image:alt", title3],
     ["twitter:card", "summary_large_image"],
-    ["twitter:title", title2],
+    ["twitter:title", title3],
     ...described("twitter:description"),
     ["twitter:image", imageUrl],
-    ["twitter:image:alt", title2]
+    ["twitter:image:alt", title3]
   ];
   let metadata = `
 ${tags.map(
@@ -95966,7 +98325,7 @@ ${tags.map(
     metadata = `<head>${metadata}</head>`;
   }
   const edits = [
-    ...parser.remove.map(([start, end3]) => [start, end3, ""]),
+    ...parser.remove.map(([start, end4]) => [start, end4, ""]),
     [insert2, insert2, metadata]
   ];
   return applyEdits2(doc, edits);
@@ -96011,15 +98370,15 @@ var buildPublicBundle = (input) => Effect_exports.gen(function* () {
   const imageUrl = `${base}${PUBLIC_PREVIEW_FILE}?card=pressbed-v3`;
   const files = {};
   for (const [path2, html] of Object.entries(prepared.pages)) {
-    const title2 = path2 === "index.html" ? input.doc.title : validateHtmlDetailed(html).title ?? input.doc.title;
+    const title3 = path2 === "index.html" ? input.doc.title : validateHtmlDetailed(html).title ?? input.doc.title;
     const rendered = sandboxed ? prepared.scriptedPages.has(path2) ? buildPublicSandboxWrapper({
-      title: title2,
+      title: title3,
       html,
       navs: prepared.allowedNavs[path2] ?? [],
       config: input.config
     }) : injectStaticPublicMetaCsp(html) : html;
     files[path2] = injectShareCard(rendered, {
-      title: title2,
+      title: title3,
       url: `${base}${cleanUrlOf(path2)}`,
       imageUrl
     });
@@ -96121,14 +98480,14 @@ var blockedBy = (message2) => new ScanBlockedError({ message: message2, findings
 var parseExtraRules = (text5) => decodeExtraRules(text5).pipe(
   Effect_exports.mapError(() => blockedBy("The scanner rules file is not valid.")),
   Effect_exports.flatMap(
-    (file2) => Effect_exports.forEach(file2.rules, (rule2) => {
-      const invalid7 = blockedBy(`The scanner rule ${rule2.id} is not a valid pattern.`);
-      const source = rule2.literal === void 0 ? rule2.pattern : escapeRegExp2(rule2.literal);
-      return rule2.pattern !== void 0 && rule2.literal !== void 0 || source === void 0 ? Effect_exports.fail(invalid7) : Effect_exports.try({
+    (file2) => Effect_exports.forEach(file2.rules, (rule3) => {
+      const invalid7 = blockedBy(`The scanner rule ${rule3.id} is not a valid pattern.`);
+      const source = rule3.literal === void 0 ? rule3.pattern : escapeRegExp2(rule3.literal);
+      return rule3.pattern !== void 0 && rule3.literal !== void 0 || source === void 0 ? Effect_exports.fail(invalid7) : Effect_exports.try({
         try: () => ({
-          id: rule2.id,
-          kind: rule2.kind,
-          pattern: new RegExp(source, rule2.flags === "i" ? "gui" : "gu")
+          id: rule3.id,
+          kind: rule3.kind,
+          pattern: new RegExp(source, rule3.flags === "i" ? "gui" : "gu")
         }),
         catch: () => invalid7
       });
@@ -96142,9 +98501,9 @@ var loadScannerRules = (path2) => path2 === void 0 ? Effect_exports.succeed([]) 
 var findAll2 = (pages, rules2 = DEFAULT_RULES) => Object.keys(pages).sort().flatMap((page) => {
   const text5 = pages[page] ?? "";
   return rules2.flatMap(
-    (rule2) => Array.from(text5.matchAll(rule2.pattern), (match10) => ({
-      rule: rule2.id,
-      kind: rule2.kind,
+    (rule3) => Array.from(text5.matchAll(rule3.pattern), (match10) => ({
+      rule: rule3.id,
+      kind: rule3.kind,
       hash8: sha256Hex(match10[0]).slice(0, 8),
       line: text5.slice(0, match10.index).split("\n").length,
       page
@@ -96180,7 +98539,7 @@ import { mkdir as mkdir4, rm as rm3, writeFile as writeFile4 } from "node:fs/pro
 import { dirname as dirname4, join as join14 } from "node:path";
 var ledgerFail = (message2) => new LedgerError({ message: message2 });
 var PAGE_STYLE = "html{background:#fafaf9;color:#1c1917}@media(prefers-color-scheme:dark){html{background:#0c0a09;color:#fafaf9}}body{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;display:grid;min-height:100dvh;place-items:center;padding:24px 16px calc(64px + env(safe-area-inset-bottom,0px))}main{max-width:30rem}h1{font-size:1.4rem;line-height:1.25;margin:0 0 .5rem}p{margin:0;opacity:.75}";
-var plainPage = (title2, message2) => `<!doctype html>
+var plainPage = (title3, message2) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -96189,10 +98548,10 @@ var plainPage = (title2, message2) => `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09">
-<title>${title2}</title>
+<title>${title3}</title>
 <style>${PAGE_STYLE}</style>
 </head>
-<body><main><h1>${title2}</h1><p>${message2}</p></main></body>
+<body><main><h1>${title3}</h1><p>${message2}</p></main></body>
 </html>
 `;
 var ROBOTS_TXT = "User-agent: *\nAllow: /\n";
@@ -96273,14 +98632,14 @@ var planSite = (inputs) => Effect_exports.gen(function* () {
   }
   for (const entry of ledger.entries.filter((item) => item.status === "active")) {
     if (entry.mode === "e2ee") {
-      const envelope = envelopes[entry.shareId];
-      if (envelope === void 0)
+      const envelope2 = envelopes[entry.shareId];
+      if (envelope2 === void 0)
         return yield* ledgerFail(`The envelope for ${entry.shareId} is missing.`);
       const hostKey = entry.hostKey ?? (splitHosts ? "s" : "share");
       files.set(
         e2eePagePath(entry.shareId),
         buildShellHtml({
-          envelope,
+          envelope: envelope2,
           publicKeys: config.publicKeys,
           host: config.hosts[hostKey],
           previewPath: hostKey === "share" && splitHosts ? ENCRYPTED_PREVIEW_SHARE_PATH : ENCRYPTED_PREVIEW_PATH,
@@ -96317,7 +98676,7 @@ var writeSite = (dir2, files) => {
 };
 
 // packages/public-share/src/ops.ts
-var DAY_MS = 864e5;
+var DAY_MS2 = 864e5;
 var TOMBSTONE_DAYS = 8;
 var MAX_TRACKED_DEPLOYMENTS = 200;
 var usage2 = (message2) => new UsageError({ message: message2 });
@@ -96332,8 +98691,8 @@ var expiryOf = (ttl, now2) => {
     seconds3 === null ? null : new Date(now2.getTime() + seconds3 * 1e3).toISOString()
   );
 };
-var slugify = (title2) => {
-  const base = title2.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "").slice(0, 40).replace(/-+$/gu, "");
+var slugify = (title3) => {
+  const base = title3.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "").slice(0, 40).replace(/-+$/gu, "");
   return base === "" ? "doc" : base;
 };
 var randomSuffix = () => generateShareId().toLowerCase().replace(/[^a-z0-9]/gu, "x").slice(0, 5);
@@ -96403,7 +98762,7 @@ var sealDocument = (input, now2) => Effect_exports.gen(function* () {
   const neutral = neutralizeLinks(input.doc);
   const shareId = generateShareId();
   const key6 = generateDocKey();
-  const envelope = yield* encryptEnvelope({
+  const envelope2 = yield* encryptEnvelope({
     archive: {
       format: "pb-archive-v1",
       entry: neutral.entry,
@@ -96418,7 +98777,7 @@ var sealDocument = (input, now2) => Effect_exports.gen(function* () {
     publishedAt: now2.toISOString(),
     signer: input.signer
   });
-  return { envelope, shareId, key: key6, expiresAt, allowed: report2.allowed.length };
+  return { envelope: envelope2, shareId, key: key6, expiresAt, allowed: report2.allowed.length };
 });
 var publishE2ee = (ops, input) => Effect_exports.gen(function* () {
   const now2 = ops.now();
@@ -96525,7 +98884,7 @@ var beginRevoke = (entry, now2) => ({
   ...entry,
   status: "revoking",
   revokedAt: now2.toISOString(),
-  tombstoneUntil: new Date(now2.getTime() + TOMBSTONE_DAYS * DAY_MS).toISOString()
+  tombstoneUntil: new Date(now2.getTime() + TOMBSTONE_DAYS * DAY_MS2).toISOString()
 });
 var forget = (stateDir2, entry) => entry.mode === "e2ee" ? removeEnvelope(stateDir2, entry.shareId) : entry.slug === void 0 ? Effect_exports.void : removePublicBundle(stateDir2, entry.slug);
 var reconcile = (ops, ledger) => Effect_exports.gen(function* () {
@@ -96661,8 +99020,8 @@ var sweep = (ops, promFile, promPrefix = DEFAULT_PROM_PREFIX) => {
   );
 };
 var exportCapsule = (input, config, now2) => sealDocument(input, now2).pipe(
-  Effect_exports.map(({ envelope, shareId, key: key6, expiresAt }) => ({
-    html: buildShellHtml({ envelope, publicKeys: config.publicKeys }),
+  Effect_exports.map(({ envelope: envelope2, shareId, key: key6, expiresAt }) => ({
+    html: buildShellHtml({ envelope: envelope2, publicKeys: config.publicKeys }),
     shareId,
     key: key6,
     expiresAt
@@ -96709,8 +99068,8 @@ var MAX_DEPTH2 = 6;
 var SKIPPED_FOLDERS = /* @__PURE__ */ new Set(["node_modules"]);
 var DRAFT_REF_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
 var extensionOf3 = (name) => {
-  const dot3 = name.lastIndexOf(".");
-  return dot3 <= 0 ? "" : name.slice(dot3).toLowerCase();
+  const dot4 = name.lastIndexOf(".");
+  return dot4 <= 0 ? "" : name.slice(dot4).toLowerCase();
 };
 var tryFs = (run10, error2) => Effect_exports.tryPromise({ try: run10, catch: error2 });
 var readPage = (path2, relative3) => {
@@ -96941,7 +99300,7 @@ var stdinLines = (io) => {
     )
   );
 };
-var fromStdin = (context3, flag2, what) => context3.values[flag2] === true ? context3.take(what) : Effect_exports.undefined;
+var fromStdin = (context3, flag3, what) => context3.values[flag3] === true ? context3.take(what) : Effect_exports.undefined;
 var onePositional = (context3, what) => context3.positionals.length > 1 ? Effect_exports.fail(usage3("Too many arguments.")) : Effect_exports.fromNullishOr(context3.positionals[0]).pipe(
   Effect_exports.mapError(() => usage3(`Give ${what}.`))
 );
@@ -97394,8 +99753,8 @@ var UnexpectedArgument = class extends (/* @__PURE__ */ TaggedError3(`${TypeId65
    * @since 4.0.0
    */
   get message() {
-    const label = this.arguments.length === 1 ? "argument" : "arguments";
-    return `Unexpected positional ${label}: ${this.arguments.map((value4) => JSON.stringify(value4)).join(", ")}`;
+    const label2 = this.arguments.length === 1 ? "argument" : "arguments";
+    return `Unexpected positional ${label2}: ${this.arguments.map((value4) => JSON.stringify(value4)).join(", ")}`;
   }
 };
 var InvalidValue2 = class extends (/* @__PURE__ */ TaggedError3(`${TypeId65}/InvalidValue`)("InvalidValue", {
@@ -97526,18 +99885,18 @@ init_Effect();
 var hasOwn = Object.prototype.hasOwnProperty;
 var isRecord = (value4) => typeof value4 === "object" && value4 !== null && !Array.isArray(value4);
 var splitSections2 = (value4) => {
-  const sections = [];
+  const sections2 = [];
   let start = 0;
   let index3 = 0;
   while ((index3 = value4.indexOf(".", index3)) !== -1) {
     if (index3 === 0 || value4[index3 - 1] !== "\\") {
-      sections.push(value4.slice(start, index3));
+      sections2.push(value4.slice(start, index3));
       start = index3 + 1;
     }
     index3++;
   }
-  sections.push(value4.slice(start));
-  return sections;
+  sections2.push(value4.slice(start));
+  return sections2;
 };
 var isQuoted = (value4) => value4.length >= 2 && (value4.startsWith('"') && value4.endsWith('"') || value4.startsWith("'") && value4.endsWith("'"));
 var unquote2 = (input) => {
@@ -97576,11 +99935,11 @@ var parse8 = (input) => {
   let current = output;
   const sectionPattern = /^\[([^\]]*)\]\s*$/;
   const propertyPattern = /^([^=]+)(=(.*))?$/;
-  for (const line4 of input.split(/[\r\n]+/g)) {
-    if (line4.length === 0 || /^\s*(?:[;#]|$)/.test(line4)) {
+  for (const line5 of input.split(/[\r\n]+/g)) {
+    if (line5.length === 0 || /^\s*(?:[;#]|$)/.test(line5)) {
       continue;
     }
-    const sectionMatch = sectionPattern.exec(line4);
+    const sectionMatch = sectionPattern.exec(line5);
     if (sectionMatch !== null) {
       const section = unquote2(sectionMatch[1]);
       if (section === "__proto__") {
@@ -97593,7 +99952,7 @@ var parse8 = (input) => {
       }
       continue;
     }
-    const propertyMatch = propertyPattern.exec(line4);
+    const propertyMatch = propertyPattern.exec(line5);
     if (propertyMatch === null) {
       continue;
     }
@@ -98168,9 +100527,9 @@ var MappingBuilder = class {
 var isWhiteCode = (code) => code === 32 || code === 9;
 var isSeparationCode = (code) => code === 32 || code === 9 || code === 10;
 var isFlowIndicatorCode = (code) => code === 44 || code === 91 || code === 93 || code === 123 || code === 125;
-var whiteEnd = (text5, end3 = text5.length) => {
-  while (end3 > 0 && isWhiteCode(text5.charCodeAt(end3 - 1))) end3--;
-  return end3;
+var whiteEnd = (text5, end4 = text5.length) => {
+  while (end4 > 0 && isWhiteCode(text5.charCodeAt(end4 - 1))) end4--;
+  return end4;
 };
 var trimWhiteStart = (text5) => {
   let start = 0;
@@ -98178,15 +100537,15 @@ var trimWhiteStart = (text5) => {
   return start === 0 ? text5 : text5.slice(start);
 };
 var trimWhiteEnd = (text5) => {
-  const end3 = whiteEnd(text5);
-  return end3 === text5.length ? text5 : text5.slice(0, end3);
+  const end4 = whiteEnd(text5);
+  return end4 === text5.length ? text5 : text5.slice(0, end4);
 };
 var trimWhite = (text5) => {
   let start = 0;
-  let end3 = text5.length;
-  while (start < end3 && isSeparationCode(text5.charCodeAt(start))) start++;
-  while (end3 > start && isSeparationCode(text5.charCodeAt(end3 - 1))) end3--;
-  return start === 0 && end3 === text5.length ? text5 : text5.slice(start, end3);
+  let end4 = text5.length;
+  while (start < end4 && isSeparationCode(text5.charCodeAt(start))) start++;
+  while (end4 > start && isSeparationCode(text5.charCodeAt(end4 - 1))) end4--;
+  return start === 0 && end4 === text5.length ? text5 : text5.slice(start, end4);
 };
 var isSeparationOnly = (text5) => {
   for (let index3 = 0; index3 < text5.length; index3++) {
@@ -98252,8 +100611,8 @@ var findIndicator = (input, indicator, depth = 0, found, tokenStart = true, afte
 };
 var mappingSeparator = (input) => findIndicator(input, ":");
 var isSequenceEntry = (text5) => text5.charCodeAt(0) === 45 && (text5.length === 1 || isWhiteCode(text5.charCodeAt(1)));
-var isDocumentMarker = (line4) => line4.indent === 0 && (line4.raw.length === 3 || isWhiteCode(line4.raw.charCodeAt(3))) && (line4.raw.startsWith("---") || line4.raw.startsWith("..."));
-var isDocumentStart = (line4) => isDocumentMarker(line4) && line4.raw.startsWith("---");
+var isDocumentMarker = (line5) => line5.indent === 0 && (line5.raw.length === 3 || isWhiteCode(line5.raw.charCodeAt(3))) && (line5.raw.startsWith("---") || line5.raw.startsWith("..."));
+var isDocumentStart = (line5) => isDocumentMarker(line5) && line5.raw.startsWith("---");
 var directiveIndicatorError = "Plain scalars cannot start with '%'";
 var coreTags = /* @__PURE__ */ new Set(["!!str", "!!int", "!!float", "!!bool", "!!null", "!!seq", "!!map"]);
 var readTag = (text5, fail29) => {
@@ -98369,48 +100728,48 @@ var foldFlowLines = (input) => {
   let blankLines = 0;
   for (let index3 = 1; index3 < lines2.length; index3++) {
     const last2 = index3 === lines2.length - 1;
-    const line4 = last2 ? trimWhiteStart(lines2[index3]) : trimWhiteEnd(trimWhiteStart(lines2[index3]));
-    if (!last2 && line4.length === 0) {
+    const line5 = last2 ? trimWhiteStart(lines2[index3]) : trimWhiteEnd(trimWhiteStart(lines2[index3]));
+    if (!last2 && line5.length === 0) {
       blankLines++;
       continue;
     }
-    output += foldLineBreak(blankLines) + line4;
+    output += foldLineBreak(blankLines) + line5;
     blankLines = 0;
   }
   return output;
 };
-var endsWithEscape = (text5, end3 = text5.length) => {
-  let start = end3;
+var endsWithEscape = (text5, end4 = text5.length) => {
+  let start = end4;
   while (start > 0 && text5[start - 1] === "\\") start--;
-  return (end3 - start) % 2 === 1;
+  return (end4 - start) % 2 === 1;
 };
-var trimFoldedEnd = (line4, quote3) => {
-  const end3 = whiteEnd(line4);
-  if (end3 === line4.length) return line4;
-  const escaped = quote3 === '"' && endsWithEscape(line4, end3);
-  return line4.slice(0, end3 + (escaped ? 1 : 0));
+var trimFoldedEnd = (line5, quote3) => {
+  const end4 = whiteEnd(line5);
+  if (end4 === line5.length) return line5;
+  const escaped = quote3 === '"' && endsWithEscape(line5, end4);
+  return line5.slice(0, end4 + (escaped ? 1 : 0));
 };
 var foldQuotedLines = (raw2) => {
   const lines2 = raw2.split("\n");
   if (lines2.length === 1) return raw2;
   const quote3 = raw2[0];
   let output = "";
-  let line4 = lines2[0];
+  let line5 = lines2[0];
   let index3 = 1;
   while (index3 < lines2.length) {
-    if (quote3 === '"' && endsWithEscape(line4)) {
-      output += line4.slice(0, -1);
+    if (quote3 === '"' && endsWithEscape(line5)) {
+      output += line5.slice(0, -1);
     } else {
       let blankLines = 0;
       while (index3 < lines2.length - 1 && trimWhiteStart(lines2[index3]).length === 0) {
         blankLines++;
         index3++;
       }
-      output += trimFoldedEnd(line4, quote3) + foldLineBreak(blankLines);
+      output += trimFoldedEnd(line5, quote3) + foldLineBreak(blankLines);
     }
-    line4 = trimWhiteStart(lines2[index3++]);
+    line5 = trimWhiteStart(lines2[index3++]);
   }
-  return output + line4;
+  return output + line5;
 };
 var parseDoubleQuoted = (input) => {
   if (!input.endsWith('"') || input.length < 2) {
@@ -98696,9 +101055,9 @@ var FlowParser = class {
     let start = this.index;
     let from = start + 1;
     while (true) {
-      const end3 = closingQuote(this.line, quote3, from);
-      if (end3 !== -1) {
-        this.index = end3 + 1;
+      const end4 = closingQuote(this.line, quote3, from);
+      if (end4 !== -1) {
+        this.index = end4 + 1;
         pieces.push(this.line.slice(start, this.index));
         this.afterJsonNode = true;
         if (pieces.length > 1) {
@@ -98882,23 +101241,23 @@ var YamlParser = class {
     let prefix = true;
     while (true) {
       this.skipIgnored();
-      const line4 = this.lines[this.index];
-      if (line4 === void 0) return documents;
-      if (prefix && line4.raw.startsWith("\uFEFF")) {
-        this.lines[this.index] = makeLine(line4.raw.slice(1), line4.number);
+      const line5 = this.lines[this.index];
+      if (line5 === void 0) return documents;
+      if (prefix && line5.raw.startsWith("\uFEFF")) {
+        this.lines[this.index] = makeLine(line5.raw.slice(1), line5.number);
         continue;
       }
-      if (isDocumentMarker(line4) && !isDocumentStart(line4)) {
-        if (boundaryContent(line4.raw) !== "...") this.fail(line4, "Unexpected content after document end marker");
+      if (isDocumentMarker(line5) && !isDocumentStart(line5)) {
+        if (boundaryContent(line5.raw) !== "...") this.fail(line5, "Unexpected content after document end marker");
         this.index++;
         prefix = true;
         continue;
       }
-      if (!prefix && !isDocumentStart(line4)) this.fail(line4, "Unexpected content");
+      if (!prefix && !isDocumentStart(line5)) this.fail(line5, "Unexpected content");
       if (documents.length >= limit) {
-        this.fail(line4, "Expected a single YAML document, use parseAll to parse a document stream");
+        this.fail(line5, "Expected a single YAML document, use parseAll to parse a document stream");
       }
-      if (prefix && line4.indent === 0 && line4.text.startsWith("%")) this.parseDirectives();
+      if (prefix && line5.indent === 0 && line5.text.startsWith("%")) this.parseDirectives();
       this.anchors = /* @__PURE__ */ new Map();
       this.merges = new MergeBudget();
       documents.push(this.parseDocument());
@@ -98910,17 +101269,17 @@ var YamlParser = class {
     let version = false;
     while (true) {
       this.skipIgnored();
-      const line4 = this.lines[this.index];
-      if (line4 === void 0 || line4.indent !== 0 || !line4.text.startsWith("%")) break;
-      const [name, ...parameters] = boundaryContent(line4.raw.slice(1)).split(/[ \t]+/);
+      const line5 = this.lines[this.index];
+      if (line5 === void 0 || line5.indent !== 0 || !line5.text.startsWith("%")) break;
+      const [name, ...parameters] = boundaryContent(line5.raw.slice(1)).split(/[ \t]+/);
       if (name === "YAML") {
-        if (version) this.fail(line4, "Duplicate %YAML directive");
+        if (version) this.fail(line5, "Duplicate %YAML directive");
         if (parameters.length !== 1 || parameters[0] !== "1.2") {
-          this.fail(line4, `Unsupported YAML version '${parameters.join(" ")}', only 1.2 is supported`);
+          this.fail(line5, `Unsupported YAML version '${parameters.join(" ")}', only 1.2 is supported`);
         }
         version = true;
       } else {
-        this.fail(line4, `Unsupported YAML directive '%${name}'`);
+        this.fail(line5, `Unsupported YAML directive '%${name}'`);
       }
       this.index++;
     }
@@ -98932,9 +101291,9 @@ var YamlParser = class {
   parseDocument() {
     const start = this.lines[this.index];
     if (isDocumentStart(start)) this.index++;
-    let end3 = this.index;
-    while (end3 < this.lines.length && !isDocumentMarker(this.lines[end3])) end3++;
-    this.documentEnd = end3;
+    let end4 = this.index;
+    while (end4 < this.lines.length && !isDocumentMarker(this.lines[end4])) end4++;
+    this.documentEnd = end4;
     const value4 = this.parseDocumentContent(start);
     this.documentEnd = this.lines.length;
     return value4;
@@ -98956,22 +101315,22 @@ var YamlParser = class {
       }
     }
     this.skipIgnored();
-    const line4 = this.lineAt(this.index);
-    if (line4 === void 0) return null;
-    return this.parseNode(line4.indent);
+    const line5 = this.lineAt(this.index);
+    if (line5 === void 0) return null;
+    return this.parseNode(line5.indent);
   }
   // `allowIndentless` is set for a mapping value, whose block sequence may sit at the mapping's
   // indentation (YAML 1.2.2 §8.2.1), also after node properties on their own lines.
   parseNode(indent, parentIndent = indent - 1, allowIndentless = false) {
     this.skipIgnored();
-    const line4 = this.lineAt(this.index);
-    if (line4 === void 0) return null;
-    if (line4.indent !== indent) this.fail(line4, `Expected indentation of ${indent} spaces`);
-    if (isExplicitKey(line4.text)) this.fail(line4, explicitKeyError);
-    if (isSequenceEntry(line4.text)) return this.parseSequence(indent);
-    if (line4.separator !== -1) return this.parseMapping(indent);
+    const line5 = this.lineAt(this.index);
+    if (line5 === void 0) return null;
+    if (line5.indent !== indent) this.fail(line5, `Expected indentation of ${indent} spaces`);
+    if (isExplicitKey(line5.text)) this.fail(line5, explicitKeyError);
+    if (isSequenceEntry(line5.text)) return this.parseSequence(indent);
+    if (line5.separator !== -1) return this.parseMapping(indent);
     this.index++;
-    return this.parseNodeValue(line4.text, parentIndent, allowIndentless);
+    return this.parseNodeValue(line5.text, parentIndent, allowIndentless);
   }
   // `first` is the entry on a sequence item's line, parsed once the mapping counts toward the depth.
   parseMapping(indent, first2) {
@@ -98980,20 +101339,20 @@ var YamlParser = class {
     if (first2 !== void 0) this.parseMappingEntry(mapping, first2.text, first2.separator, indent, first2.line);
     while (true) {
       this.skipIgnored();
-      const line4 = this.lineAt(this.index);
-      if (line4 === void 0 || line4.indent < indent) break;
-      if (line4.indent > indent) this.fail(line4, `Unexpected indentation of ${line4.indent} spaces`);
-      if (isExplicitKey(line4.text)) this.fail(line4, explicitKeyError);
-      const separator = line4.separator;
+      const line5 = this.lineAt(this.index);
+      if (line5 === void 0 || line5.indent < indent) break;
+      if (line5.indent > indent) this.fail(line5, `Unexpected indentation of ${line5.indent} spaces`);
+      if (isExplicitKey(line5.text)) this.fail(line5, explicitKeyError);
+      const separator = line5.separator;
       if (separator === -1) break;
       this.index++;
-      this.parseMappingEntry(mapping, line4.text, separator, indent, line4);
+      this.parseMappingEntry(mapping, line5.text, separator, indent, line5);
     }
     this.depth--;
     return mapping.output;
   }
-  parseMappingEntry(mapping, text5, separator, indent, line4) {
-    const fail29 = (message2) => this.fail(line4, message2);
+  parseMappingEntry(mapping, text5, separator, indent, line5) {
+    const fail29 = (message2) => this.fail(line5, message2);
     const key6 = this.parseBlockKey(text5.slice(0, separator), fail29);
     const rawValue = trimWhiteStart(text5.slice(separator + 1));
     const value4 = rawValue.length === 0 ? this.parseBlockValue(indent, true) : this.parseNodeValue(rawValue, indent, true);
@@ -99019,36 +101378,36 @@ var YamlParser = class {
     if (first2 !== void 0) output.push(this.parseSequenceEntry(first2.text, first2.separator, indent, first2.line));
     while (true) {
       this.skipIgnored();
-      const line4 = this.lineAt(this.index);
-      if (line4 === void 0 || line4.indent < indent) break;
-      if (line4.indent > indent) this.fail(line4, `Unexpected indentation of ${line4.indent} spaces`);
-      if (!isSequenceEntry(line4.text)) break;
+      const line5 = this.lineAt(this.index);
+      if (line5 === void 0 || line5.indent < indent) break;
+      if (line5.indent > indent) this.fail(line5, `Unexpected indentation of ${line5.indent} spaces`);
+      if (!isSequenceEntry(line5.text)) break;
       this.index++;
-      output.push(this.parseSequenceEntry(line4.text, line4.separator, indent, line4));
+      output.push(this.parseSequenceEntry(line5.text, line5.separator, indent, line5));
     }
     this.depth--;
     return output;
   }
   // `entry` starts with the `-` indicator, which sits at column `indent` of `line`, and
   // `separator` is `mappingSeparator(entry)`.
-  parseSequenceEntry(entry, separator, indent, line4) {
+  parseSequenceEntry(entry, separator, indent, line5) {
     const item = trimWhiteStart(entry.slice(1));
-    if (isExplicitKey(item)) this.fail(line4, explicitKeyError);
+    if (isExplicitKey(item)) this.fail(line5, explicitKeyError);
     const offset2 = entry.length - item.length;
     const itemSeparator = separator === -1 ? -1 : separator - offset2;
     const nested2 = isSequenceEntry(item);
     if (!nested2 && itemSeparator === -1) {
       return item.length === 0 ? this.parseBlockValue(indent, false) : this.parseNodeValue(item, indent);
     }
-    if (entry.slice(1, offset2).includes("	")) this.fail(line4, "Tabs cannot be used for YAML indentation");
+    if (entry.slice(1, offset2).includes("	")) this.fail(line5, "Tabs cannot be used for YAML indentation");
     return nested2 ? this.parseSequence(indent + offset2, {
       text: item,
       separator: itemSeparator,
-      line: line4
+      line: line5
     }) : this.parseMapping(indent + offset2, {
       text: item,
       separator: itemSeparator,
-      line: line4
+      line: line5
     });
   }
   enterCollection() {
@@ -99164,22 +101523,22 @@ var YamlParser = class {
   parseQuotedValue(value4, parentIndent) {
     const quote3 = value4[0];
     let output = quote3;
-    let line4 = value4.slice(1);
+    let line5 = value4.slice(1);
     while (true) {
-      const end3 = closingQuote(line4, quote3, 0);
-      if (end3 !== -1) {
-        const rest = line4.slice(end3 + 1);
+      const end4 = closingQuote(line5, quote3, 0);
+      if (end4 !== -1) {
+        const rest = line5.slice(end4 + 1);
         if (!isSeparationOnly(rest) && !/^[ \t]+#/.test(rest)) {
           throw new SyntaxError("Unexpected content after quoted YAML scalar");
         }
-        return parseScalar(output + line4.slice(0, end3 + 1));
+        return parseScalar(output + line5.slice(0, end4 + 1));
       }
-      if (quote3 === '"' && endsWithEscape(line4)) {
-        output += line4.slice(0, -1);
+      if (quote3 === '"' && endsWithEscape(line5)) {
+        output += line5.slice(0, -1);
       } else {
         const blankLines = this.skipBlankLines();
         this.rejectTabIndentedBlankLines(blankLines, parentIndent);
-        output += trimFoldedEnd(line4, quote3) + foldLineBreak(blankLines);
+        output += trimFoldedEnd(line5, quote3) + foldLineBreak(blankLines);
       }
       const next2 = this.lineAt(this.index++);
       if (next2 === void 0) throw new SyntaxError("Unterminated quoted YAML scalar");
@@ -99187,7 +101546,7 @@ var YamlParser = class {
       if (!isSeparationOnly(next2.raw) && next2.indent <= parentIndent) {
         this.fail(next2, "Invalid quoted scalar indentation");
       }
-      line4 = trimWhiteStart(next2.raw);
+      line5 = trimWhiteStart(next2.raw);
     }
   }
   parseBlockScalar(indicator, parentIndent) {
@@ -99195,34 +101554,34 @@ var YamlParser = class {
     const chomp = indicator.includes("-") ? "strip" : indicator.includes("+") ? "keep" : "clip";
     const explicitIndent = Number.parseInt(indicator.replace(/[^1-9]/g, ""), 10);
     const start = this.index;
-    let end3 = start;
+    let end4 = start;
     let contentIndent = Number.isNaN(explicitIndent) ? void 0 : parentIndent + explicitIndent;
     let hasContent = false;
-    while (end3 < this.documentEnd) {
-      const line4 = this.lines[end3];
-      if (/[^ ]/.test(line4.raw)) {
-        if (contentIndent === void 0 && line4.indent > parentIndent) {
-          const deeper = this.lines.slice(start, end3).find((empty20) => empty20.indent > line4.indent);
+    while (end4 < this.documentEnd) {
+      const line5 = this.lines[end4];
+      if (/[^ ]/.test(line5.raw)) {
+        if (contentIndent === void 0 && line5.indent > parentIndent) {
+          const deeper = this.lines.slice(start, end4).find((empty20) => empty20.indent > line5.indent);
           if (deeper !== void 0) {
             this.fail(deeper, "Leading empty lines cannot be more indented than the block scalar content");
           }
-          contentIndent = line4.indent;
+          contentIndent = line5.indent;
         }
-        if (contentIndent !== void 0 && line4.indent >= contentIndent) {
+        if (contentIndent !== void 0 && line5.indent >= contentIndent) {
           hasContent = true;
         } else {
-          this.rejectTabIndent(line4);
-          if (line4.indent <= parentIndent || line4.text.length === 0) break;
-          this.fail(line4, `Expected block scalar indentation of ${contentIndent} spaces`);
+          this.rejectTabIndent(line5);
+          if (line5.indent <= parentIndent || line5.text.length === 0) break;
+          this.fail(line5, `Expected block scalar indentation of ${contentIndent} spaces`);
         }
       }
-      end3++;
+      end4++;
     }
-    const content = this.lines.slice(start, end3).map((line4) => hasContent ? line4.raw.slice(contentIndent) : "");
-    this.index = end3;
+    const content = this.lines.slice(start, end4).map((line5) => hasContent ? line5.raw.slice(contentIndent) : "");
+    this.index = end4;
     let contentEnd = content.length;
     while (contentEnd > 0 && content[contentEnd - 1].length === 0) contentEnd--;
-    const trailingBreaks = Math.max(0, content.length - contentEnd - (end3 === this.lines.length ? 1 : 0)) + (contentEnd > 0 && start + contentEnd < this.lines.length ? 1 : 0);
+    const trailingBreaks = Math.max(0, content.length - contentEnd - (end4 === this.lines.length ? 1 : 0)) + (contentEnd > 0 && start + contentEnd < this.lines.length ? 1 : 0);
     content.length = contentEnd;
     let output = "";
     if (style === "|") {
@@ -99230,16 +101589,16 @@ var YamlParser = class {
     } else {
       let blankLines = 0;
       let previousMoreIndented;
-      for (const line4 of content) {
-        if (line4.length === 0) {
+      for (const line5 of content) {
+        if (line5.length === 0) {
           blankLines++;
         } else {
-          const moreIndented = line4.startsWith(" ") || line4.startsWith("	");
+          const moreIndented = line5.startsWith(" ") || line5.startsWith("	");
           const hardBreak = moreIndented || previousMoreIndented === true;
           if (previousMoreIndented === void 0) output += "\n".repeat(blankLines);
           else if (blankLines === 0) output += hardBreak ? "\n" : " ";
           else output += "\n".repeat(blankLines + (hardBreak ? 1 : 0));
-          output += line4;
+          output += line5;
           blankLines = 0;
           previousMoreIndented = moreIndented;
         }
@@ -99249,17 +101608,17 @@ var YamlParser = class {
     return chomp === "clip" && contentEnd > 0 && trailingBreaks > 0 ? `${output}
 ` : output;
   }
-  rejectTabIndent(line4) {
-    if (line4.tabIndent) this.fail(line4, "Tabs cannot be used for YAML indentation");
+  rejectTabIndent(line5) {
+    if (line5.tabIndent) this.fail(line5, "Tabs cannot be used for YAML indentation");
   }
   rejectTabIndentedBlankLines(count3, parentIndent) {
     for (let index3 = this.index - count3; index3 < this.index; index3++) {
-      const line4 = this.lines[index3];
-      if (line4.indent <= parentIndent) this.rejectTabIndent(line4);
+      const line5 = this.lines[index3];
+      if (line5.indent <= parentIndent) this.rejectTabIndent(line5);
     }
   }
-  isBlank(line4) {
-    return line4 !== void 0 && isSeparationOnly(line4.raw);
+  isBlank(line5) {
+    return line5 !== void 0 && isSeparationOnly(line5.raw);
   }
   skipBlankLines() {
     const start = this.index;
@@ -99268,17 +101627,17 @@ var YamlParser = class {
   }
   skipIgnored() {
     while (this.index < this.documentEnd) {
-      const line4 = this.lines[this.index];
-      if (isSeparationOnly(line4.text)) {
+      const line5 = this.lines[this.index];
+      if (isSeparationOnly(line5.text)) {
         this.index++;
       } else {
-        this.rejectTabIndent(line4);
+        this.rejectTabIndent(line5);
         return;
       }
     }
   }
-  fail(line4, message2) {
-    throw new SyntaxError(`${message2} at line ${line4.number}`);
+  fail(line5, message2) {
+    throw new SyntaxError(`${message2} at line ${line5.number}`);
   }
 };
 var decode5 = (input, f) => {
@@ -99581,7 +101940,7 @@ var getTheme = (options3) => map9(Theme, (theme) => ({
   ...theme,
   ...options3.theme
 }));
-var annotateErrorLine = (theme, line4) => annotate4(theme.colors, line4, combine8(italicized, theme.errorColor));
+var annotateErrorLine = (theme, line5) => annotate4(theme.colors, line5, combine8(italicized, theme.errorColor));
 var annotateSymbol = (theme, symbol5, ...styles2) => symbol5.length === 0 ? "" : annotate4(theme.colors, symbol5, ...styles2);
 var separateSymbol = (symbol5, text5) => symbol5.length === 0 ? text5 : symbol5 + " " + text5;
 var renderPagingPrefix = (theme, showArrowUp, showArrowDown) => {
@@ -99852,14 +102211,14 @@ var eraseText = (text5, columns) => {
   }
   let rows = 0;
   const lines2 = text5.split(NEWLINE_REGEXP);
-  for (const line4 of lines2) {
-    rows += 1 + Math.floor(Math.max(line4.length - 1, 0) / columns);
+  for (const line5 of lines2) {
+    rows += 1 + Math.floor(Math.max(line5.length - 1, 0) / columns);
   }
   return eraseLines(rows);
 };
 var lines = (prompt, columns) => {
   const lines2 = prompt.split(NEWLINE_REGEXP);
-  return columns === 0 ? lines2.length : pipe(map4(lines2, (line4) => Math.ceil(line4.length / columns)), reduce2(0, (left2, right2) => left2 + right2));
+  return columns === 0 ? lines2.length : pipe(map4(lines2, (line5) => Math.ceil(line5.length / columns)), reduce2(0, (left2, right2) => left2 + right2));
 };
 var clearOutputWithError = (outputText, columns, errorText) => {
   if (errorText !== void 0 && errorText.length > 0) {
@@ -99968,8 +102327,8 @@ var renderParts = (state, theme, submitted = false) => {
   return reduce2(state.dateParts, "", (doc, part, currentIndex) => {
     const partDoc = part.toString();
     if (currentIndex === state.cursor && !submitted) {
-      const annotation2 = combine8(underlined, theme.primaryColor);
-      return doc + annotate4(theme.colors, partDoc, annotation2);
+      const annotation3 = combine8(underlined, theme.primaryColor);
+      return doc + annotate4(theme.colors, partDoc, annotation3);
     }
     return doc + partDoc;
   });
@@ -100385,8 +102744,8 @@ var Meridiem = class extends DatePart {
 };
 var renderPrompt = (confirm, message2, leadingSymbol, trailingSymbol, theme, options3) => {
   const prefix = leadingSymbol.length === 0 ? "" : leadingSymbol + " ";
-  const renderLine = (line4) => {
-    let output = prefix + line4;
+  const renderLine = (line5) => {
+    let output = prefix + line5;
     if (trailingSymbol.length > 0) {
       output += " " + trailingSymbol;
     }
@@ -100400,7 +102759,7 @@ var renderPrompt = (confirm, message2, leadingSymbol, trailingSymbol, theme, opt
   return match3(message2.split(NEWLINE_REGEXP), {
     onEmpty: () => renderLine(""),
     onNonEmpty: (promptLines) => {
-      const lines2 = options3?.plain === true ? promptLines : map4(promptLines, (line4) => annotate4(theme.colors, line4, bold));
+      const lines2 = options3?.plain === true ? promptLines : map4(promptLines, (line5) => annotate4(theme.colors, line5, bold));
       return renderLine(lines2.join("\n"));
     }
   });
@@ -100433,8 +102792,8 @@ var renderNumberInput = (state, submitted, theme, renderOptions) => {
   if (submitted || renderOptions?.plain === true) {
     return value4;
   }
-  const annotation2 = isSome2(state.error) ? theme.errorColor : combine8(underlined, theme.primaryColor);
-  return annotate4(theme.colors, value4, annotation2);
+  const annotation3 = isSome2(state.error) ? theme.errorColor : combine8(underlined, theme.primaryColor);
+  return annotate4(theme.colors, value4, annotation3);
 };
 var renderNumberError = (state, pointer3, theme, renderOptions) => {
   if (isSome2(state.error)) {
@@ -100690,8 +103049,8 @@ var renderChoicePrefix = (state, choices, toDisplay, currentIndex, figures, rend
     return state === currentIndex ? figures.pointer + prefix : prefix + " ".repeat(figures.pointer.length);
   }
   if (choices[currentIndex].disabled) {
-    const annotation2 = combine8(bold, figures.mutedColor);
-    return state === currentIndex ? annotateSymbol(figures, figures.pointer, annotation2) + prefix : prefix + " ".repeat(figures.pointer.length);
+    const annotation3 = combine8(bold, figures.mutedColor);
+    return state === currentIndex ? annotateSymbol(figures, figures.pointer, annotation3) + prefix : prefix + " ".repeat(figures.pointer.length);
   }
   return state === currentIndex ? annotateSymbol(figures, figures.pointer, figures.primaryColor) + prefix : prefix + " ".repeat(figures.pointer.length);
 };
@@ -100699,11 +103058,11 @@ var renderChoiceTitle = (choice2, isSelected, theme, renderOptions) => {
   if (renderOptions?.plain === true) {
     return choice2.title;
   }
-  const title2 = choice2.title;
+  const title3 = choice2.title;
   if (isSelected) {
-    return choice2.disabled ? annotate4(theme.colors, title2, combine8(underlined, theme.mutedColor)) : annotate4(theme.colors, title2, combine8(underlined, theme.primaryColor));
+    return choice2.disabled ? annotate4(theme.colors, title3, combine8(underlined, theme.mutedColor)) : annotate4(theme.colors, title3, combine8(underlined, theme.primaryColor));
   }
-  return choice2.disabled ? annotate4(theme.colors, title2, combine8(strikethrough, theme.mutedColor)) : title2;
+  return choice2.disabled ? annotate4(theme.colors, title3, combine8(strikethrough, theme.mutedColor)) : title3;
 };
 var renderSelectChoices = (state, options3, figures, renderOptions) => {
   const choices = options3.choices;
@@ -100713,9 +103072,9 @@ var renderSelectChoices = (state, options3, figures, renderOptions) => {
     const choice2 = choices[index3];
     const isSelected = state === index3;
     const prefix = renderChoicePrefix(state, choices, toDisplay, index3, figures, renderOptions);
-    const title2 = renderChoiceTitle(choice2, isSelected, figures, renderOptions);
+    const title3 = renderChoiceTitle(choice2, isSelected, figures, renderOptions);
     const description = renderChoiceDescription(choice2, isSelected, figures, renderOptions);
-    documents.push(prefix + title2 + " " + description);
+    documents.push(prefix + title3 + " " + description);
   }
   return documents.join("\n");
 };
@@ -100846,16 +103205,16 @@ var renderTextInput = (nextState, options3, theme, submitted, renderOptions) => 
   if (text5.length === 0) {
     return "";
   }
-  const annotation2 = isSome2(nextState.error) ? theme.errorColor : submitted ? theme.submittedColor : combine8(underlined, theme.primaryColor);
+  const annotation3 = isSome2(nextState.error) ? theme.errorColor : submitted ? theme.submittedColor : combine8(underlined, theme.primaryColor);
   switch (options3.type) {
     case "hidden": {
       return "";
     }
     case "password": {
-      return annotateSymbol(theme, theme.passwordMask.repeat(text5.length), annotation2);
+      return annotateSymbol(theme, theme.passwordMask.repeat(text5.length), annotation3);
     }
     case "text": {
-      return annotate4(theme.colors, text5, annotation2);
+      return annotate4(theme.colors, text5, annotation3);
     }
   }
 };
@@ -101352,7 +103711,7 @@ var map18 = /* @__PURE__ */ dual(2, (self, f) => {
     parse: parse12
   });
 });
-var transform6 = (self, f, alternatives = [], fallback) => {
+var transform7 = (self, f, alternatives = [], fallback) => {
   const alternativeParsers = alternatives.map((alternative) => () => alternative().parse);
   return Object.assign(Object.create(Proto15), {
     _tag: "Transform",
@@ -101364,10 +103723,10 @@ var transform6 = (self, f, alternatives = [], fallback) => {
     parse: f(self.parse, alternativeParsers)
   });
 };
-var mapEffect4 = /* @__PURE__ */ dual(2, (self, f) => transform6(self, (parse12) => (args2) => flatMap6(parse12(args2), ([leftover, a2]) => f(a2).pipe(map9((b) => [leftover, b])))));
+var mapEffect4 = /* @__PURE__ */ dual(2, (self, f) => transform7(self, (parse12) => (args2) => flatMap6(parse12(args2), ([leftover, a2]) => f(a2).pipe(map9((b) => [leftover, b])))));
 var mapTryCatch = /* @__PURE__ */ dual(3, (self, f, onError5) => {
   const single = getUnderlyingSingleOrThrow(self);
-  return transform6(self, (parse12) => (args2) => flatMap6(parse12(args2), ([leftover, a2]) => try_3({
+  return transform7(self, (parse12) => (args2) => flatMap6(parse12(args2), ([leftover, a2]) => try_3({
     try: () => f(a2),
     catch: (error2) => onError5(error2)
   }).pipe(mapError4((error2) => new InvalidValue2({
@@ -101395,12 +103754,12 @@ var optional3 = (param) => {
 };
 var withDefault4 = /* @__PURE__ */ dual(2, (self, defaultValue) => {
   if (!isEffect2(defaultValue)) {
-    return transform6(optional3(self), (parse12) => (args2) => map9(parse12(args2), ([leftover, value4]) => [leftover, getOrElse(value4, () => defaultValue)]), [], {
+    return transform7(optional3(self), (parse12) => (args2) => map9(parse12(args2), ([leftover, value4]) => [leftover, getOrElse(value4, () => defaultValue)]), [], {
       _tag: "Default",
       value: defaultValue
     });
   }
-  return transform6(optional3(self), (parse12) => (args2) => flatMap6(parse12(args2), ([leftover, value4]) => match(value4, {
+  return transform7(optional3(self), (parse12) => (args2) => flatMap6(parse12(args2), ([leftover, value4]) => match(value4, {
     onNone: () => map9(defaultValue, (b) => [leftover, b]),
     onSome: (a2) => succeed6([leftover, a2])
   })), [], {
@@ -101418,7 +103777,7 @@ var withFallbackConfig = /* @__PURE__ */ dual(2, (self, config) => {
     onNone: () => fail7(error2),
     onSome: (value4) => succeed6([args2.arguments, value4])
   })));
-  return transform6(self, (parse12) => (args2) => parse12(args2).pipe(catchTag3(["MissingOption", "MissingArgument"], (error2) => runConfig(error2, args2))), [], {
+  return transform7(self, (parse12) => (args2) => parse12(args2).pipe(catchTag3(["MissingOption", "MissingArgument"], (error2) => runConfig(error2, args2))), [], {
     _tag: "Config"
   });
 });
@@ -101432,7 +103791,7 @@ var withFallbackPrompt = /* @__PURE__ */ dual(2, (self, prompt) => {
     const value4 = yield* catchTag3(run6(built), "QuitError", () => fail7(error2));
     return [args2.arguments, value4];
   });
-  return transform6(self, (parse12) => (args2) => parse12(args2).pipe(catchTag3(["MissingOption", "MissingArgument"], (error2) => runPrompt(error2, args2))), [], {
+  return transform7(self, (parse12) => (args2) => parse12(args2).pipe(catchTag3(["MissingOption", "MissingArgument"], (error2) => runPrompt(error2, args2))), [], {
     _tag: "Prompt"
   });
 });
@@ -101524,9 +103883,9 @@ var withSchema = /* @__PURE__ */ dual(2, (self, schema2) => {
     });
   }));
 });
-var orElse4 = /* @__PURE__ */ dual(2, (self, orElse7) => transform6(self, (parse12, alternatives) => (args2) => catch_3(parse12(args2), () => alternatives[0]()(args2)), [orElse7]));
+var orElse4 = /* @__PURE__ */ dual(2, (self, orElse7) => transform7(self, (parse12, alternatives) => (args2) => catch_3(parse12(args2), () => alternatives[0]()(args2)), [orElse7]));
 var orElseResult2 = /* @__PURE__ */ dual(2, (self, orElse7) => {
-  return transform6(self, (parse12, alternatives) => (args2) => catch_3(map9(parse12(args2), ([leftover, value4]) => [leftover, succeed2(value4)]), () => map9(alternatives[0]()(args2), ([leftover, value4]) => [leftover, fail2(value4)])), [orElse7]);
+  return transform7(self, (parse12, alternatives) => (args2) => catch_3(map9(parse12(args2), ([leftover, value4]) => [leftover, succeed2(value4)]), () => map9(alternatives[0]()(args2), ([leftover, value4]) => [leftover, fail2(value4)])), [orElse7]);
 });
 var parsePositional = /* @__PURE__ */ fnUntraced2(function* (name, primitiveType, args2) {
   if (args2.arguments.length === 0) {
@@ -101647,7 +104006,7 @@ var transformSingle = (param, f) => {
   return matchParam(param, {
     Single: (single) => f(single),
     Map: (mapped) => map18(transformSingle(mapped.param, f), mapped.f),
-    Transform: (mapped) => transform6(transformSingle(mapped.param, f), mapped.f, mapped.alternatives.map((alternative) => () => transformSingle(alternative(), f)), mapped.fallback),
+    Transform: (mapped) => transform7(transformSingle(mapped.param, f), mapped.f, mapped.alternatives.map((alternative) => () => transformSingle(alternative(), f)), mapped.fallback),
     Optional: (p) => optional3(transformSingle(p.param, f)),
     Variadic: (p) => variadic(transformSingle(p.param, f), {
       min: getOrUndefined(p.min),
@@ -101824,15 +104183,15 @@ ${bold2}${red2}ERROR${reset2}
         group5.push(error2);
         grouped2.set(tag2, group5);
       }
-      const sections = [];
-      sections.push(`
+      const sections2 = [];
+      sections2.push(`
 ${bold2}${red2}ERRORS${reset2}`);
       for (const [, group5] of grouped2) {
         for (const error2 of group5) {
-          sections.push(`  ${escapeControlCharacters2(error2.message)}${reset2}`);
+          sections2.push(`  ${escapeControlCharacters2(error2.message)}${reset2}`);
         }
       }
-      return sections.join("\n");
+      return sections2.join("\n");
     },
     formatVersion: (name, version) => `${colors3.bold(name)} ${colors3.dim("v")}${colors3.bold(version)}`
   };
@@ -101880,17 +104239,17 @@ var renderTable2 = (rows, widthCap) => {
 };
 var formatSubcommandName = (name, alias) => alias ? `${name}, ${alias}` : name;
 var formatHelpDocImpl = (doc, colors3, options3) => {
-  const sections = [];
+  const sections2 = [];
   if (doc.description) {
-    sections.push(colors3.bold("DESCRIPTION"));
-    sections.push(`  ${doc.description}`);
-    sections.push("");
+    sections2.push(colors3.bold("DESCRIPTION"));
+    sections2.push(`  ${doc.description}`);
+    sections2.push("");
   }
-  sections.push(colors3.bold("USAGE"));
-  sections.push(`  ${colors3.cyan(doc.usage)}`);
-  sections.push("");
+  sections2.push(colors3.bold("USAGE"));
+  sections2.push(`  ${colors3.cyan(doc.usage)}`);
+  sections2.push("");
   if (doc.args && doc.args.length > 0) {
-    sections.push(colors3.bold("ARGUMENTS"));
+    sections2.push(colors3.bold("ARGUMENTS"));
     const argRows = doc.args.map((arg) => {
       let name = arg.name;
       if (arg.variadic) {
@@ -101906,28 +104265,28 @@ var formatHelpDocImpl = (doc, colors3, options3) => {
         right: description
       };
     });
-    sections.push(renderTable2(argRows, 25));
-    sections.push("");
+    sections2.push(renderTable2(argRows, 25));
+    sections2.push("");
   }
-  const renderFlags = (title2, flags) => {
-    sections.push(colors3.bold(title2));
-    sections.push(renderTable2(flags.map((flag2) => {
-      const names = [`--${flag2.name}`, ...flag2.aliases].map(colors3.green).join(", ");
-      const typePart = flag2.type !== "boolean" ? ` ${colors3.dim(flag2.type)}` : "";
+  const renderFlags = (title3, flags) => {
+    sections2.push(colors3.bold(title3));
+    sections2.push(renderTable2(flags.map((flag3) => {
+      const names = [`--${flag3.name}`, ...flag3.aliases].map(colors3.green).join(", ");
+      const typePart = flag3.type !== "boolean" ? ` ${colors3.dim(flag3.type)}` : "";
       return {
         left: names + typePart,
-        right: getOrElse(flag2.description, () => "")
+        right: getOrElse(flag3.description, () => "")
       };
     })));
-    sections.push("");
+    sections2.push("");
   };
-  const summaries = [];
-  const renderFlagSection = (title2, flags, mode2, summaryPath) => {
+  const summaries2 = [];
+  const renderFlagSection = (title3, flags, mode2, summaryPath) => {
     if (!flags || flags.length === 0 || mode2 === "none") return;
     if (mode2 === "summary" && summaryPath && summaryPath.length > 0) {
-      summaries.push(`Run '${summaryPath.join(" ")} --help' for ${title2.toLowerCase()}`);
+      summaries2.push(`Run '${summaryPath.join(" ")} --help' for ${title3.toLowerCase()}`);
     } else {
-      renderFlags(title2, flags);
+      renderFlags(title3, flags);
     }
   };
   if (doc.flags.length > 0) {
@@ -101938,52 +104297,52 @@ var formatHelpDocImpl = (doc, colors3, options3) => {
   const globalFlagsScope = doc.globalFlagsScope ?? commandPath?.slice(0, 1);
   const declaresGlobalFlags = commandPath === void 0 || globalFlagsScope?.length === commandPath.length;
   renderFlagSection("GLOBAL FLAGS", doc.globalFlags, declaresGlobalFlags ? "full" : options3.globalFlags, globalFlagsScope);
-  if (summaries.length > 0) {
-    sections.push(...summaries, "");
+  if (summaries2.length > 0) {
+    sections2.push(...summaries2, "");
   }
   if (doc.subcommands && doc.subcommands.length > 0) {
     const ungrouped = doc.subcommands.find((group5) => group5.group === void 0);
     if (ungrouped) {
-      sections.push(colors3.bold("SUBCOMMANDS"));
-      sections.push(renderTable2(ungrouped.commands.map((sub) => ({
+      sections2.push(colors3.bold("SUBCOMMANDS"));
+      sections2.push(renderTable2(ungrouped.commands.map((sub) => ({
         left: colors3.cyan(formatSubcommandName(sub.name, sub.alias)),
         right: sub.shortDescription ?? sub.description
       })), 20));
       if (doc.subcommands.length > 1) {
-        sections.push("");
+        sections2.push("");
       }
     }
     for (const group5 of doc.subcommands) {
       if (group5.group === void 0) continue;
-      sections.push(colors3.bold(`${group5.group}:`));
-      sections.push(renderTable2(group5.commands.map((sub) => ({
+      sections2.push(colors3.bold(`${group5.group}:`));
+      sections2.push(renderTable2(group5.commands.map((sub) => ({
         left: colors3.cyan(formatSubcommandName(sub.name, sub.alias)),
         right: sub.shortDescription ?? sub.description
       })), 20));
-      sections.push("");
+      sections2.push("");
     }
   }
   if (doc.examples && doc.examples.length > 0) {
-    sections.push(colors3.bold("EXAMPLES"));
+    sections2.push(colors3.bold("EXAMPLES"));
     let first2 = true;
     let previousHadDescription = false;
     for (const example of doc.examples) {
       if (example.description) {
-        if (!first2) sections.push("");
-        sections.push(`  ${colors3.dim(`# ${example.description}`)}`);
+        if (!first2) sections2.push("");
+        sections2.push(`  ${colors3.dim(`# ${example.description}`)}`);
       } else if (previousHadDescription) {
-        sections.push("");
+        sections2.push("");
       }
-      sections.push(`  ${colors3.cyan(example.command)}`);
+      sections2.push(`  ${colors3.cyan(example.command)}`);
       first2 = false;
       previousHadDescription = !!example.description;
     }
-    sections.push("");
+    sections2.push("");
   }
-  if (sections[sections.length - 1] === "") {
-    sections.pop();
+  if (sections2[sections2.length - 1] === "") {
+    sections2.pop();
   }
-  return sections.join("\n");
+  return sections2.join("\n");
 };
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/cli/internal/completions/descriptor.js
@@ -102398,8 +104757,8 @@ var fromCommand = (cmd, inheritedFlags = []) => {
   const config = impl.config;
   const flags = [];
   const seen2 = /* @__PURE__ */ new Set();
-  for (const [index3, flag2] of [...config.flags, ...inheritedFlags].entries()) {
-    for (const [single, repeatable] of repeatableSingles(flag2)) {
+  for (const [index3, flag3] of [...config.flags, ...inheritedFlags].entries()) {
+    for (const [single, repeatable] of repeatableSingles(flag3)) {
       if (single.hidden) continue;
       if (index3 >= config.flags.length && seen2.has(single.name)) continue;
       seen2.add(single.name);
@@ -102452,18 +104811,18 @@ var fromCommand = (cmd, inheritedFlags = []) => {
     subcommands
   };
 };
-var takesSeparateValue = (flag2) => flag2.type._tag !== "Boolean" && flag2.optionalValue !== true;
-var negatedName = (flag2) => flag2.type._tag !== "Boolean" || flag2.negation === false ? void 0 : flag2.negation ?? `no-${flag2.name}`;
+var takesSeparateValue = (flag3) => flag3.type._tag !== "Boolean" && flag3.optionalValue !== true;
+var negatedName = (flag3) => flag3.type._tag !== "Boolean" || flag3.negation === false ? void 0 : flag3.negation ?? `no-${flag3.name}`;
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/cli/internal/completions/bash.js
 var escapeForBash = (s2) => s2.replace(/'/g, "'\\''");
 var sanitizeFunctionName = (s2) => s2.replace(/[^a-zA-Z0-9_]/g, "_");
-var flagNamesForWordlist = (flag2) => {
-  const names = [`--${flag2.name}`];
-  for (const alias of flag2.aliases) {
+var flagNamesForWordlist = (flag3) => {
+  const names = [`--${flag3.name}`];
+  for (const alias of flag3.aliases) {
     names.push(alias.length === 1 ? `-${alias}` : `--${alias}`);
   }
-  const negation = negatedName(flag2);
+  const negation = negatedName(flag3);
   if (negation !== void 0) {
     names.push(`--${negation}`);
   }
@@ -102607,12 +104966,12 @@ var generateFunction = (descriptor, parentPath, lines2, helpers) => {
   if (flagsWithValues.length > 0) {
     lines2.push(`  # Flag value completions`);
     lines2.push(`  case "$prev" in`);
-    for (const flag2 of flagsWithValues) {
-      const longNames = [`--${flag2.name}`];
-      for (const alias of flag2.aliases) {
+    for (const flag3 of flagsWithValues) {
+      const longNames = [`--${flag3.name}`];
+      for (const alias of flag3.aliases) {
         longNames.push(alias.length === 1 ? `-${alias}` : `--${alias}`);
       }
-      const completion = valueCompletion(flag2.type, helpers);
+      const completion = valueCompletion(flag3.type, helpers);
       if (completion) {
         lines2.push(`    ${longNames.join("|")})`);
         lines2.push(`      ${completion}`);
@@ -102632,9 +104991,9 @@ var generateFunction = (descriptor, parentPath, lines2, helpers) => {
     lines2.push(`      continue`);
     lines2.push(`    fi`);
     lines2.push(`    case "\${words[i]}" in`);
-    for (const flag2 of descriptor.flags) {
-      if (!takesSeparateValue(flag2)) continue;
-      const forms = flagNamesForWordlist(flag2);
+    for (const flag3 of descriptor.flags) {
+      if (!takesSeparateValue(flag3)) continue;
+      const forms = flagNamesForWordlist(flag3);
       lines2.push(`      ${forms.join("|")}) _skip_next=1 ;;`);
       lines2.push(`      ${forms.map((form) => `${form}=*`).join("|")}) ;;`);
     }
@@ -102682,9 +105041,9 @@ var generateFunction = (descriptor, parentPath, lines2, helpers) => {
     lines2.push(`    fi`);
     lines2.push(`    case "\${words[i]}" in`);
     lines2.push(`      --) _end_of_options=1 ;;`);
-    for (const flag2 of descriptor.flags) {
-      const forms = flagNamesForWordlist(flag2);
-      if (!takesSeparateValue(flag2)) {
+    for (const flag3 of descriptor.flags) {
+      const forms = flagNamesForWordlist(flag3);
+      if (!takesSeparateValue(flag3)) {
         lines2.push(`      ${forms.join("|")}) ;;`);
       } else {
         lines2.push(`      ${forms.join("|")}) _skip_next=1 ;;`);
@@ -102791,45 +105150,45 @@ var subcommandCondition = (parentPath, childSubcommandNames) => {
   }
   return parentCondition;
 };
-var flagContainsOptCondition = (flag2) => {
+var flagContainsOptCondition = (flag3) => {
   const optArgs = [];
-  for (const alias of flag2.aliases) {
+  for (const alias of flag3.aliases) {
     if (alias.length === 1) {
       optArgs.push(`-s ${alias}`);
     }
   }
-  optArgs.push(flag2.name);
-  for (const alias of flag2.aliases) {
+  optArgs.push(flag3.name);
+  for (const alias of flag3.aliases) {
     if (alias.length > 1) {
       optArgs.push(alias);
     }
   }
-  const negation = negatedName(flag2);
+  const negation = negatedName(flag3);
   if (negation !== void 0) {
     optArgs.push(negation);
   }
   return `not __fish_contains_opt ${optArgs.join(" ")}`;
 };
-var valueFlagDedupCondition = (flag2) => {
-  const forms = [`--${flag2.name}`];
-  for (const alias of flag2.aliases) {
+var valueFlagDedupCondition = (flag3) => {
+  const forms = [`--${flag3.name}`];
+  for (const alias of flag3.aliases) {
     forms.push(alias.length === 1 ? `-${alias}` : `--${alias}`);
   }
-  return `begin; ${flagContainsOptCondition(flag2)}; or contains -- (commandline -poc)[-1] ${forms.join(" ")}; end`;
+  return `begin; ${flagContainsOptCondition(flag3)}; or contains -- (commandline -poc)[-1] ${forms.join(" ")}; end`;
 };
-var flagCompletionArgs = (flag2) => {
-  const args2 = [`-l ${flag2.name}`];
-  for (const alias of flag2.aliases) {
+var flagCompletionArgs = (flag3) => {
+  const args2 = [`-l ${flag3.name}`];
+  for (const alias of flag3.aliases) {
     if (alias.length === 1) {
       args2.push(`-s ${alias}`);
     } else {
       args2.push(`-l ${alias}`);
     }
   }
-  if (flag2.description) {
-    args2.push(`-d '${escapeFishString(flag2.description)}'`);
+  if (flag3.description) {
+    args2.push(`-d '${escapeFishString(flag3.description)}'`);
   }
-  const valueArgs = takesSeparateValue(flag2) ? flagValueArgs(flag2.type) : void 0;
+  const valueArgs = takesSeparateValue(flag3) ? flagValueArgs(flag3.type) : void 0;
   if (valueArgs) {
     args2.push(valueArgs);
   }
@@ -102878,21 +105237,21 @@ var generateCompletions = (executableName, descriptor, parentPath, lines2) => {
     }
     lines2.push(parts2.join(" "));
   }
-  for (const flag2 of descriptor.flags) {
-    const dedup = flag2.repeatable === true ? "" : takesSeparateValue(flag2) ? valueFlagDedupCondition(flag2) : flagContainsOptCondition(flag2);
+  for (const flag3 of descriptor.flags) {
+    const dedup = flag3.repeatable === true ? "" : takesSeparateValue(flag3) ? valueFlagDedupCondition(flag3) : flagContainsOptCondition(flag3);
     const flagCondition = [condition, dedup].filter((part) => part !== "").join("; and ");
     const flagCondArg = flagCondition ? `-n '${flagCondition}'` : ``;
     const parts2 = [`complete -c ${executableName}`];
     if (flagCondArg) parts2.push(flagCondArg);
-    parts2.push(...flagCompletionArgs(flag2));
+    parts2.push(...flagCompletionArgs(flag3));
     lines2.push(parts2.join(" "));
-    const negation = negatedName(flag2);
+    const negation = negatedName(flag3);
     if (negation !== void 0) {
       const negParts = [`complete -c ${executableName}`];
       if (flagCondArg) negParts.push(flagCondArg);
       negParts.push(`-l ${negation}`);
-      if (flag2.description) {
-        negParts.push(`-d '${escapeFishString(`Disable ${flag2.name}`)}'`);
+      if (flag3.description) {
+        negParts.push(`-d '${escapeFishString(`Disable ${flag3.name}`)}'`);
       }
       lines2.push(negParts.join(" "));
     }
@@ -102900,22 +105259,22 @@ var generateCompletions = (executableName, descriptor, parentPath, lines2) => {
   if (descriptor.flags.length > 0) {
     const notDash = `not string match -q -- "-*" (commandline -ct)`;
     const bareBase = condition ? `${condition}; and ${notDash}` : notDash;
-    for (const flag2 of descriptor.flags) {
-      const bareCondition = flag2.repeatable === true ? bareBase : `${bareBase}; and ${flagContainsOptCondition(flag2)}`;
-      const negation = negatedName(flag2);
+    for (const flag3 of descriptor.flags) {
+      const bareCondition = flag3.repeatable === true ? bareBase : `${bareBase}; and ${flagContainsOptCondition(flag3)}`;
+      const negation = negatedName(flag3);
       const parts2 = [`complete -c ${executableName}`];
       parts2.push(`-n '${bareCondition}'`);
-      parts2.push(`-f -a '--${flag2.name}'`);
-      if (flag2.description) {
-        parts2.push(`-d '${escapeFishString(flag2.description)}'`);
+      parts2.push(`-f -a '--${flag3.name}'`);
+      if (flag3.description) {
+        parts2.push(`-d '${escapeFishString(flag3.description)}'`);
       }
       lines2.push(parts2.join(" "));
       if (negation !== void 0) {
         const negParts = [`complete -c ${executableName}`];
         negParts.push(`-n '${bareCondition}'`);
         negParts.push(`-f -a '--${negation}'`);
-        if (flag2.description) {
-          negParts.push(`-d '${escapeFishString(`Disable ${flag2.name}`)}'`);
+        if (flag3.description) {
+          negParts.push(`-d '${escapeFishString(`Disable ${flag3.name}`)}'`);
         }
         lines2.push(negParts.join(" "));
       }
@@ -102973,11 +105332,11 @@ var quotePs = (s2) => {
 var psArray = (items) => `@(${items.map(quotePs).join(", ")})`;
 var psOptional = (s2) => s2 ? quotePs(s2) : "$null";
 var sanitize = (s2) => s2.replace(/[^a-zA-Z0-9_]/g, "_");
-var flagForms = (flag2) => [`--${flag2.name}`, ...flag2.aliases.map((alias) => alias.length === 1 ? `-${alias}` : `--${alias}`)];
+var flagForms = (flag3) => [`--${flag3.name}`, ...flag3.aliases.map((alias) => alias.length === 1 ? `-${alias}` : `--${alias}`)];
 var valueFields = (type) => `values = ${psArray(type._tag === "Choice" ? type.values : [])}; pathType = ${type._tag === "Path" ? quotePs(type.pathType) : "$null"}`;
-var flagEntry = (flag2) => {
-  const negation = negatedName(flag2);
-  return `@{ name = ${quotePs(flag2.name)}; forms = ${psArray(flagForms(flag2))}; takesValue = $${flag2.type._tag !== "Boolean"}; ` + (negation === void 0 ? "" : `negation = ${quotePs(`--${negation}`)}; `) + (flag2.optionalValue === true ? `optionalValue = $true; ` : "") + (flag2.repeatable === true ? `repeatable = $true; ` : "") + `${valueFields(flag2.type)}; description = ${psOptional(flag2.description)} }`;
+var flagEntry = (flag3) => {
+  const negation = negatedName(flag3);
+  return `@{ name = ${quotePs(flag3.name)}; forms = ${psArray(flagForms(flag3))}; takesValue = $${flag3.type._tag !== "Boolean"}; ` + (negation === void 0 ? "" : `negation = ${quotePs(`--${negation}`)}; `) + (flag3.optionalValue === true ? `optionalValue = $true; ` : "") + (flag3.repeatable === true ? `repeatable = $true; ` : "") + `${valueFields(flag3.type)}; description = ${psOptional(flag3.description)} }`;
 };
 var argumentEntry = (argument) => `@{ name = ${quotePs(argument.name)}; variadic = $${argument.variadic}; ${valueFields(argument.type)}; description = ${psOptional(argument.description)} }`;
 var pushList = (lines2, field2, entries4) => {
@@ -103223,12 +105582,12 @@ var escapeZsh = (s2) => s2.replace(/\\/g, "\\\\").replace(/'/g, "'\\''").replace
 var escapeZshExplanation = (s2) => escapeZsh(s2).replace(/]/g, "\\]");
 var escapeZshChoice = (s2) => s2.replace(/[^A-Za-z0-9_.,/@%+-]/gu, "\\$&").replace(/'/g, "'\\''");
 var sanitize2 = (s2) => s2.replace(/[^a-zA-Z0-9_]/g, "_");
-var allForms = (flag2) => {
-  const forms = [`--${flag2.name}`];
-  for (const alias of flag2.aliases) {
+var allForms = (flag3) => {
+  const forms = [`--${flag3.name}`];
+  for (const alias of flag3.aliases) {
     forms.push(alias.length === 1 ? `-${alias}` : `--${alias}`);
   }
-  const negation = negatedName(flag2);
+  const negation = negatedName(flag3);
   if (negation !== void 0) {
     forms.push(`--${negation}`);
   }
@@ -103262,21 +105621,21 @@ var argAction = (type) => {
       return ``;
   }
 };
-var flagSpecs = (flag2) => {
+var flagSpecs = (flag3) => {
   const specs = [];
-  const desc = flag2.description ? `[${escapeZshExplanation(flag2.description)}]` : "";
-  const optional8 = flag2.optionalValue === true && flag2.type._tag !== "Boolean";
+  const desc = flag3.description ? `[${escapeZshExplanation(flag3.description)}]` : "";
+  const optional8 = flag3.optionalValue === true && flag3.type._tag !== "Boolean";
   const valueSuffix = optional8 ? "=-" : "";
-  const action = optional8 ? `:${valueAction(flag2.type)}` : valueAction(flag2.type);
-  const excl = flag2.repeatable === true ? "*" : `(${allForms(flag2).join(" ")})`;
-  specs.push(`'${excl}--${flag2.name}${valueSuffix}${desc}${action}'`);
-  for (const alias of flag2.aliases) {
+  const action = optional8 ? `:${valueAction(flag3.type)}` : valueAction(flag3.type);
+  const excl = flag3.repeatable === true ? "*" : `(${allForms(flag3).join(" ")})`;
+  specs.push(`'${excl}--${flag3.name}${valueSuffix}${desc}${action}'`);
+  for (const alias of flag3.aliases) {
     const prefix = alias.length === 1 ? "-" : "--";
     specs.push(`'${excl}${prefix}${alias}${valueSuffix}${desc}${action}'`);
   }
-  const negation = negatedName(flag2);
+  const negation = negatedName(flag3);
   if (negation !== void 0) {
-    const negDesc = flag2.description ? `[${escapeZshExplanation(`Disable ${flag2.name}`)}]` : "";
+    const negDesc = flag3.description ? `[${escapeZshExplanation(`Disable ${flag3.name}`)}]` : "";
     specs.push(`'${excl}--${negation}${negDesc}'`);
   }
   return specs;
@@ -103305,8 +105664,8 @@ var generateFunction2 = (descriptor, parentPath, lines2) => {
     lines2.push(``);
     lines2.push(`  local -a specs`);
     lines2.push(`  specs=(`);
-    for (const flag2 of descriptor.flags) {
-      for (const spec2 of flagSpecs(flag2)) {
+    for (const flag3 of descriptor.flags) {
+      for (const spec2 of flagSpecs(flag3)) {
         lines2.push(`    ${spec2}`);
       }
     }
@@ -103342,8 +105701,8 @@ var generateFunction2 = (descriptor, parentPath, lines2) => {
     lines2.push(`  esac`);
   } else {
     const allSpecs = [];
-    for (const flag2 of descriptor.flags) {
-      allSpecs.push(...flagSpecs(flag2));
+    for (const flag3 of descriptor.flags) {
+      allSpecs.push(...flagSpecs(flag3));
     }
     for (const arg of descriptor.arguments) {
       allSpecs.push(argSpec(arg));
@@ -103492,12 +105851,12 @@ init_Effect();
 var dedupeGlobalFlags = (flags) => {
   const seen2 = /* @__PURE__ */ new Set();
   const deduped = [];
-  for (const flag2 of flags) {
-    if (seen2.has(flag2)) {
+  for (const flag3 of flags) {
+    if (seen2.has(flag3)) {
       continue;
     }
-    seen2.add(flag2);
-    deduped.push(flag2);
+    seen2.add(flag3);
+    deduped.push(flag3);
   }
   return deduped;
 };
@@ -103530,8 +105889,8 @@ var collectDeclaredGlobalFlags = (command) => {
   const collected = [];
   const visit = (current) => {
     const impl = toImpl2(current);
-    for (const flag2 of impl.globalFlags) {
-      collected.push(flag2);
+    for (const flag3 of impl.globalFlags) {
+      collected.push(flag3);
     }
     for (const group5 of current.subcommands) {
       for (const subcommand of group5.commands) {
@@ -103546,13 +105905,13 @@ var getInheritedFlagsForCommandPath = (commands, currentFlags) => {
   if (commands.length <= 1) {
     return [];
   }
-  const seen2 = new Set(currentFlags.map((flag2) => flag2.name));
+  const seen2 = new Set(currentFlags.map((flag3) => flag3.name));
   const inheritedFlags = [];
   for (const ancestor of commands.slice(0, -1)) {
     const ancestorImpl = toImpl2(ancestor);
-    for (const flag2 of ancestorImpl.contextConfig.flags) {
-      const singles = extractSingleParams(flag2);
-      const metadata = getParamMetadata(flag2);
+    for (const flag3 of ancestorImpl.contextConfig.flags) {
+      const singles = extractSingleParams(flag3);
+      const metadata = getParamMetadata(flag3);
       for (const single of singles) {
         if (seen2.has(single.name)) {
           continue;
@@ -103575,9 +105934,9 @@ var getHelpForCommandPath = (command, commandPath, builtIns) => gen4(function* (
   const inheritedFlags = getInheritedFlagsForCommandPath(commands, baseDoc.flags);
   const flags = getGlobalFlagsForCommandPath(command, commandPath, builtIns);
   const globalFlagDocs = [];
-  for (const flag2 of flags) {
-    const singles = extractSingleParams(flag2.flag);
-    const metadata = getParamMetadata(flag2.flag);
+  for (const flag3 of flags) {
+    const singles = extractSingleParams(flag3.flag);
+    const metadata = getParamMetadata(flag3.flag);
     for (const single of singles) {
       if (single.hidden) continue;
       globalFlagDocs.push({
@@ -103734,8 +106093,8 @@ function lex(argv) {
 var formatToken = (token2) => {
   if (token2._tag === "Value") return token2.value;
   if (token2._tag === "LongOption") return token2.raw;
-  const flag2 = negativeNumberRegex.test(token2.raw) ? `--${token2.flag}` : token2.raw;
-  return token2.value === void 0 ? flag2 : `${flag2}=${token2.value}`;
+  const flag3 = negativeNumberRegex.test(token2.raw) ? `--${token2.flag}` : token2.raw;
+  return token2.value === void 0 ? flag3 : `${flag3}=${token2.value}`;
 };
 var negativeNumberRegex = /^-(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 var lexTokens = (args2) => {
@@ -103776,7 +106135,7 @@ var lexTokens = (args2) => {
       const equalIndex = flags.indexOf("=");
       if (equalIndex !== -1) {
         const chars = Array.from(flags.slice(0, equalIndex));
-        const flag2 = chars.pop() ?? "";
+        const flag3 = chars.pop() ?? "";
         for (const ch of chars) {
           tokens.push({
             _tag: "ShortOption",
@@ -103786,8 +106145,8 @@ var lexTokens = (args2) => {
         }
         tokens.push({
           _tag: "ShortOption",
-          flag: flag2,
-          raw: `-${flag2}`,
+          flag: flag3,
+          raw: `-${flag3}`,
           value: flags.slice(equalIndex + 1)
         });
       } else {
@@ -103961,10 +106320,10 @@ var isFlagToken = (t) => t._tag === "LongOption" || t._tag === "ShortOption";
 var getFlagName = (t) => t._tag === "LongOption" ? t.name : t.flag;
 var resolveFlag = (token2, registry3) => {
   const tokenName = getFlagName(token2);
-  const direct = registry3.index.get(tokenName);
-  if (direct && direct.name === tokenName) {
+  const direct2 = registry3.index.get(tokenName);
+  if (direct2 && direct2.name === tokenName) {
     return {
-      param: direct,
+      param: direct2,
       negated: false
     };
   }
@@ -103975,9 +106334,9 @@ var resolveFlag = (token2, registry3) => {
       negated: true
     };
   }
-  if (direct) {
+  if (direct2) {
     return {
-      param: direct,
+      param: direct2,
       negated: false
     };
   }
@@ -104532,8 +106891,8 @@ var formatName2 = (single) => single.kind === flagKind ? `--${single.name}` : si
 var renderParamMessage = (single) => renderParamLabel(single);
 var renderParamLabel = (single) => {
   const description = getOrUndefined(single.description)?.trim();
-  const label = single.kind === flagKind && description !== void 0 && description.length <= 32 ? description : humanize(single.name);
-  return single.kind === flagKind ? `${label} (${formatName2(single)})` : label;
+  const label2 = single.kind === flagKind && description !== void 0 && description.length <= 32 ? description : humanize(single.name);
+  return single.kind === flagKind ? `${label2} (${formatName2(single)})` : label2;
 };
 var humanize = (name) => {
   const words2 = name.split(/[-_]+/).filter((word) => word.length > 0);
@@ -104543,15 +106902,15 @@ var humanize = (name) => {
 var logCurrentCommand = (commandLine, colors3) => log2(renderCommandBlock("Current command", commandLine.map((arg) => arg.displayValue), colors3, magenta));
 var renderSection = (commandName, section, colors3) => `${annotate4(colors3, commandName.toUpperCase(), bold, cyanBright)} ${annotate4(colors3, "\xB7", blackBright)} ${annotate4(colors3, section, bold, white)}`;
 var renderIntroduction = (name, version, summary2, colors3) => {
-  const title2 = `${annotate4(colors3, name, bold, cyanBright)} ${annotate4(colors3, `v${version}`, white)} ${annotate4(colors3, "\xB7 Command wizard", bold, white)}`;
-  return [title2, ...summary2 === void 0 || summary2.length === 0 ? [] : [summary2], annotate4(colors3, "Build a command interactively. Press Ctrl+C to cancel.", blackBright), ""].join("\n");
+  const title3 = `${annotate4(colors3, name, bold, cyanBright)} ${annotate4(colors3, `v${version}`, white)} ${annotate4(colors3, "\xB7 Command wizard", bold, white)}`;
+  return [title3, ...summary2 === void 0 || summary2.length === 0 ? [] : [summary2], annotate4(colors3, "Build a command interactively. Press Ctrl+C to cancel.", blackBright), ""].join("\n");
 };
 var renderCompletion = (commandLine, colors3) => renderCommandBlock("Command ready", commandLine, colors3, cyanBright, green);
 var renderQuit = (colors3) => `
 ${annotate4(colors3, "Wizard cancelled.", red)}`;
-var renderCommandBlock = (label, commandLine, colors3, commandColor, labelColor = white) => {
+var renderCommandBlock = (label2, commandLine, colors3, commandColor, labelColor = white) => {
   const lines2 = wrapCommand(commandLine);
-  return [annotate4(colors3, label, bold, labelColor), ...lines2.map((line4) => annotate4(colors3, line4, commandColor)), ""].join("\n");
+  return [annotate4(colors3, label2, bold, labelColor), ...lines2.map((line5) => annotate4(colors3, line5, commandColor)), ""].join("\n");
 };
 var wrapCommand = (commandLine) => {
   const width3 = 88;
@@ -104600,10 +106959,10 @@ var validate3 = /* @__PURE__ */ dual(2, (self, f) => {
   });
 });
 var normalizeSubcommandEntries = (entries4) => {
-  const flat = [];
+  const flat2 = [];
   const grouped2 = /* @__PURE__ */ new Map();
   const addToGroup = (group5, command) => {
-    flat.push(command);
+    flat2.push(command);
     const existing = grouped2.get(group5);
     if (existing) {
       existing.push(command);
@@ -104638,7 +106997,7 @@ var normalizeSubcommandEntries = (entries4) => {
     });
   }
   return {
-    flat,
+    flat: flat2,
     groups
   };
 };
@@ -104808,11 +107167,11 @@ var getOutOfScopeGlobalFlagErrors = (allFlags, activeFlags, flagMap, commandPath
   const activeSet = new Set(activeFlags);
   const errors = [];
   const seen2 = /* @__PURE__ */ new Set();
-  for (const flag2 of allFlags) {
-    if (activeSet.has(flag2)) {
+  for (const flag3 of allFlags) {
+    if (activeSet.has(flag3)) {
       continue;
     }
-    const singles = extractSingleParams(flag2.flag);
+    const singles = extractSingleParams(flag3.flag);
     for (const single of singles) {
       const entries4 = flagMap[single.name];
       if (!entries4 || entries4.length === 0) {
@@ -104915,16 +107274,16 @@ var runWith2 = (command, config) => {
         errors: [...globalFlagErrors, ...outOfScopeErrors, ...parseErrors]
       });
     }
-    for (const flag2 of activeFlags) {
-      if (flag2._tag !== "Action") continue;
-      const singles = extractSingleParams(flag2.flag);
+    for (const flag3 of activeFlags) {
+      if (flag3._tag !== "Action") continue;
+      const singles = extractSingleParams(flag3.flag);
       const hasEntry = singles.some((s2) => {
         const entries4 = flagMap[s2.name];
         return entries4 !== void 0 && entries4.length > 0;
       });
       if (!hasEntry) continue;
-      const [, value4] = yield* flag2.flag.parse(emptyArgs).pipe(toShowHelp);
-      if (flag2 === Wizard) {
+      const [, value4] = yield* flag3.flag.parse(emptyArgs).pipe(toShowHelp);
+      if (flag3 === Wizard) {
         const {
           colors: colors3
         } = yield* Theme;
@@ -104952,7 +107311,7 @@ var runWith2 = (command, config) => {
           }
         }).pipe(catchTag3("QuitError", () => log2(renderQuit(colors3))));
       }
-      yield* flag2.run(value4, handlerCtx);
+      yield* flag3.run(value4, handlerCtx);
       return;
     }
     if (parsedArgs.errors && parsedArgs.errors.length > 0) {
@@ -104965,10 +107324,10 @@ var runWith2 = (command, config) => {
     let program = commandImpl.handle(input, [command.name]);
     const logLevel = activeFlags.includes(LogLevel2) ? (yield* LogLevel2.flag.parse(emptyArgs).pipe(toShowHelp))[1] : none2();
     program = provideService2(program, LogLevel2, logLevel);
-    for (const flag2 of activeFlags) {
-      if (flag2._tag !== "Setting" || flag2 === LogLevel2) continue;
-      const [, value4] = yield* flag2.flag.parse(emptyArgs).pipe(toShowHelp);
-      program = provideService2(program, flag2, value4);
+    for (const flag3 of activeFlags) {
+      if (flag3._tag !== "Setting" || flag3 === LogLevel2) continue;
+      const [, value4] = yield* flag3.flag.parse(emptyArgs).pipe(toShowHelp);
+      program = provideService2(program, flag3, value4);
     }
     const services = match(logLevel, {
       onNone: () => empty(),
@@ -105000,7 +107359,7 @@ var emit = (channel, text5) => Effect_exports.gen(function* () {
   yield* Stream_exports.make(text5).pipe(Stream_exports.run(stdio[channel]({ endOnDone: false })));
 });
 var out = (text5) => emit("stdout", text5);
-var line3 = (text5 = "") => emit("stdout", `${text5}
+var line4 = (text5 = "") => emit("stdout", `${text5}
 `);
 var warn3 = (text5) => emit("stderr", `${text5}
 `);
@@ -105074,7 +107433,7 @@ var bundleCommand = Command_exports.make(
     if (json2) {
       yield* printJson(Option_exports.isSome(path2) ? report2 : { ...report2, html });
     } else if (Option_exports.isSome(path2)) {
-      yield* line3(
+      yield* line4(
         `Wrote ${path2.value}: ${report2.outputBytes} bytes, ${meta.uiCssBytes} of them Pressbed UI CSS.`
       );
     } else {
@@ -105105,10 +107464,10 @@ var checkPage = Effect_exports.fn("check")(function* ({
       for (const item of items) {
         const where = item.line === void 0 ? `${file2}: ` : `${file2}:${item.line}: `;
         const fix = item.fix === void 0 ? "" : ` Fix: ${item.fix}`;
-        yield* line3(`${where}${kind} ${item.code}: ${item.message}${fix}`);
+        yield* line4(`${where}${kind} ${item.code}: ${item.message}${fix}`);
       }
     }
-    yield* line3(
+    yield* line4(
       `${file2}: ${report2.errors.length} errors, ${report2.warnings.length} warnings, ${report2.slotCount} slots.`
     );
   }
@@ -105128,38 +107487,38 @@ var unknownMessage = (kind, value4, choices) => {
   return `unknown ${kind} "${value4}".${hint} Run "${PROG} catalog --json" for the list.`;
 };
 var printDesignCatalog = Effect_exports.fn("printDesignCatalog")(function* () {
-  yield* line3(`Pressbed UI design catalog (contract v${DESIGN_CONTRACT_VERSION})`);
-  yield* line3();
-  yield* line3(`Launch packs (${LAUNCH_PACKS.length})`);
+  yield* line4(`Pressbed UI design catalog (contract v${DESIGN_CONTRACT_VERSION})`);
+  yield* line4();
+  yield* line4(`Launch packs (${LAUNCH_PACKS.length})`);
   for (const pack of LAUNCH_PACKS) {
-    yield* line3(`  ${pack.id.padEnd(7)} ${pack.name}: ${pack.description}`);
+    yield* line4(`  ${pack.id.padEnd(7)} ${pack.name}: ${pack.description}`);
   }
-  yield* line3();
+  yield* line4();
   const legacy = PACKS["warm-editorial"];
-  yield* line3("Legacy packs (1)");
-  yield* line3(`  ${legacy.id.padEnd(14)} ${legacy.name}: ${legacy.description}`);
-  yield* line3();
+  yield* line4("Legacy packs (1)");
+  yield* line4(`  ${legacy.id.padEnd(14)} ${legacy.name}: ${legacy.description}`);
+  yield* line4();
   const archetypes = Object.values(ARCHETYPES);
-  yield* line3(`Archetypes (${archetypes.length})`);
+  yield* line4(`Archetypes (${archetypes.length})`);
   const archetypeWidth = Math.max(...archetypes.map((archetype) => archetype.id.length));
   for (const archetype of archetypes) {
     const [first2, second3] = archetype.supportedPacks;
-    yield* line3(
+    yield* line4(
       `  ${archetype.id.padEnd(archetypeWidth)}  ${archetype.name}: ${archetype.description} Packs: ${first2}, ${second3}.`
     );
   }
-  yield* line3();
-  yield* line3(`Curated pairings (${SUPPORTED_PAIRINGS.length})`);
+  yield* line4();
+  yield* line4(`Curated pairings (${SUPPORTED_PAIRINGS.length})`);
   const pairings = SUPPORTED_PAIRINGS.map((pairing) => ({
     label: `${pairing.pack} / ${pairing.archetype}`,
     role: pairing.role
   }));
   const pairingWidth = Math.max(...pairings.map((pairing) => pairing.label.length));
   for (const pairing of pairings) {
-    yield* line3(`  ${pairing.label.padEnd(pairingWidth)}  ${pairing.role}`);
+    yield* line4(`  ${pairing.label.padEnd(pairingWidth)}  ${pairing.role}`);
   }
-  yield* line3();
-  yield* line3("Intent routing");
+  yield* line4();
+  yield* line4("Intent routing");
   const groups = /* @__PURE__ */ new Map();
   for (const [intent, choice2] of Object.entries(SELECTION_POLICY_V2.intents)) {
     const key6 = `${choice2.pack} / ${choice2.archetype}`;
@@ -105168,27 +107527,36 @@ var printDesignCatalog = Effect_exports.fn("printDesignCatalog")(function* () {
     groups.set(key6, intents);
   }
   for (const [key6, intents] of groups) {
-    yield* line3(`  ${intents.join(", ")} -> ${key6}`);
+    yield* line4(`  ${intents.join(", ")} -> ${key6}`);
   }
-  yield* line3();
+  yield* line4();
   const defaultPairing = SELECTION_POLICY_V2.defaultPairing;
-  yield* line3(`Default pairing: ${defaultPairing.pack} / ${defaultPairing.archetype}`);
+  yield* line4(`Default pairing: ${defaultPairing.pack} / ${defaultPairing.archetype}`);
 });
 var chartCatalog = {
   marks: PLOT_MARK_TYPES,
   options: Object.keys(PlotSpecSchema.fields),
   datum: Object.keys(PlotDatumSchema.fields),
   mark: Object.keys(PlotMarkSchema.fields),
+  formats: NUMBER_FORMAT_KINDS,
+  subPanes: ["volume", "rsi", "macd", "drawdown"],
+  animations: ["auto", "draw", "rise", "reveal", "fade", "none"],
+  presentations: PRESENTATION_MODES,
   guide: [
-    "Compare categories with bar, dot or lollipop. Use stackedBar for parts of a total. Positive and negative values stack separately.",
+    "Compare categories with bar, dot or lollipop. Use stackedBar or stackedBar100 for parts of a total. Positive and negative values stack separately.",
     "Compare before (y2) and after (y) with dumbbell. Set startLabel and endLabel for the key. Use range for an interval.",
     "Omit y2 to connect the minimum and maximum across series in each category. Overlay dots to show the distribution.",
-    "Layer barX, stackedBarX, dotX, lollipopX, rangeX and dumbbellX horizontally. Put the category in x (or label) and the value in y.",
-    "Use slope for ordered stages in x. Match observations by series or label. Use line, step or area for trends.",
+    "Layer barX, stackedBarX, dotX, lollipopX, rangeX, dumbbellX, waterfallX, bulletX and varianceX horizontally. Put the category in x (or label) and the value in y.",
+    "Use slope for ordered stages in x. Match observations by series or label. Use line, step, area, stackedArea, stackedArea100 or sparkline for trends.",
+    "Use candlestick, ohlc or heikinAshi for OHLCV market action with xScale time or tradingTime (gapless). Add sma, ema, vwap, bollinger, areaBand or confidenceBand overlays and synchronized volume, rsi, macd or drawdown subPanes.",
+    "Use waterfall or waterfallX (role: start, delta, subtotal, total) for financial bridges, bullet or bulletX for budget-vs-actual KPIs, variance or varianceX for PnL attribution, and fan for percentile forecast cones (p10..p90).",
+    "Use heatmap for monthly returns calendars, correlation or sensitivity grids; treemap for hierarchical allocation with signed change; histogram for return distributions with VaR ruleX; boxplot for quartiles and outliers; event for earnings or dividend markers.",
+    "Use format (currency, percent, percentChange, bps, multiple, compact, signed, decimals), normalize (base100 or percentChange), yRight with axis right for dual units, and financePalette cb-safe for CVD-safe gain/loss tokens.",
     "Use scatter for tradeoffs. Set size to a positive weight for bubbles, or radius (0 to 24, excluding zero) for fixed dots.",
     "Filter a mark by series. Set opacity from 0 to 1. Use facet with fx or fy to split panels by a field.",
     "Use ruleX or ruleY with value for a target. Use bandX or bandY with range [low, high]. Set annotate to false to hide the callout.",
-    "Choose linear or log for xScale and yScale. Log axes need positive data and domains. Bars, areas and lollipops start at zero.",
+    "Choose linear, log, time or tradingTime for xScale, and linear or log for yScale. Log axes need positive data and domains. Bars, areas and lollipops start at zero.",
+    "Enable broadcast animations with animate (auto, draw, rise, reveal, fade) or --animate, interactive crosshairs/zoom/sync/frames with interactive or --interactive, and 16:9 slide/stream layouts with presentation (slide, stream), steps, chrome, cameraCorner or --slide / --stream.",
     "Set directLabels to auto, true, false, value, label or both. Use valueLabel for formatted text and note for table details.",
     "Use compactTicks for k and M. Set width from 280 to 1200 and height from 160 to 1200."
   ],
@@ -105201,6 +107569,21 @@ var chartCatalog = {
       { id: "b", label: "Regional", y2: 6, y: 5 }
     ],
     marks: [{ type: "dumbbellX", startLabel: "Before", endLabel: "After" }]
+  },
+  financeExample: {
+    id: "ebitda-bridge",
+    title: "FY26 EBITDA bridge",
+    format: { kind: "currency", currencyCode: "USD", compact: true },
+    animate: "auto",
+    interactive: true,
+    data: [
+      { id: "start", label: "FY25", y: 42e6, role: "start" },
+      { id: "vol", label: "Volume", y: 115e5, role: "delta" },
+      { id: "price", label: "Mix & Price", y: 48e5, role: "delta" },
+      { id: "cost", label: "COGS", y: -63e5, role: "delta" },
+      { id: "end", label: "FY26", y: 52e6, role: "total" }
+    ],
+    marks: [{ type: "waterfall" }]
   }
 };
 var catalogCommand = Command_exports.make(
@@ -105215,13 +107598,22 @@ var catalogCommand = Command_exports.make(
     charts: toggle("charts", "List chart marks, spec options and selection guidance"),
     json: toggle("json", "Print the catalog as JSON")
   },
-  Effect_exports.fn("catalog")(function* ({ category, slot, designs, charts, json: json2 }) {
+  Effect_exports.fn("catalog")(function* ({ category: category2, slot, designs, charts, json: json2 }) {
     if (charts) {
       if (json2) return yield* printJson(chartCatalog);
-      yield* line3("Chart guide for pressbed ui chart spec.json");
-      for (const key6 of ["marks", "options", "datum", "mark"])
-        yield* line3(`${key6.padEnd(8)} ${chartCatalog[key6].join(", ")}`);
-      for (const tip2 of chartCatalog.guide) yield* line3("\u2022 " + tip2);
+      yield* line4("Chart guide for pressbed ui chart spec.json");
+      for (const key6 of [
+        "marks",
+        "options",
+        "datum",
+        "mark",
+        "formats",
+        "subPanes",
+        "animations",
+        "presentations"
+      ])
+        yield* line4(`${key6.padEnd(14)} ${chartCatalog[key6].join(", ")}`);
+      for (const tip2 of chartCatalog.guide) yield* line4("\u2022 " + tip2);
       return yield* printJson(chartCatalog.example);
     }
     if (designs) {
@@ -105249,31 +107641,31 @@ var catalogCommand = Command_exports.make(
       }
       const item = found.value;
       if (json2) return yield* printJson(item);
-      yield* line3(`${item.slot}  (${item.category}, chunk ${item.chunk})`);
-      yield* line3(item.summary);
-      for (const [label, values5] of [
+      yield* line4(`${item.slot}  (${item.category}, chunk ${item.chunk})`);
+      yield* line4(item.summary);
+      for (const [label2, values5] of [
         ["Variants", item.variants],
         ["Subslots", item.subslots],
         ["Sizes", item.sizes ?? []]
       ]) {
-        if (values5.length > 0) yield* line3(`${label}: ${values5.join(", ")}`);
+        if (values5.length > 0) yield* line4(`${label2}: ${values5.join(", ")}`);
       }
-      yield* line3();
-      return yield* line3(item.markup);
+      yield* line4();
+      return yield* line4(item.markup);
     }
     const doc = catalog();
     const items = doc.items.filter(
-      (i) => Option_exports.match(category, { onNone: () => true, onSome: (c3) => i.category === c3 })
+      (i) => Option_exports.match(category2, { onNone: () => true, onSome: (c3) => i.category === c3 })
     );
     if (json2) return yield* printJson({ version: doc.version, count: items.length, items });
     const width3 = items.reduce((w, i) => Math.max(w, i.slot.length), 4);
     for (const name of CATEGORIES) {
       const group5 = items.filter((i) => i.category === name);
       if (group5.length === 0) continue;
-      yield* line3(`${name} (${group5.length})`);
-      for (const item of group5) yield* line3(`  ${item.slot.padEnd(width3)}  ${item.summary}`);
+      yield* line4(`${name} (${group5.length})`);
+      for (const item of group5) yield* line4(`  ${item.slot.padEnd(width3)}  ${item.summary}`);
     }
-    yield* line3(`
+    yield* line4(`
 Run "${PROG} catalog --slot SLOT" for markup.`);
   })
 ).pipe(Command_exports.withDescription("Browse the catalog slots"));
@@ -105353,8 +107745,8 @@ var tokensCommand = Command_exports.make(
       if (json2) {
         yield* printJson({ ok: failures2.length === 0, contexts: contexts2, failures: failures2 });
       } else {
-        for (const failure2 of failures2) yield* line3(failure2);
-        yield* line3(
+        for (const failure2 of failures2) yield* line4(failure2);
+        yield* line4(
           `${failures2.length === 0 ? "pass" : "FAIL"}: ${contexts2.length} contexts, ${failures2.length} failures.`
         );
       }
@@ -105371,10 +107763,10 @@ var tokensCommand = Command_exports.make(
         viz: Option_exports.getOrUndefined(vizId),
         contrast: contrast2
       });
-      const label = `${context3.kind}:${context3.ident}:${m}:${contrast2}:`;
+      const label2 = `${context3.kind}:${context3.ident}:${m}:${contrast2}:`;
       const failures2 = check3 ? [
-        ...checkMode(tokens, { contrast: contrast2, label }),
-        ...Option_exports.isSome(vizId) ? checkCvd(chartColors(tokens), label) : []
+        ...checkMode(tokens, { contrast: contrast2, label: label2 }),
+        ...Option_exports.isSome(vizId) ? checkCvd(chartColors(tokens), label2) : []
       ] : [];
       return { mode: m, tokens, failures: failures2 };
     });
@@ -105387,14 +107779,14 @@ var tokensCommand = Command_exports.make(
         ...check3 ? { ok: failures.length === 0, failures } : {}
       });
     } else {
-      yield* line3(`${context3.kind} ${context3.ident}, contrast ${contrast2}`);
+      yield* line4(`${context3.kind} ${context3.ident}, contrast ${contrast2}`);
       for (const entry of solved) {
-        yield* line3(`${entry.mode}`);
-        for (const [key6, value4] of Object.entries(entry.tokens)) yield* line3(`  --${key6} ${value4}`);
+        yield* line4(`${entry.mode}`);
+        for (const [key6, value4] of Object.entries(entry.tokens)) yield* line4(`  --${key6} ${value4}`);
       }
       if (check3) {
-        for (const failure2 of failures) yield* line3(failure2);
-        yield* line3(failures.length === 0 ? "pass" : `FAIL: ${failures.length} failures.`);
+        for (const failure2 of failures) yield* line4(failure2);
+        yield* line4(failures.length === 0 ? "pass" : `FAIL: ${failures.length} failures.`);
       }
     }
     if (failures.length > 0) return yield* new CheckFailed();
@@ -105431,23 +107823,23 @@ var initAttributes = Effect_exports.fn("initAttributes")(function* (input) {
   );
 });
 var starterBodies = {
-  article: (title2) => `<header data-part="cover"><p data-part="folio">Article</p><h1>${title2}</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>`,
-  decision: (title2) => `<header data-part="cover"><div><h1>${title2}</h1><p data-part="lead"><strong>Recommendation</strong>State the decision and its main reason.</p></div><div><h2 data-part="eyeline">Decision control</h2><dl data-part="control"><div><dt>Status</dt><dd>Draft</dd></div><div><dt>Owner</dt><dd>Author</dd></div></dl></div></header><section data-part="columns"><div><h2>Context</h2><p>Explain the problem and constraints.</p></div><div><h2>Tradeoffs</h2><p>Compare the alternatives and why this option wins.</p></div></section>`,
-  spec: (title2) => `<header data-part="cover"><p data-part="folio">Spec</p><h1>${title2}</h1><p data-part="lead">One sentence on what this specification covers.</p></header><section data-part="body"><h2>Scope</h2><p>State what this specification covers and what it leaves out.</p><h2>Requirements</h2><ol><li>Describe the first requirement.</li><li>Describe the second requirement.</li></ol></section>`,
-  comparison: (title2) => `<header data-part="cover"><p data-part="folio">Comparison</p><h1>${title2}</h1><p data-part="lead">State the candidates and the decision this comparison supports.</p></header><section data-part="body"><h2>Criteria</h2><table><thead><tr><th scope="col">Criterion</th><th scope="col">Candidate A</th><th scope="col">Candidate B</th></tr></thead><tbody><tr><td>First criterion</td><td>Describe candidate A.</td><td>Describe candidate B.</td></tr></tbody></table></section>`,
-  portfolio: (title2) => `<header data-part="cover"><p data-part="folio">Portfolio</p><h1>${title2}</h1><p data-part="lead">One sentence on the work and the point of view behind it.</p></header><section data-part="body"><figure><p data-part="specimen">Lead specimen</p><figcaption>Name the lead specimen and its date.</figcaption></figure><h2>Selected work</h2><ul><li><h3>Project title</h3><p>One line on the brief and the result.</p></li></ul></section>`,
-  report: (title2) => `<header data-part="cover"><p data-part="folio">Report</p><h1>${title2}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`
+  article: (title3) => `<header data-part="cover"><p data-part="folio">Article</p><h1>${title3}</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>`,
+  decision: (title3) => `<header data-part="cover"><div><h1>${title3}</h1><p data-part="lead"><strong>Recommendation</strong>State the decision and its main reason.</p></div><div><h2 data-part="eyeline">Decision control</h2><dl data-part="control"><div><dt>Status</dt><dd>Draft</dd></div><div><dt>Owner</dt><dd>Author</dd></div></dl></div></header><section data-part="columns"><div><h2>Context</h2><p>Explain the problem and constraints.</p></div><div><h2>Tradeoffs</h2><p>Compare the alternatives and why this option wins.</p></div></section>`,
+  spec: (title3) => `<header data-part="cover"><p data-part="folio">Spec</p><h1>${title3}</h1><p data-part="lead">One sentence on what this specification covers.</p></header><section data-part="body"><h2>Scope</h2><p>State what this specification covers and what it leaves out.</p><h2>Requirements</h2><ol><li>Describe the first requirement.</li><li>Describe the second requirement.</li></ol></section>`,
+  comparison: (title3) => `<header data-part="cover"><p data-part="folio">Comparison</p><h1>${title3}</h1><p data-part="lead">State the candidates and the decision this comparison supports.</p></header><section data-part="body"><h2>Criteria</h2><table><thead><tr><th scope="col">Criterion</th><th scope="col">Candidate A</th><th scope="col">Candidate B</th></tr></thead><tbody><tr><td>First criterion</td><td>Describe candidate A.</td><td>Describe candidate B.</td></tr></tbody></table></section>`,
+  portfolio: (title3) => `<header data-part="cover"><p data-part="folio">Portfolio</p><h1>${title3}</h1><p data-part="lead">One sentence on the work and the point of view behind it.</p></header><section data-part="body"><figure><p data-part="specimen">Lead specimen</p><figcaption>Name the lead specimen and its date.</figcaption></figure><h2>Selected work</h2><ul><li><h3>Project title</h3><p>One line on the brief and the result.</p></li></ul></section>`,
+  report: (title3) => `<header data-part="cover"><p data-part="folio">Report</p><h1>${title3}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`
 };
 var hasLayoutChunk = (archetype) => archetype !== void 0 && chunks2().some(
   (chunk) => chunk.condition.kind === "meta" && chunk.condition.key === "archetype" && chunk.condition.values.includes(archetype)
 );
-var starterHtml = (attrs, metaContent, title2, main2, includeStyle) => `<!doctype html>
+var starterHtml = (attrs, metaContent, title3, main2, includeStyle) => `<!doctype html>
 <html lang="en"${attrs}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="pressbed-ui" content="${htmlEscape(metaContent)}">
-<title>${title2}</title>${includeStyle ? `
+<title>${title3}</title>${includeStyle ? `
 <style>
 main { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }
 </style>` : ""}
@@ -105512,14 +107904,15 @@ var initCommand = Command_exports.make(
       "Layout archetype id: article, decision, spec, comparison, portfolio, or report"
     ),
     bare: toggle("bare", "Write a minimal bare HTML5 starter without archetype scaffolding"),
+    deck: toggle("deck", "Write a 16:9 live-streamable Pure-Space slide deck starter"),
     force: toggle("force", "Replace an existing file"),
     json: toggle("json", "Print the result as JSON")
   },
-  Effect_exports.fn("init")(function* ({ file: file2, title: title2, force, json: json2, pack, archetype, bare, ...rest }) {
+  Effect_exports.fn("init")(function* ({ file: file2, title: title3, force, json: json2, pack, archetype, bare, deck, ...rest }) {
     const attrs = yield* initAttributes(rest);
     const selection2 = yield* resolveStarterSelection({
-      pack,
-      archetype,
+      pack: deck && Option_exports.isNone(pack) ? Option_exports.some("index") : pack,
+      archetype: deck && Option_exports.isNone(archetype) ? Option_exports.some("report") : archetype,
       bare,
       hasContext: Option_exports.isSome(rest.theme) || Option_exports.isSome(rest.surface)
     });
@@ -105527,8 +107920,22 @@ var initCommand = Command_exports.make(
     const metaParts = ["1"];
     if (selection2.pack !== void 0) metaParts.push(`pack=${selection2.pack}`);
     if (selection2.archetype !== void 0) metaParts.push(`archetype=${selection2.archetype}`);
-    const escapedTitle = htmlEscape(title2);
-    const main2 = selection2.kind === "bare" ? `<main><h1>${escapedTitle}</h1><p>Start writing here.</p></main>` : `<main>
+    if (deck) metaParts.push("interactive=viz");
+    const escapedTitle = htmlEscape(title3);
+    const main2 = deck ? `<main>
+<div data-slot="deck" data-pb-deck="1">
+<section data-slot="slide">
+<header data-slide-header><p data-slide-kicker>Slide 01</p><h1>${escapedTitle}</h1></header>
+<div data-slide-body><p>Add finance charts with <code>pressbed ui chart spec.json --slide --interactive --animate</code>.</p></div>
+<footer data-slide-footer><span>Press F fullscreen \xB7 H clean OBS \xB7 R replay \xB7 G overview \xB7 T theme</span><span>01</span></footer>
+</section>
+<section data-slot="slide">
+<header data-slide-header><p data-slide-kicker>Slide 02</p><h2>Key evidence</h2></header>
+<div data-slide-body><p>Replace this block with a rendered chart figure.</p></div>
+<footer data-slide-footer><span>${escapedTitle}</span><span>02</span></footer>
+</section>
+</div>
+</main>` : selection2.kind === "bare" ? `<main><h1>${escapedTitle}</h1><p>Start writing here.</p></main>` : `<main>
 ${starterBodies[selection2.kind](escapedTitle)}
 </main>`;
     const page = starterHtml(
@@ -105568,9 +107975,9 @@ ${starterBodies[selection2.kind](escapedTitle)}
     }
     yield* writeOutput(file2, page);
     if (json2) return yield* printJson(report2);
-    yield* line3(`Wrote ${shown}`);
-    yield* line3(`Preview: ${PROG} bundle ${shown} -o preview.html`);
-    yield* line3(`Check:   ${PROG} verify ${shown}`);
+    yield* line4(`Wrote ${shown}`);
+    yield* line4(`Preview: ${PROG} bundle ${shown} -o preview.html`);
+    yield* line4(`Check:   ${PROG} verify ${shown}`);
   })
 ).pipe(Command_exports.withDescription("Write an opt-in starter page"));
 var chartCommand = Command_exports.make(
@@ -105579,11 +107986,31 @@ var chartCommand = Command_exports.make(
     input: Argument_exports.String("spec").pipe(Argument_exports.withDescription("Plot JSON file, or - for stdin")),
     output: Flag_exports.String("output").pipe(Flag_exports.withAlias("o"), Flag_exports.optional),
     page: toggle("page", "Bundle a standalone HTML page"),
+    interactive: toggle("interactive", "Enable certified pb-chart interactive runtime"),
+    animate: toggle("animate", "Enable broadcast-grade chart animations"),
+    slide: toggle("slide", "Format chart for 16:9 slide presentation"),
+    stream: toggle("stream", "Format chart for 16:9 live-stream presentation"),
+    palette: Flag_exports.Literals("palette", FINANCE_PALETTES).pipe(
+      Flag_exports.withDescription("Finance semantic palette: classic or cb-safe"),
+      Flag_exports.optional
+    ),
     pack: optional6("pack", "Visual pack for the page"),
     archetype: optional6("archetype", "Layout for the page"),
     json: toggle("json", "Print output metadata as JSON")
   },
-  Effect_exports.fn("chart")(function* ({ input, output, page, pack, archetype, json: json2 }) {
+  Effect_exports.fn("chart")(function* ({
+    input,
+    output,
+    page,
+    interactive,
+    animate,
+    slide,
+    stream: stream2,
+    palette: palette3,
+    pack,
+    archetype,
+    json: json2
+  }) {
     const design = yield* resolveStarterSelection({
       pack,
       archetype,
@@ -105592,9 +108019,19 @@ var chartCommand = Command_exports.make(
     });
     const usage4 = ({ message: message2 }) => new UsageError2({ message: message2 });
     const raw2 = yield* readInput(input);
-    const spec2 = yield* decodePlotJsonEffect(raw2).pipe(Effect_exports.mapError(usage4));
+    const decoded2 = yield* decodePlotJsonEffect(raw2).pipe(Effect_exports.mapError(usage4));
+    const presentation = stream2 ? "stream" : slide ? "slide" : decoded2.presentation;
+    const spec2 = {
+      ...decoded2,
+      ...interactive && !decoded2.interactive ? { interactive: true } : {},
+      ...animate && decoded2.animate === void 0 ? { animate: "auto" } : {},
+      ...presentation !== void 0 ? { presentation } : {},
+      ...(slide || stream2) && decoded2.aspectRatio === void 0 ? { aspectRatio: "16:9" } : {},
+      ...Option_exports.isSome(palette3) ? { financePalette: palette3.value } : {}
+    };
+    const isInteractive = Boolean(spec2.interactive || spec2.frames?.length || spec2.steps?.length);
     const figure = yield* renderPlotFigureEffect(spec2).pipe(Effect_exports.mapError(usage4));
-    const meta = `1 pack=${design.pack}` + (design.archetype ? ` archetype=${design.archetype}` : "");
+    const meta = `1 pack=${design.pack}` + (design.archetype ? ` archetype=${design.archetype}` : "") + (isInteractive ? " interactive=viz" : "");
     const html = page ? bundle(
       starterHtml(
         "",
@@ -105617,7 +108054,7 @@ var chartCommand = Command_exports.make(
       });
     else if (path2 === "-") yield* out(html);
   })
-).pipe(Command_exports.withDescription("Render a JSON chart as a static figure or bundled page"));
+).pipe(Command_exports.withDescription("Render a JSON chart as a static or interactive figure or page"));
 var root2 = Command_exports.make(PROG).pipe(
   Command_exports.withDescription("Bundle, check, browse, and solve Pressbed UI pages offline."),
   Command_exports.withSubcommands([
@@ -106054,8 +108491,8 @@ var artifactView = ({ artifact, ...access3 }) => ({
   updatedAt: artifact.updatedAt,
   role: roleOf({ artifact, ...access3 })
 });
-var cleanTitle = (title2) => {
-  const trimmed = (title2 ?? "").trim().slice(0, MAX_TITLE_CHARS);
+var cleanTitle = (title3) => {
+  const trimmed = (title3 ?? "").trim().slice(0, MAX_TITLE_CHARS);
   return trimmed === "" ? "Untitled" : trimmed;
 };
 var cleanFolder = (folder) => {
@@ -106477,12 +108914,12 @@ var parsePath = (path2) => {
   return parsed.ok ? Effect_exports.succeed(parsed.value) : Effect_exports.fail(invalid5(parsed.reason));
 };
 var authorize = (access3, doc, mode2, caller) => {
-  const rule2 = ruleFor(doc);
-  const role = mode2 === "read" ? rule2.read : rule2.write;
+  const rule3 = ruleFor(doc);
+  const role = mode2 === "read" ? rule3.read : rule3.write;
   if (!can(access3, role)) {
     return Effect_exports.fail(new ArtifactForbidden({ message: `This path needs the ${role} role.` }));
   }
-  if (rule2.ownOnly && doc.principal !== caller.principal) {
+  if (rule3.ownOnly && doc.principal !== caller.principal) {
     return Effect_exports.fail(new ArtifactForbidden({ message: "This path belongs to another account." }));
   }
   return Effect_exports.void;
@@ -106607,11 +109044,11 @@ var docList = Effect_exports.fn("artifact.doc.list")(function* docList2(input) {
     if (!parsed.ok) {
       return false;
     }
-    const rule2 = ruleFor(parsed.value);
+    const rule3 = ruleFor(parsed.value);
     if (parsed.value.kind === "chat" && !mayReadChat(host.caller, row.body ?? "")) {
       return false;
     }
-    return can(access3, rule2.read) && (!rule2.ownOnly || parsed.value.principal === host.caller.principal);
+    return can(access3, rule3.read) && (!rule3.ownOnly || parsed.value.principal === host.caller.principal);
   });
   return {
     seq: state.doc_seq,
@@ -107421,18 +109858,18 @@ var sameBytes = (a2, b) => a2.length === b.length && a2.every((byte2, index3) =>
 var readZip = (zip5) => {
   if (zip5.length < END3) return refuse("the archive is too short to be a ZIP");
   const view = new DataView(zip5.buffer, zip5.byteOffset, zip5.byteLength);
-  const end3 = zip5.length - END3;
-  if (view.getUint32(end3, true) !== 101010256 || view.getUint16(end3 + 20, true) !== 0) {
+  const end4 = zip5.length - END3;
+  if (view.getUint32(end4, true) !== 101010256 || view.getUint16(end4 + 20, true) !== 0) {
     return refuse("the archive has no end record, or it has a comment");
   }
-  const count3 = view.getUint16(end3 + 10, true);
-  const size9 = view.getUint32(end3 + 12, true);
-  let at2 = view.getUint32(end3 + 16, true);
-  if (at2 + size9 !== end3) return refuse("the central directory does not end at the end record");
+  const count3 = view.getUint16(end4 + 10, true);
+  const size9 = view.getUint32(end4 + 12, true);
+  let at2 = view.getUint32(end4 + 16, true);
+  if (at2 + size9 !== end4) return refuse("the central directory does not end at the end record");
   const seen2 = /* @__PURE__ */ new Set();
   const files = [];
   for (let index3 = 0; index3 < count3; index3 += 1) {
-    if (at2 + CENTRAL > end3 || view.getUint32(at2, true) !== 33639248) {
+    if (at2 + CENTRAL > end4 || view.getUint32(at2, true) !== 33639248) {
       return refuse("the central directory is damaged");
     }
     const crc = view.getUint32(at2 + 16, true);
@@ -107444,7 +109881,7 @@ var readZip = (zip5) => {
     if (view.getUint16(at2 + 10, true) !== 0 || stored2 !== length4) {
       return refuse("the archive holds a compressed entry");
     }
-    if (at2 + CENTRAL + nameLength > end3) return refuse("the central directory is damaged");
+    if (at2 + CENTRAL + nameLength > end4) return refuse("the central directory is damaged");
     const raw2 = zip5.subarray(at2 + CENTRAL, at2 + CENTRAL + nameLength);
     const name = decoder7.decode(raw2);
     if (!sameBytes(encoder8.encode(name), raw2)) return refuse("an entry name is not UTF-8");
@@ -107452,7 +109889,7 @@ var readZip = (zip5) => {
     if (path2 === void 0 || path2 !== name) return refuse(`unsafe path: ${name}`);
     if (seen2.has(path2)) return refuse(`duplicate path: ${path2}`);
     seen2.add(path2);
-    if (offset2 + LOCAL > end3 || view.getUint32(offset2, true) !== 67324752) {
+    if (offset2 + LOCAL > end4 || view.getUint32(offset2, true) !== 67324752) {
       return refuse(`the local header of ${path2} is damaged`);
     }
     const start = offset2 + LOCAL + view.getUint16(offset2 + 26, true) + view.getUint16(offset2 + 28, true);
@@ -107462,7 +109899,7 @@ var readZip = (zip5) => {
     files.push({ path: path2, bytes: bytes2 });
     at2 += CENTRAL + nameLength + skip;
   }
-  return at2 === end3 ? Result_exports.succeed(files) : refuse("the central directory has extra bytes");
+  return at2 === end4 ? Result_exports.succeed(files) : refuse("the central directory has extra bytes");
 };
 
 // packages/cli/src/args.ts
@@ -107472,7 +109909,7 @@ var choice = (name, choices) => ({
   kind: "one",
   choices
 });
-var flag = (parsed, name) => parsed.flags.has(`--${name}`);
+var flag2 = (parsed, name) => parsed.flags.has(`--${name}`);
 var one3 = (parsed, name) => parsed.ones.get(`--${name}`);
 var many = (parsed, name) => parsed.manys.get(`--${name}`) ?? [];
 var HELP = { names: ["--help", "-h"], kind: "flag" };
@@ -107585,8 +110022,8 @@ var Failure3 = class extends Schema_exports.TaggedError()("Failure", {
   detail: Schema_exports.optionalKey(Schema_exports.String)
 }) {
 };
-var failure = (category, message2, options3 = {}) => new Failure3({
-  category,
+var failure = (category2, message2, options3 = {}) => new Failure3({
+  category: category2,
   message: message2,
   exit: options3.exit ?? EXIT_FAILED2,
   ...options3.code === void 0 ? {} : { code: options3.code },
@@ -107645,11 +110082,11 @@ var usageError = (ctx2, prog, message2) => {
 var runCommand = (ctx2, prog, argv, spec2, help, body) => {
   const parsed = parseArgv(argv, spec2);
   if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, prog, parsed));
-  if (flag(parsed, "help")) {
+  if (flag2(parsed, "help")) {
     ctx2.out(help);
     return Effect_exports.succeed(EXIT_OK2);
   }
-  const json2 = flag(parsed, "json");
+  const json2 = flag2(parsed, "json");
   return body(parsed, json2).pipe(
     Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, prog, json2, problem)))
   );
@@ -107778,12 +110215,12 @@ var parseTags = (values5) => {
   }
   return tags.length > MAX_TAGS ? `A draft holds at most ${MAX_TAGS} tags.` : tags;
 };
-var parseHttpUrl = (value4, label, trimTrailingSlashes) => {
-  if (!isStr(value4) || value4 === "") return `${label} is missing; provide an http(s) URL.`;
+var parseHttpUrl = (value4, label2, trimTrailingSlashes) => {
+  if (!isStr(value4) || value4 === "") return `${label2} is missing; provide an http(s) URL.`;
   if (value4 !== value4.trim() || /[\\\s\u007f]/u.test(value4) || !controlFree(value4))
-    return `${label} must be an unambiguous http(s) URL without whitespace.`;
+    return `${label2} must be an unambiguous http(s) URL without whitespace.`;
   const match10 = /^([A-Za-z][A-Za-z0-9+.-]*):(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/u.exec(value4);
-  if (match10 === null) return `${label} must be an http(s) URL.`;
+  if (match10 === null) return `${label2} must be an http(s) URL.`;
   const [, rawScheme = "", netloc = "", rawPath = "", query4 = "", fragment = ""] = match10;
   const scheme2 = rawScheme.toLowerCase();
   const at2 = netloc.lastIndexOf("@");
@@ -107793,15 +110230,15 @@ var parseHttpUrl = (value4, label, trimTrailingSlashes) => {
   const host = (portMatch?.[1] ?? "").toLowerCase();
   const port = portMatch?.[2] ?? "";
   if (port !== "" && (!/^\d+$/u.test(port) || Number(port) > 65535) || bracket === null && hostPort.includes(":") && !/^[^:]*:\d*$/u.test(hostPort) || bracket !== null && !/^[0-9a-f:.]+$/u.test(host))
-    return `${label} must be a valid http(s) URL.`;
+    return `${label2} must be a valid http(s) URL.`;
   if (scheme2 !== "http" && scheme2 !== "https" || netloc === "" || host === "")
-    return `${label} must be an http(s) URL.`;
-  if (at2 !== -1) return `${label} must not contain credentials or userinfo.`;
-  if (query4 !== "" || fragment !== "") return `${label} must not contain a query or fragment.`;
+    return `${label2} must be an http(s) URL.`;
+  if (at2 !== -1) return `${label2} must not contain credentials or userinfo.`;
+  if (query4 !== "" || fragment !== "") return `${label2} must not contain a query or fragment.`;
   const path2 = trimTrailingSlashes ? rstripSlash(rawPath) : rawPath;
   const segments2 = path2.split("/").slice(1);
   if (path2.startsWith("//") || segments2.some((part) => part === "" || part === "." || part === ".."))
-    return `${label} contains an ambiguous path.`;
+    return `${label2} contains an ambiguous path.`;
   const shownHost = bracket === null ? host : `[${host}]`;
   const shownPort = port === "" ? "" : `:${port}`;
   return { url: `${scheme2}://${shownHost}${shownPort}${path2}`, scheme: scheme2, host, port, path: path2 };
@@ -107882,9 +110319,9 @@ var unbracket = (host) => host.startsWith("[") && host.endsWith("]") ? host.slic
 var portOf = (url) => url.port !== "" ? url.port : url.protocol === "https:" ? "443" : "80";
 var splitHostPort = (entry) => {
   if (entry.startsWith("[")) {
-    const end3 = entry.indexOf("]");
-    if (end3 < 0) return { host: entry, port: "" };
-    return { host: entry.slice(1, end3), port: entry.slice(end3 + 1).replace(/^:/u, "") };
+    const end4 = entry.indexOf("]");
+    if (end4 < 0) return { host: entry, port: "" };
+    return { host: entry.slice(1, end4), port: entry.slice(end4 + 1).replace(/^:/u, "") };
   }
   const colon = entry.indexOf(":");
   if (colon < 0 || colon !== entry.lastIndexOf(":")) return { host: entry, port: "" };
@@ -107959,7 +110396,7 @@ var openRequest = (job) => {
     response.once("close", destroy);
     job.onResponse(response);
   };
-  const track2 = (call4) => {
+  const track3 = (call4) => {
     doomed.push(call4);
     call4.setTimeout(job.timeoutMs, () => fail29("request timed out"));
     call4.on("error", (problem) => fail29(problem.message));
@@ -107969,9 +110406,9 @@ var openRequest = (job) => {
   const { target, method, headers } = job;
   const proxy = proxyFor(target);
   if (proxy === void 0) {
-    track2(requestFor(target)(target, { method, headers, agent: false }, onResponse));
+    track3(requestFor(target)(target, { method, headers, agent: false }, onResponse));
   } else if (target.protocol === "http:") {
-    track2(
+    track3(
       requestFor(proxy.url)(
         {
           ...toProxy(proxy),
@@ -108019,7 +110456,7 @@ var openRequest = (job) => {
       secure.once("secureConnect", () => {
         secure.off("error", handshakeFailed);
         if (destroyed) return;
-        track2(
+        track3(
           httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse)
         );
       });
@@ -108106,9 +110543,9 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
     timeoutMs,
     onFail: fail29,
     onResponse: (response) => {
-      const flat = {};
+      const flat2 = {};
       for (const [name, value4] of Object.entries(response.headers))
-        flat[name] = Array.isArray(value4) ? value4.join(", ") : value4 ?? "";
+        flat2[name] = Array.isArray(value4) ? value4.join(", ") : value4 ?? "";
       const status = response.statusCode ?? 0;
       if (status !== 200) {
         const chunks3 = [];
@@ -108118,7 +110555,7 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
           () => resume(
             Effect_exports.succeed({
               status,
-              headers: flat,
+              headers: flat2,
               sha256: "",
               size: 0,
               text: Buffer.concat(chunks3).subarray(0, 8192).toString("utf8")
@@ -108150,7 +110587,7 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
       sink.on(
         "finish",
         () => resume(
-          Effect_exports.succeed({ status, headers: flat, sha256: hash2.digest("hex"), size: size9, text: "" })
+          Effect_exports.succeed({ status, headers: flat2, sha256: hash2.digest("hex"), size: size9, text: "" })
         )
       );
       response.pipe(sink);
@@ -108247,8 +110684,8 @@ var exportMain = (ctx2, target, argv) => runCommand(
 );
 var hostFault = (reason, message2) => new SiteGithubFailure({ reason, message: message2 });
 var firstLine = (text5) => {
-  const line4 = text5.trim().split("\n")[0] ?? "";
-  return line4.length > 200 ? `${line4.slice(0, 200)}...` : line4;
+  const line5 = text5.trim().split("\n")[0] ?? "";
+  return line5.length > 200 ? `${line5.slice(0, 200)}...` : line5;
 };
 var runProgram = (program, args2, cwd) => Effect_exports.callback((resume) => {
   const child = spawn2(program, [...args2], {
@@ -108562,16 +110999,16 @@ var envFileLines = (ctx2) => {
 var mirrorAllowed = (ctx2, tokenFile) => {
   if (tokenFile !== "") return false;
   const lines2 = envFileLines(ctx2);
-  return lines2 === void 0 || lines2.every((line4) => {
-    const text5 = line4.trim();
+  return lines2 === void 0 || lines2.every((line5) => {
+    const text5 = line5.trim();
     return text5 === "" || text5.startsWith("#") || BASE_LINE.test(text5);
   });
 };
 var importLegacy = (ctx2, data) => {
   const dir2 = stateDir(ctx2);
   const token2 = readText2(join19(dir2, "token"))?.trim() ?? "";
-  const line4 = envFileLines(ctx2)?.find((item) => BASE_LINE.test(item.trim()));
-  const base = (line4?.split("=", 2)[1] ?? "").trim().replaceAll('"', "");
+  const line5 = envFileLines(ctx2)?.find((item) => BASE_LINE.test(item.trim()));
+  const base = (line5?.split("=", 2)[1] ?? "").trim().replaceAll('"', "");
   const origin = originOf2(base);
   if (token2 === "" || origin === "") return data;
   return {
@@ -108743,7 +111180,7 @@ var defaultBaseUrl = (ctx2) => Effect_exports.gen(function* () {
         "Pressbed configuration could not be read; check ~/.pressbed/env permissions and UTF-8."
       )
     });
-    const values5 = (prefix) => lines2.map((line4) => line4.trim()).filter((line4) => line4.startsWith(prefix)).map((line4) => line4.slice(prefix.length).trim().replaceAll('"', ""));
+    const values5 = (prefix) => lines2.map((line5) => line5.trim()).filter((line5) => line5.startsWith(prefix)).map((line5) => line5.slice(prefix.length).trim().replaceAll('"', ""));
     const [pressbed] = values5("PRESSBED_BASE_URL=");
     if (pressbed !== void 0) return pressbed;
     const legacy = values5("TAILPLAN_BASE_URL=").find((value4) => value4 !== "");
@@ -109097,7 +111534,7 @@ var CATEGORIES2 = {
   422: "validation"
 };
 var uploadCategory = (status) => CATEGORIES2[status] ?? (status >= 500 ? "server unavailable" : "request rejected");
-var uploadFailure = (category, detail, extra = {}) => failure(category, `Upload failed (${category}): ${detail}`, { ...extra, detail });
+var uploadFailure = (category2, detail, extra = {}) => failure(category2, `Upload failed (${category2}): ${detail}`, { ...extra, detail });
 var protocolFailure = (detail = "server returned an invalid success response") => uploadFailure("protocol", detail);
 var MAX_ATTEMPTS = 3;
 var callUpload = (ctx2, base, token2, payload) => {
@@ -109262,8 +111699,8 @@ var verifyReadback = (url, expected, token2) => Effect_exports.gen(function* () 
     try: () => strictUtf8.decode(actual),
     catch: () => verifyFailure("read-back is not valid UTF-8")
   });
-  const title2 = TITLE_RE2.exec(expected.html);
-  if (title2 !== null && !text5.includes(title2[0]))
+  const title3 = TITLE_RE2.exec(expected.html);
+  if (title3 !== null && !text5.includes(title3[0]))
     return yield* verifyFailure("read-back title differs from uploaded document");
   if (!actual.equals(expectedBytes))
     return yield* verifyFailure(
@@ -109281,8 +111718,8 @@ var bundledIndexDigest = (expected, result4, hasDesignOverride) => {
 };
 var safeStem = (source) => {
   const name = basename3(source);
-  const dot3 = name.lastIndexOf(".");
-  const stem = dot3 > 0 ? name.slice(0, dot3) : name;
+  const dot4 = name.lastIndexOf(".");
+  const stem = dot4 > 0 ? name.slice(0, dot4) : name;
   return stem.replace(/[^A-Za-z0-9_.-]+/gu, "-").replace(/^-+|-+$/gu, "") || "draft";
 };
 var readSource = (input, isHtml) => Effect_exports.gen(function* () {
@@ -109465,11 +111902,11 @@ ${input.source}`)}.node.lock`
 var uploadMain = (ctx2, argv) => {
   const json2 = argv.includes("--json");
   const usage4 = (message2) => failure("usage", `Invalid arguments: ${message2}`, { exit: EXIT_USAGE2 });
-  const stop = (category, message2) => failure(category, message2, { exit: EXIT_USAGE2 });
+  const stop = (category2, message2) => failure(category2, message2, { exit: EXIT_USAGE2 });
   const run10 = Effect_exports.gen(function* () {
     const parsed = parseArgv(argv, UPLOAD_SPEC);
     if (!isParsed(parsed)) return yield* usage4(parsed);
-    if (flag(parsed, "help")) {
+    if (flag2(parsed, "help")) {
       ctx2.out(UPLOAD_USAGE);
       return 0;
     }
@@ -109478,7 +111915,7 @@ var uploadMain = (ctx2, argv) => {
       const [first2, second3] = draftFlags;
       return yield* usage4(`argument ${second3}: not allowed with argument ${first2}`);
     }
-    const forceNew = flag(parsed, "new");
+    const forceNew = flag2(parsed, "new");
     let slug = one3(parsed, "slug");
     if (forceNew && slug !== void 0)
       return yield* usage4("--new cannot be combined with --slug.");
@@ -109511,7 +111948,7 @@ var uploadMain = (ctx2, argv) => {
       if (isFile3(source) && !/\.(md|txt|html|htm)$/iu.test(source))
         return yield* stop("file", "Unsupported file type; use .md, .txt, .html, or .htm.");
     }
-    const allowInsecureHttp = flag(parsed, "allow-insecure-http");
+    const allowInsecureHttp = flag2(parsed, "allow-insecure-http");
     const base = yield* baseUrlFor(ctx2, one3(parsed, "base-url"), allowInsecureHttp);
     let metadata;
     const metadataFile = one3(parsed, "metadata-file");
@@ -109545,7 +111982,7 @@ var uploadMain = (ctx2, argv) => {
         sharing: sharingOptions(parsed),
         tags,
         defaultTags,
-        favorite: flag(parsed, "favorite")
+        favorite: flag2(parsed, "favorite")
       },
       json2
     );
@@ -109673,10 +112110,10 @@ var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(f
 `);
   ctx2.err(`Check that the page shows code ${userCode}, then approve.
 `);
-  let interval2 = Math.max(1, Math.trunc(Number(started["interval"] || 5)));
+  let interval3 = Math.max(1, Math.trunc(Number(started["interval"] || 5)));
   const deadline = Date.now() + Math.trunc(Number(started["expiresIn"] || 600)) * 1e3;
   while (Date.now() < deadline) {
-    yield* Effect_exports.sleep(Duration_exports.millis(interval2 * 1e3));
+    yield* Effect_exports.sleep(Duration_exports.millis(interval3 * 1e3));
     const result4 = yield* request3("/api/auth/cli/poll", "POST", { deviceCode }).pipe(
       Effect_exports.mapError((problem) => {
         const lowered = problem.message.toLowerCase();
@@ -109692,7 +112129,7 @@ var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(f
       if (!keyIsSafe(key6)) return yield* onBadKey();
       return key6;
     }
-    if (result4["status"] === "slow_down") interval2 += 5;
+    if (result4["status"] === "slow_down") interval3 += 5;
   }
   return yield* configFailure("The sign-in code expired. Start again.");
 });
@@ -109820,10 +112257,10 @@ var offlineReport = (base, reason, pages, slug) => {
     ...local2 === void 0 ? {} : {
       markupOk: local2.ok,
       totalBytes: local2.totalBytes,
-      pages: local2.pages.map(({ path: path2, bytes: bytes2, title: title2, hasScripts }) => ({
+      pages: local2.pages.map(({ path: path2, bytes: bytes2, title: title3, hasScripts }) => ({
         path: path2,
         bytes: bytes2,
-        title: title2,
+        title: title3,
         hasScripts
       })),
       issues: local2.issues,
@@ -109966,13 +112403,13 @@ var downloadCommand = (job) => Effect_exports.gen(function* () {
   const { ctx: ctx2, parsed, base } = job;
   const draft = yield* draftRef(job);
   const source = yield* job.request({ path: `/api/drafts/${draft}/source`, optionalAuth: true });
-  if (flag(parsed, "print-source")) {
+  if (flag2(parsed, "print-source")) {
     emitJson(ctx2, source);
     return 0;
   }
   const extra = [
     ...(one3(parsed, "base-url") ?? "") === "" ? [] : ["--base-url", base],
-    ...flag(parsed, "allow-insecure-http") ? ["--allow-insecure-http"] : []
+    ...flag2(parsed, "allow-insecure-http") ? ["--allow-insecure-http"] : []
   ];
   const receipt = yield* writeDownloaded(ctx2, source, base, extra);
   if (job.json) emitJson(ctx2, receipt);
@@ -110027,7 +112464,7 @@ var authCommand = (job) => Effect_exports.gen(function* () {
     return done4(job, { ok: true, message: "Local credentials removed." });
   }
   let key6 = parsed.pos[0];
-  if (action === "login" && flag(parsed, "device"))
+  if (action === "login" && flag2(parsed, "device"))
     key6 = yield* deviceLogin(
       ctx2,
       (path2, method, payload) => job.request({ path: path2, method, payload, token: "" }).pipe(Effect_exports.catchTag("NetError", () => Effect_exports.fail(generic()))),
@@ -110095,7 +112532,7 @@ var listCommand = (job) => Effect_exports.gen(function* () {
     if (!TAG_RE2.test(tag2)) return yield* configFailure(badTag(word));
     params2.push(["tag", tag2]);
   }
-  if (flag(parsed, "archived")) params2.push(["archived", "1"]);
+  if (flag2(parsed, "archived")) params2.push(["archived", "1"]);
   const explicit = ["limit", "offset", "page"].map((key6) => [key6, one3(parsed, key6) ?? ""]).filter(([, value4]) => value4 !== "");
   const page = (extra) => {
     const all6 = [...params2, ...extra];
@@ -110226,14 +112663,14 @@ var managementMain = (ctx2, rawArgv) => {
   if (argSpec2 === void 0) return usage4("unknown command");
   const parsed = parseArgv(argv.slice(action === void 0 ? 1 : 2), argSpec2);
   if (!isParsed(parsed)) return usage4(parsed);
-  if (flag(parsed, "help")) return help();
-  const json2 = flag(parsed, "json");
+  if (flag2(parsed, "help")) return help();
+  const json2 = flag2(parsed, "json");
   return Effect_exports.gen(function* () {
     const flagged = one3(parsed, "base-url");
     const base = yield* baseUrlFor(
       ctx2,
       flagged === "" ? void 0 : flagged,
-      flag(parsed, "allow-insecure-http")
+      flag2(parsed, "allow-insecure-http")
     );
     const job = { ctx: ctx2, name, action, parsed, base, json: json2, request: makeRequest(ctx2, base) };
     return yield* (HANDLERS[name] ?? draftCommand)(job);
@@ -110381,7 +112818,7 @@ var connectMain = (ctx2, argv) => runCommand(
   CONNECT_SPEC,
   CONNECT_HELP,
   (parsed, json2) => Effect_exports.gen(function* () {
-    const base = yield* connectBaseUrl(parsed.pos[0] ?? "", flag(parsed, "allow-insecure-http"));
+    const base = yield* connectBaseUrl(parsed.pos[0] ?? "", flag2(parsed, "allow-insecure-http"));
     yield* preflight(base);
     const clientName = one3(parsed, "client-name") || defaultClientName();
     const code = one3(parsed, "code");
@@ -110435,9 +112872,9 @@ var connectMain = (ctx2, argv) => runCommand(
     const { names, canPublish } = publishWorkspaces(me);
     const warnings2 = canPublish ? [] : ["This account cannot publish yet. Ask the owner for an editor role in a workspace."];
     let skills = [];
-    if (!flag(parsed, "no-skill")) {
+    if (!flag2(parsed, "no-skill")) {
       const text5 = yield* bundledSkillText();
-      skills = installSkillFiles(skillTargets(ctx2.home), text5, flag(parsed, "replace-ssh"));
+      skills = installSkillFiles(skillTargets(ctx2.home), text5, flag2(parsed, "replace-ssh"));
     }
     if (json2) {
       emitJson(ctx2, {
@@ -110490,7 +112927,7 @@ var skillMain = (ctx2, argv) => {
       const results2 = installSkillFiles(
         targets,
         yield* bundledSkillText(),
-        flag(parsed, "replace-ssh")
+        flag2(parsed, "replace-ssh")
       );
       const failed2 = results2.some((item) => item.status === "failed");
       if (json2) emitJson(ctx2, { ok: !failed2, skills: results2 });
@@ -110711,7 +113148,7 @@ var putPayload = (parsed, name, mime) => Effect_exports.gen(function* () {
   const slug = one3(parsed, "slug");
   const slugBad = slug === void 0 ? void 0 : slugProblem2(slug);
   if (slugBad !== void 0) return yield* configFailure(slugBad, EXIT_USAGE2);
-  const visibility = flag(parsed, "draft") ? "private" : one3(parsed, "visibility");
+  const visibility = flag2(parsed, "draft") ? "private" : one3(parsed, "visibility");
   if (visibility !== void 0) payload["visibility"] = visibility;
   if (many(parsed, "tag").length > 0) {
     const tags = parseTags(many(parsed, "tag"));
@@ -110723,14 +113160,14 @@ var putPayload = (parsed, name, mime) => Effect_exports.gen(function* () {
   return payload;
 });
 var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
-  const json2 = flag(parsed, "json");
-  if (flag(parsed, "draft") && one3(parsed, "visibility") !== void 0)
+  const json2 = flag2(parsed, "json");
+  if (flag2(parsed, "draft") && one3(parsed, "visibility") !== void 0)
     return yield* configFailure("Use --draft or --visibility, not both.", EXIT_USAGE2);
   const flagged = one3(parsed, "base-url");
   const base = yield* baseUrlFor(
     ctx2,
     flagged === "" ? void 0 : flagged,
-    flag(parsed, "allow-insecure-http")
+    flag2(parsed, "allow-insecure-http")
   );
   const source = parsed.pos[0] ?? "";
   const spooled = source === "-" ? yield* spoolStdin() : void 0;
@@ -110801,12 +113238,12 @@ var dispositionName = (header, fallback) => {
   return clean2 === "" || clean2 === "." || clean2 === ".." ? fallback : clean2;
 };
 var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
-  const json2 = flag(parsed, "json");
+  const json2 = flag2(parsed, "json");
   const flagged = one3(parsed, "base-url");
   const base = yield* baseUrlFor(
     ctx2,
     flagged === "" ? void 0 : flagged,
-    flag(parsed, "allow-insecure-http")
+    flag2(parsed, "allow-insecure-http")
   );
   const token2 = yield* tokenFor(ctx2, base, true);
   const [ref3, paths] = yield* sourcePaths(parsed.pos[0] ?? "", base);
@@ -110881,11 +113318,11 @@ var filesMain = (ctx2, argv) => {
 `);
     return Effect_exports.succeed(EXIT_USAGE2);
   }
-  if (flag(parsed, "help")) {
+  if (flag2(parsed, "help")) {
     ctx2.out(put3 ? PUT_USAGE : GET_USAGE);
     return Effect_exports.succeed(EXIT_OK2);
   }
-  const json2 = flag(parsed, "json");
+  const json2 = flag2(parsed, "json");
   return (put3 ? putCommand(ctx2, parsed) : getCommand(ctx2, parsed)).pipe(
     Effect_exports.catchTag(
       "NetError",
@@ -111123,8 +113560,8 @@ var templates = (mode2, image, baseUrl2) => {
 };
 var envValue = (path2, name) => {
   if (isLink(path2) || !existsSync6(path2)) return "";
-  const line4 = readFileSync6(path2, "utf8").split("\n").find((entry) => entry.startsWith(`${name}=`));
-  return line4 === void 0 ? "" : line4.slice(name.length + 1).trim();
+  const line5 = readFileSync6(path2, "utf8").split("\n").find((entry) => entry.startsWith(`${name}=`));
+  return line5 === void 0 ? "" : line5.slice(name.length + 1).trim();
 };
 var SECRET_NAMES2 = ["upload_token", "session_secret"];
 var envText = (options3, baseUrl2, envPath) => {
@@ -111257,7 +113694,7 @@ var initMain = (ctx2, argv) => runCommand(
     owner: one3(parsed, "owner") ?? "",
     baseUrl: one3(parsed, "base-url") ?? "auto",
     image: one3(parsed, "image") ?? DEFAULT_IMAGE,
-    force: flag(parsed, "force")
+    force: flag2(parsed, "force")
   }).pipe(
     Effect_exports.map((result4) => {
       if (json2) {
@@ -111338,7 +113775,7 @@ var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
       return yield* fail24(
         `${path2} is a symbolic link. Remove it first; pressbed will not write through it.`
       );
-  if ((existsSync7(configPath2) || existsSync7(keyFile)) && !flag(args2, "force"))
+  if ((existsSync7(configPath2) || existsSync7(keyFile)) && !flag2(args2, "force"))
     return yield* fail24(
       `${existsSync7(configPath2) ? configPath2 : keyFile} already exists. Pass --force to replace the config and make a new key.`
     );
@@ -111389,7 +113826,7 @@ var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
   ctx2.out(`Signing key: ${keyFile} (mode 0600). Keep it private. Mount it into the server.
 `);
   ctx2.out("\nServer settings for the Pressbed container:\n");
-  for (const line4 of serverEnv) ctx2.out(`  ${line4}
+  for (const line5 of serverEnv) ctx2.out(`  ${line5}
 `);
   ctx2.out(
     "\nPut the Cloudflare Pages token in the token file, and CLOUDFLARE_API_TOKEN in your shell for the command below.\n"
@@ -111447,8 +113884,8 @@ var inside2 = (root3, target) => {
 var badPath = (rel) => Buffer.byteLength(rel) > MAX_PATH_BYTES2 || [...rel].some((char) => char < " " || char === "\\");
 var extensionOf4 = (name) => {
   const base = name.slice(name.lastIndexOf("/") + 1);
-  const dot3 = base.lastIndexOf(".");
-  return dot3 <= 0 ? "" : base.slice(dot3).toLowerCase();
+  const dot4 = base.lastIndexOf(".");
+  return dot4 <= 0 ? "" : base.slice(dot4).toLowerCase();
 };
 var secretRules = (rel, abs4, targetRel) => {
   const textLike = TEXT_EXTENSIONS.has(extensionOf4(rel)) || targetRel !== void 0 && TEXT_EXTENSIONS.has(extensionOf4(targetRel));
@@ -111571,7 +114008,7 @@ var siteMetadata = (parsed) => Effect_exports.gen(function* () {
   const slug = one3(parsed, "slug");
   const slugBad = slug === void 0 ? void 0 : slugProblem2(slug);
   if (slugBad !== void 0) return yield* configFailure(slugBad, EXIT_USAGE2);
-  const visibility = flag(parsed, "draft") ? "private" : one3(parsed, "visibility");
+  const visibility = flag2(parsed, "draft") ? "private" : one3(parsed, "visibility");
   if (visibility !== void 0) payload["visibility"] = visibility;
   if (many(parsed, "tag").length > 0) {
     const tags = parseTags(many(parsed, "tag"));
@@ -111589,10 +114026,10 @@ var concurrencyOf = (parsed) => {
   return value4 >= 1 && value4 <= 16 ? Effect_exports.succeed(value4) : Effect_exports.fail(configFailure("--concurrency must be a number from 1 to 16.", EXIT_USAGE2));
 };
 var putCommand2 = (ctx2, parsed) => Effect_exports.gen(function* () {
-  const json2 = flag(parsed, "json");
-  const strict = flag(parsed, "strict");
-  const dryRun = flag(parsed, "dry-run");
-  if (flag(parsed, "draft") && one3(parsed, "visibility") !== void 0)
+  const json2 = flag2(parsed, "json");
+  const strict = flag2(parsed, "strict");
+  const dryRun = flag2(parsed, "dry-run");
+  if (flag2(parsed, "draft") && one3(parsed, "visibility") !== void 0)
     return yield* configFailure("Use --draft or --visibility, not both.", EXIT_USAGE2);
   const concurrency = yield* concurrencyOf(parsed);
   const metadata = yield* siteMetadata(parsed);
@@ -111620,7 +114057,7 @@ var putCommand2 = (ctx2, parsed) => Effect_exports.gen(function* () {
   const base = yield* baseUrlFor(
     ctx2,
     flagged === "" ? void 0 : flagged,
-    flag(parsed, "allow-insecure-http")
+    flag2(parsed, "allow-insecure-http")
   );
   const token2 = yield* tokenFor(ctx2, base, false);
   const plan = yield* planUpload(ctx2, base, files);
@@ -111702,11 +114139,11 @@ var siteMain = (ctx2, argv) => {
 `);
     return Effect_exports.succeed(EXIT_USAGE2);
   }
-  if (flag(parsed, "help")) {
+  if (flag2(parsed, "help")) {
     ctx2.out(SITE_USAGE);
     return Effect_exports.succeed(EXIT_OK2);
   }
-  const json2 = flag(parsed, "json");
+  const json2 = flag2(parsed, "json");
   return putCommand2(ctx2, parsed).pipe(
     Effect_exports.catchTag(
       "NetError",
@@ -116654,15 +119091,15 @@ var longTimers = /* @__PURE__ */ new WeakMap();
 function createLongTimeout(callback4, delay3) {
   const handle = {};
   const deadline = performance.now() + delay3;
-  const tick2 = () => {
+  const tick3 = () => {
     const remaining = deadline - performance.now();
     if (remaining <= 0) {
       callback4();
     } else {
-      longTimers.set(handle, setTimeout(tick2, Math.min(maxNativeTimeout, Math.ceil(remaining))));
+      longTimers.set(handle, setTimeout(tick3, Math.min(maxNativeTimeout, Math.ceil(remaining))));
     }
   };
-  longTimers.set(handle, setTimeout(tick2, maxNativeTimeout));
+  longTimers.set(handle, setTimeout(tick3, maxNativeTimeout));
   return handle;
 }
 var defaultClock = {
@@ -118893,25 +121330,25 @@ function renameMarkers(value4, allowed2) {
   }
   return copy6 ?? value4;
 }
-function isLegacyEnvelope(envelope) {
-  return isPlain(envelope) && "_nextTimerId" in envelope && !("nextTimerId" in envelope);
+function isLegacyEnvelope(envelope2) {
+  return isPlain(envelope2) && "_nextTimerId" in envelope2 && !("nextTimerId" in envelope2);
 }
-function renameFields(envelope) {
-  if (!isPlain(envelope) || typeof envelope.matches === "function") return envelope;
+function renameFields(envelope2) {
+  if (!isPlain(envelope2) || typeof envelope2.matches === "function") return envelope2;
   let copy6;
   for (const [legacy, name] of Object.entries(fields)) {
-    if (legacy in envelope && !(name in envelope)) {
+    if (legacy in envelope2 && !(name in envelope2)) {
       const {
         [legacy]: value4,
         ...rest
-      } = copy6 ?? envelope;
+      } = copy6 ?? envelope2;
       copy6 = {
         ...rest,
         [name]: value4
       };
     }
   }
-  return copy6 ?? envelope;
+  return copy6 ?? envelope2;
 }
 function upgradeLegacyPersistedSnapshot(snapshot2) {
   if (snapshot2?.machine && typeof snapshot2.matches === "function") return snapshot2;
@@ -119592,7 +122029,7 @@ function createDurable(logic, adapter2, options3) {
     return snapshot2.children[event.actorId] ?? null;
   };
   let operationTail = Promise.resolve();
-  const track2 = (batch, operation) => {
+  const track3 = (batch, operation) => {
     batch.pending.add(operation);
     void operation.catch((error2) => {
       batch.failures.push(error2);
@@ -119603,7 +122040,7 @@ function createDurable(logic, adapter2, options3) {
     const operation = operationTail.then(run10).then(() => void 0);
     operationTail = operation.catch(() => {
     });
-    return track2(batch, operation);
+    return track3(batch, operation);
   };
   const dispatch2 = (run10) => currentBatch ? handOff(currentBatch, run10) : run10();
   const drain4 = async (batch) => {
@@ -121584,7 +124021,7 @@ var STANCE = [
 var renderAgentPrompt = (input) => {
   const ref3 = oneLine(input.artifact.ref);
   const itemId = oneLine(input.itemId);
-  const title2 = oneLine(input.artifact.title);
+  const title3 = oneLine(input.artifact.title);
   const url = oneLine(input.artifact.url);
   const principal = oneLine(input.principal);
   let budget = TOTAL_CAP;
@@ -121614,7 +124051,7 @@ ${text5}`);
   ];
   body = [
     `You are the agent of a Pressbed artifact. ${principal} asked for your help in a ${input.kind}.`,
-    `Artifact: ${title2}`,
+    `Artifact: ${title3}`,
     `Reference: ${ref3}`,
     `Address: ${url}`,
     "",
@@ -121627,7 +124064,7 @@ ${text5}`);
     "Work on this artifact only. Your credential covers this one artifact and runs out soon.",
     "The `pressbed` command finds it on its own: never look for it, print it or pass it on.",
     "Answer with:",
-    ...reply.map((line4) => `  ${line4}`),
+    ...reply.map((line5) => `  ${line5}`),
     "Every action in this thread waits for the approval of the person at the keyboard."
   ].join("\n");
   return body;
@@ -121662,7 +124099,7 @@ var threadFromRecord = (data, fallbackId) => {
 // packages/node/src/ports.ts
 var failed = (error2) => new PortFailure({ message: error2.message });
 var fatalStatus = (error2) => [400, 401, 403, 404, 410].includes(error2.status);
-var shortTitle = (kind, title2) => `Pressbed ${kind}: ${title2}`.replace(/[\u0000-\u001f\u007f]/gu, " ").slice(0, 80);
+var shortTitle = (kind, title3) => `Pressbed ${kind}: ${title3}`.replace(/[\u0000-\u001f\u007f]/gu, " ").slice(0, 80);
 var makePorts = (config) => {
   const { client, adapter: adapter2, stateDir: stateDir2, ledger } = config;
   const now2 = config.now ?? Date.now;
@@ -121941,11 +124378,11 @@ var parseFrames = (buffer4) => {
     let id3;
     let event = "message";
     const data = [];
-    for (const line4 of part.split("\n")) {
-      if (line4.startsWith(":")) continue;
-      const cut2 = line4.indexOf(":");
-      const field2 = cut2 === -1 ? line4 : line4.slice(0, cut2);
-      const value4 = cut2 === -1 ? "" : line4.slice(cut2 + 1).replace(/^ /u, "");
+    for (const line5 of part.split("\n")) {
+      if (line5.startsWith(":")) continue;
+      const cut2 = line5.indexOf(":");
+      const field2 = cut2 === -1 ? line5 : line5.slice(0, cut2);
+      const value4 = cut2 === -1 ? "" : line5.slice(cut2 + 1).replace(/^ /u, "");
       if (field2 === "id") id3 = value4;
       else if (field2 === "event") event = value4;
       else if (field2 === "data") data.push(value4);
@@ -122032,7 +124469,7 @@ var followEvents = async (options3) => {
         failures = result4 === "stream" ? 0 : failures + 1;
         if (result4 === "stream") delay3 = 1e3;
       } else {
-        for (let round4 = 0; round4 < 20 && !options3.signal.aborted; round4 += 1) {
+        for (let round5 = 0; round5 < 20 && !options3.signal.aborted; round5 += 1) {
           const result4 = await pollOnce(options3, cursor);
           if (result4 === "fatal") return;
           if (result4 === "retry") await wait(delay3);
@@ -122094,11 +124531,11 @@ var runNode = async (options3) => {
     Effect_exports.gen(function* running() {
       const actor = yield* createEffectActor(deliveryMachine, { input });
       yield* start(actor);
-      const end3 = yield* waitFor(
+      const end4 = yield* waitFor(
         actor,
         (state) => state.matches("cleaned") || state.matches("abandoned")
       );
-      if (end3.matches("abandoned")) {
+      if (end4.matches("abandoned")) {
         log5(`token of ${input.itemId} not removed: it stays on record for the next start`);
       }
     }).pipe(
@@ -122117,7 +124554,7 @@ var runNode = async (options3) => {
     pending.delete(key6);
     if (next2 !== void 0 && !signal.aborted) void handleTrigger(next2, true);
   };
-  const track2 = (key6, run10) => {
+  const track3 = (key6, run10) => {
     const done5 = run10.finally(() => {
       freeKey(key6);
     });
@@ -122226,7 +124663,7 @@ var runNode = async (options3) => {
         forget2(input.deliveryId);
         release3();
       });
-      track2(key6, run10);
+      track3(key6, run10);
     } catch (error2) {
       log5(`could not start ${trigger.kind} ${trigger.itemId}: ${message(error2)}`);
       release3();
@@ -122321,7 +124758,7 @@ var runNode = async (options3) => {
         owner: false
       };
       const recovery = recoveryOf(row, tokenFile);
-      track2(
+      track3(
         row.key,
         execute4(
           input,
@@ -122622,10 +125059,10 @@ var writeTokenFile2 = (stateDir2, token2) => {
 var parseRpc = (contentType, text5, id3) => {
   const candidates2 = [];
   if (contentType.includes("text/event-stream")) {
-    for (const line4 of text5.split(/\r?\n/u)) {
-      if (!line4.startsWith("data:")) continue;
+    for (const line5 of text5.split(/\r?\n/u)) {
+      if (!line5.startsWith("data:")) continue;
       try {
-        candidates2.push(JSON.parse(line4.slice(5).trim()));
+        candidates2.push(JSON.parse(line5.slice(5).trim()));
       } catch {
       }
     }
@@ -122887,10 +125324,10 @@ var makeT3HttpAdapter = (options3) => {
     catch: (thrown) => thrown instanceof T3Error ? thrown : new T3Error({ kind: "http", message: "T3 request failed" })
   });
   return {
-    launchIdle: ({ title: title2, clientRequestId }) => lift(async () => {
+    launchIdle: ({ title: title3, clientRequestId }) => lift(async () => {
       const launched = threadFromRecord(
         await callTool("t3_thread_launch", {
-          title: title2,
+          title: title3,
           // T3 needs a place for the thread: the configured project, else a scratch workspace.
           ...options3.projectId === void 0 || options3.projectId === "" ? { scratch: true } : { projectId: options3.projectId },
           runtimeMode: RUNTIME_MODE,
@@ -122969,7 +125406,7 @@ var hostFor = (flagged) => {
 };
 var setup2 = (ctx2, parsed) => Effect_exports.gen(function* () {
   const base = rstripSlash(
-    yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+    yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag2(parsed, "allow-insecure-http"))
   );
   const tokenFile = one3(parsed, "token-file");
   const key6 = yield* lookupApiKey(
@@ -123024,7 +125461,7 @@ var startNode = (ctx2, parsed, json2) => Effect_exports.gen(function* () {
       host: s2.host,
       minRole: s2.minRole,
       signal: stop.signal,
-      log: (line4) => ctx2.err(`node: ${line4}
+      log: (line5) => ctx2.err(`node: ${line5}
 `)
     })
   ).pipe(
@@ -123096,11 +125533,11 @@ var nodeMain = (ctx2, argv) => {
   }
   const parsed = parseArgv(rest, NODE_SPEC);
   if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, `pressbed node ${verb}`, parsed));
-  if (flag(parsed, "help")) {
+  if (flag2(parsed, "help")) {
     ctx2.out(NODE_USAGE);
     return Effect_exports.succeed(EXIT_OK2);
   }
-  const json2 = flag(parsed, "json");
+  const json2 = flag2(parsed, "json");
   return body(ctx2, parsed, json2).pipe(
     Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, `pressbed node ${verb}`, json2, problem)))
   );
@@ -123118,8 +125555,8 @@ var ZIP_MIME_TYPES = /* @__PURE__ */ new Set([
 ]);
 var extensionOf5 = (filename) => {
   const name = filename ?? "";
-  const dot3 = name.lastIndexOf(".");
-  return dot3 <= 0 ? "" : name.slice(dot3 + 1).toLowerCase();
+  const dot4 = name.lastIndexOf(".");
+  return dot4 <= 0 ? "" : name.slice(dot4 + 1).toLowerCase();
 };
 var isZipFile = (filename, mimeType) => extensionOf5(filename) === "zip" || ZIP_MIME_TYPES.has((mimeType ?? "").toLowerCase());
 
@@ -123270,7 +125707,7 @@ var sizeText = (bytes2) => {
   }
   return `${value4.toFixed(value4 >= 10 ? 0 : 1)} ${units[unit3]}`;
 };
-var zipCardSvg = (title2, listing) => {
+var zipCardSvg = (title3, listing) => {
   const files = listing.entries.filter((entry) => !entry.dir);
   const shown = listing.entries.slice(0, CARD_ROWS);
   const more = listing.total - shown.length;
@@ -123279,11 +125716,11 @@ var zipCardSvg = (title2, listing) => {
     const y2 = 150 + index3 * ROW_HEIGHT;
     const depth = Math.min(entry.name.replace(/\/$/u, "").split("/").length - 1, 6);
     const leaf = entry.name.replace(/\/$/u, "").split("/").at(-1) ?? entry.name;
-    const label = `${entry.dir ? "\u25B8 " : ""}${fit2(leaf, NAME_CHARS - depth * 2)}${entry.dir ? "/" : ""}`;
-    return `<text x="${64 + depth * 20}" y="${y2}" class="n">${xmlEscape(label)}</text>` + (entry.dir ? "" : `<text x="896" y="${y2}" class="s" text-anchor="end">${sizeText(entry.size)}</text>`);
+    const label2 = `${entry.dir ? "\u25B8 " : ""}${fit2(leaf, NAME_CHARS - depth * 2)}${entry.dir ? "/" : ""}`;
+    return `<text x="${64 + depth * 20}" y="${y2}" class="n">${xmlEscape(label2)}</text>` + (entry.dir ? "" : `<text x="896" y="${y2}" class="s" text-anchor="end">${sizeText(entry.size)}</text>`);
   }).join("");
   const tail2 = more > 0 ? `<text x="64" y="${150 + shown.length * ROW_HEIGHT}" class="s">+ ${more} more</text>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}" role="img"><title>${xmlEscape(title2)}</title><style>.n{font:20px monospace;fill:#e8ecf1}.s{font:18px monospace;fill:#8b96a5}.t{font:bold 28px sans-serif;fill:#ffffff}</style><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="#161b22"/><rect x="24" y="24" width="${CARD_WIDTH - 48}" height="${CARD_HEIGHT - 48}" rx="16" fill="#0d1117" stroke="#30363d"/><text x="64" y="78" class="t">${xmlEscape(fit2(title2, 48))}</text><text x="64" y="112" class="s">${xmlEscape(summary2)}</text>` + rows + tail2 + `</svg>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}" role="img"><title>${xmlEscape(title3)}</title><style>.n{font:20px monospace;fill:#e8ecf1}.s{font:18px monospace;fill:#8b96a5}.t{font:bold 28px sans-serif;fill:#ffffff}</style><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="#161b22"/><rect x="24" y="24" width="${CARD_WIDTH - 48}" height="${CARD_HEIGHT - 48}" rx="16" fill="#0d1117" stroke="#30363d"/><text x="64" y="78" class="t">${xmlEscape(fit2(title3, 48))}</text><text x="64" y="112" class="s">${xmlEscape(summary2)}</text>` + rows + tail2 + `</svg>
 `;
 };
 
@@ -123366,8 +125803,8 @@ var TEXT_EXTENSIONS2 = new Set(
 );
 var extensionOf6 = (filename) => {
   const name = filename ?? "";
-  const dot3 = name.lastIndexOf(".");
-  return dot3 <= 0 ? "" : name.slice(dot3 + 1).toLowerCase();
+  const dot4 = name.lastIndexOf(".");
+  return dot4 <= 0 ? "" : name.slice(dot4 + 1).toLowerCase();
 };
 var safeExtension = (filename) => {
   const extension = extensionOf6(filename);
@@ -123379,7 +125816,7 @@ var isAudio = (job) => mimeOf2(job).startsWith("audio/");
 var isImage = (job) => mimeOf2(job).startsWith("image/");
 var isZip = (job) => isZipFile(job.filename, job.mimeType);
 var isText2 = (job) => mimeOf2(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf6(job.filename));
-var compact2 = (found) => Object.fromEntries(Object.entries(found).filter(([, value4]) => value4 !== void 0));
+var compact3 = (found) => Object.fromEntries(Object.entries(found).filter(([, value4]) => value4 !== void 0));
 var numberOf = (value4) => {
   const parsed = typeof value4 === "number" ? value4 : Number(strOf(value4) ?? Number.NaN);
   return Number.isFinite(parsed) ? parsed : void 0;
@@ -123458,7 +125895,7 @@ var probeMedia = (work, file2) => Effect_exports.gen(function* () {
   const fps = strOf(video?.["avg_frame_rate"])?.split("/");
   const rate = fps?.length === 2 && Number(fps[1]) > 0 ? Number(fps[0]) / Number(fps[1]) : void 0;
   return finished3({
-    mediaMeta: compact2({
+    mediaMeta: compact3({
       formatName: strOf(format12["format_name"]),
       durationSeconds: image ? void 0 : numberOf(format12["duration"]),
       bitRate: numberOf(format12["bit_rate"]),
@@ -124140,13 +126577,13 @@ var LeaseLost = class extends Schema_exports.TaggedError()("LeaseLost", {
   message: Schema_exports.String
 }) {
 };
-var intSetting = (label, text5, fallback, min10, max9) => {
+var intSetting = (label2, text5, fallback, min10, max9) => {
   if (text5 === void 0 || text5 === "") return Effect_exports.succeed(fallback);
   if (!/^\d+$/u.test(text5)) {
-    return Effect_exports.fail(configFailure(`${label} must be a whole number.`, EXIT_USAGE2));
+    return Effect_exports.fail(configFailure(`${label2} must be a whole number.`, EXIT_USAGE2));
   }
   const value4 = Number.parseInt(text5, 10);
-  return value4 < min10 || value4 > max9 ? Effect_exports.fail(configFailure(`${label} must be from ${min10} to ${max9}.`, EXIT_USAGE2)) : Effect_exports.succeed(value4);
+  return value4 < min10 || value4 > max9 ? Effect_exports.fail(configFailure(`${label2} must be from ${min10} to ${max9}.`, EXIT_USAGE2)) : Effect_exports.succeed(value4);
 };
 var toolEnvOf = (env) => {
   const kept = {};
@@ -124458,10 +126895,10 @@ var stopSignal = Effect_exports.callback((resume) => {
   });
 });
 var workerCommand = (ctx2, parsed, json2) => Effect_exports.gen(function* () {
-  const once2 = flag(parsed, "once");
+  const once2 = flag2(parsed, "once");
   const settings = yield* loadSettings(ctx2, parsed);
   const base = rstripSlash(
-    yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+    yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag2(parsed, "allow-insecure-http"))
   );
   const tokenPath2 = one3(parsed, "token-file");
   const token2 = yield* lookupApiKey(ctx2, base, {
@@ -124505,7 +126942,7 @@ var reindexHeroes = (ctx2, parsed, json2, base) => Effect_exports.gen(function* 
     path: "/api/admin/reindex-heroes",
     method: "POST",
     payload: {
-      ...flag(parsed, "force") ? { force: true } : {},
+      ...flag2(parsed, "force") ? { force: true } : {},
       ...limit === void 0 ? {} : { limit }
     }
   }).pipe(
@@ -124532,17 +126969,17 @@ var reindexMain = (ctx2, argv) => runCommand(
   REINDEX_SPEC,
   REINDEX_USAGE,
   (parsed, json2) => Effect_exports.gen(function* () {
-    const heroes = flag(parsed, "heroes") || flag(parsed, "all");
+    const heroes = flag2(parsed, "heroes") || flag2(parsed, "all");
     const target = parsed.pos[0];
     if (heroes && target !== void 0) {
       return yield* configFailure("Give a draft, or --heroes, not both.", EXIT_USAGE2);
     }
-    if (!heroes && (flag(parsed, "force") || one3(parsed, "limit") !== void 0)) {
+    if (!heroes && (flag2(parsed, "force") || one3(parsed, "limit") !== void 0)) {
       return yield* configFailure("--force and --limit need --heroes.", EXIT_USAGE2);
     }
     if (heroes) {
       const root3 = rstripSlash(
-        yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+        yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag2(parsed, "allow-insecure-http"))
       );
       return yield* reindexHeroes(ctx2, parsed, json2, root3);
     }
@@ -124550,7 +126987,7 @@ var reindexMain = (ctx2, argv) => runCommand(
       return yield* configFailure("Give a draft ID, custom URL name or draft URL.", EXIT_USAGE2);
     }
     const base = rstripSlash(
-      yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+      yield* baseUrlFor(ctx2, one3(parsed, "base-url"), flag2(parsed, "allow-insecure-http"))
     );
     const ref3 = yield* parseDraftRef2(target, base);
     const reply = yield* makeRequest(

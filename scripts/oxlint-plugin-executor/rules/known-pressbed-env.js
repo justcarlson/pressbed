@@ -1,4 +1,5 @@
 import contract from "../../../packages/core/env-contract.json" with { type: "json" };
+import { getCallName } from "../utils.js";
 
 const known = new Set(contract.variables.map(({ name }) => name));
 
@@ -20,11 +21,9 @@ export default {
         check(key, node.computed ? key.value : key.name);
       },
       CallExpression(node) {
-        const suffix = node.arguments[node.callee.name === "envVar" ? 1 : 0];
-        if (
-          ["envVar", "resolveEnv", "env"].includes(node.callee.name) &&
-          typeof suffix?.value === "string"
-        )
+        const name = getCallName(node.callee);
+        const suffix = node.arguments[name === "envVar" ? 1 : 0];
+        if (["envVar", "resolveEnv", "env"].includes(name) && typeof suffix?.value === "string")
           check(suffix, "PRESSBED_" + suffix.value);
       },
     };

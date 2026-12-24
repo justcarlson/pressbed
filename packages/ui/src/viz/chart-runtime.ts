@@ -1866,7 +1866,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     const body = slide && first(slide, "[data-slide-body]");
     if (body && body.clientHeight > 0 && window.innerWidth > 700 && window.innerHeight > 480) {
       const overhead = max(0, figure.offsetHeight - stage.clientHeight);
-      const room = body.clientHeight - overhead - 48;
+      const room = body.clientHeight - overhead - 16;
       const targetWidth = (max(room, 140) * vw) / vh;
       stage.style.maxWidth = targetWidth + "px";
       stage.style.marginInline = "auto";

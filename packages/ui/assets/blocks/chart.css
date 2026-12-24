@@ -315,15 +315,15 @@
   @media (min-width: 900px) {
     figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-right"] {
       padding-inline-end: clamp(2rem, 22%, 22rem);
-      padding-block-end: clamp(2rem, 22%, 12rem);
+      padding-block-end: clamp(0.5rem, 4%, 2.5rem);
     }
     figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-left"] {
       padding-inline-start: clamp(2rem, 22%, 22rem);
-      padding-block-end: clamp(2rem, 22%, 12rem);
+      padding-block-end: clamp(0.5rem, 4%, 2.5rem);
     }
     figure[data-pb-presentation="stream"][data-pb-camera-corner="top-right"] {
       padding-inline-end: clamp(2rem, 22%, 22rem);
-      padding-block-start: clamp(2rem, 22%, 12rem);
+      padding-block-start: clamp(0.5rem, 4%, 2.5rem);
     }
   }
   @media (hover: none), (max-width: 700px) {

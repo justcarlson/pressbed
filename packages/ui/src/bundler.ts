@@ -1057,12 +1057,17 @@ export class Composer {
     const rules = MODES.filter((m) => modes.has(m)).map(
       (m) => `${attrSelector("mode", m)}{color-scheme:${SCHEME[m]}}`,
     );
-    if (this.target !== "t3-embed" && (this.rootMode === "auto" || modes.has("auto"))) {
-      const sel = ':root:not([data-ui-mode]),:root[data-ui-mode="auto"]';
-      rules.push(
-        `@media (prefers-color-scheme:light){${sel}{color-scheme:light}}`,
-        `@media (prefers-color-scheme:dark){${sel}{color-scheme:dark}}`,
-      );
+    if (this.target !== "t3-embed") {
+      const autoSelectors: Array<string> = [];
+      if (this.rootMode === "auto") autoSelectors.push(":root:not([data-ui-mode])");
+      if (modes.has("auto")) autoSelectors.push('[data-ui-mode="auto"]');
+      if (autoSelectors.length > 0) {
+        const sel = autoSelectors.join(",");
+        rules.push(
+          `@media (prefers-color-scheme:light){${sel}{color-scheme:light}}`,
+          `@media (prefers-color-scheme:dark){${sel}{color-scheme:dark}}`,
+        );
+      }
     }
     return rules;
   }

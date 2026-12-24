@@ -17,6 +17,7 @@
   :where(td, th) { overflow-wrap: break-word; }
   img, svg, video, canvas { max-width: 100%; }
   :where(img, video) { height: auto; }
+  :where(button, [role="button"], [data-slot="button"]) { -webkit-appearance: none; appearance: none; }
   pre { max-width: 100%; overflow-x: auto; }
   :where(table) { max-width: 100%; }
 }

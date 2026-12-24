@@ -71,6 +71,16 @@ const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
 const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 const CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 const NOT_NEWLINE_RE = /[^\n]/gu;
+const RAW_MARKDOWN_RE = /`[^`\n]{1,60}`/u;
+const RAW_MARKDOWN_SKIP = new Set([
+  "code",
+  "pre",
+  "script",
+  "style",
+  "template",
+  "title",
+  "textarea",
+]);
 
 // Focus rings, chart tracks and table row rules carry information.
 const PANEL_RE =
@@ -187,6 +197,46 @@ const checkSlots = (text: string, issues: Array<LintIssue>): void => {
         "ui-unknown-slot",
         `Unknown data-slot "${value}".${hint}`,
         "Use a slot from GET /api/ui.",
+        line,
+      ),
+    );
+  }
+};
+
+/** Collect literal markdown backtick spans in visible text, skipping code-like elements. */
+class RawMarkdownParser extends Parser {
+  private readonly stack: Array<string> = [];
+  readonly matches: Array<readonly [string, number]> = [];
+
+  protected override start(
+    tag: string,
+    _attrs: ReadonlyMap<string, string>,
+    closed: boolean,
+  ): void {
+    if (!closed) this.stack.push(tag);
+  }
+
+  protected override end(tag: string): void {
+    const index = this.stack.lastIndexOf(tag);
+    if (index >= 0) this.stack.length = index;
+  }
+
+  protected override data(data: string): void {
+    if (this.stack.some((tag) => RAW_MARKDOWN_SKIP.has(tag))) return;
+    const match = RAW_MARKDOWN_RE.exec(data);
+    if (match) this.matches.push([match[0], this.getpos()[0]]);
+  }
+}
+
+const checkRawMarkdown = (text: string, issues: Array<LintIssue>): void => {
+  const parser = new RawMarkdownParser();
+  parser.parse(text);
+  for (const [token, line] of parser.matches) {
+    issues.push(
+      issue(
+        "ui-raw-markdown",
+        `Literal markdown inline code ${token} appears in visible text.`,
+        "Use a <code> element instead of backticks.",
         line,
       ),
     );
@@ -662,5 +712,6 @@ export const lint = (html: string): ReadonlyArray<LintIssue> => {
   checkRules(text, issues);
   checkDarkMode(text, optedIn, issues);
   checkCharts(text, issues);
+  checkRawMarkdown(text, issues);
   return issues;
 };

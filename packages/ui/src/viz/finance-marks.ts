@@ -471,10 +471,9 @@ const layersFor = (spec: PlotSpec, pos: Positions, marks: readonly PlotMark[], p
           : rule(m)
             ? "var(--viz-annotation)"
             : palette(n);
+      const label = series && !m.label && !overlayDash.has(m.type) ? series : nameOf(m);
       const name =
-        series && !m.label && !overlayDash.has(m.type)
-          ? series
-          : [nameOf(m), series].filter(Boolean).join(" · ");
+        series && series.toLowerCase() !== label.toLowerCase() ? `${label} · ${series}` : label;
       const step = spec.steps?.findIndex((s) =>
         pane >= 0 ? s.subPanes?.includes(pane) : s.marks?.includes(index),
       );
@@ -1003,9 +1002,11 @@ const layout = (spec: PlotSpec, pos: Positions, layers: Layer[]) => {
   const right = width - marginRight;
   const mapX = (v: number) => left + position.ratio(v) * (right - left);
   const events = width === requestedWidth ? packed : placeEvents(right);
+  const matrixCap = matrix ? rowNames.length * (font + 44) + top + bottomSpace : Infinity;
   const height = Math.ceil(
     Math.max(
-      spec.height ?? (ratio ? width / ratio : spark ? 140 : matrix ? 0 : 360 + paneHeight),
+      spec.height ??
+        (ratio ? Math.min(width / ratio, matrixCap) : spark ? 140 : matrix ? 0 : 360 + paneHeight),
       minHeight,
     ),
   );
@@ -1707,7 +1708,7 @@ const heatmap = (c: Context) => {
         y = top + ((row.get(s.d.row ?? s.d.label) ?? 0) + 0.5) * h;
       const level = max === min ? 3 : Math.round(((s.value - min) / (max - min)) * 4) + 1;
       const { fill, ink } = sequential
-        ? { fill: `var(--seq-${level})`, ink: level >= 4 ? bg : fg }
+        ? { fill: `var(--seq-${level})`, ink: `var(--seq-ink-${level})` }
         : tone(s.value, extent);
       c.record(s, x, y);
       const shape = rect(
@@ -1718,13 +1719,12 @@ const heatmap = (c: Context) => {
         fill,
         ' rx="2"',
       );
-      const contrast = sequential ? ` style="fill:contrast-color(${fill})"` : "";
       const text = label(
         x,
         y,
         formatFinanceValue(s.value, c.spec.format),
         "middle",
-        ' font-weight="600"' + contrast,
+        ' font-weight="600"',
         ink,
       );
       return `<g${c.datumAttrs(s)}${c.anim("fade", i)}>${shape}${text}</g>`;
@@ -1787,6 +1787,7 @@ const treemap = (c: Context) => {
   const total = groups.reduce((n, g) => n + g.value, 0);
   return tick(left, 15, `Total weight  ${formatFinanceValue(total, compact)}`, "start") + tiles;
 };
+const dotTypes = new Set(["scatter", "dot", "dotX"]);
 const shapes = (c: Context) => {
   const { m } = c;
   if (rule(m)) return reference(c);
@@ -1797,8 +1798,7 @@ const shapes = (c: Context) => {
   if (m.type === "histogram") return histogramBars(c);
   if (m.type === "boxplot") return boxes(c);
   if (m.type.startsWith("bullet")) return bullets(c);
-  if (interval(m) || m.type.startsWith("lollipop") || ["scatter", "dot", "dotX"].includes(m.type))
-    return samplesAsDots(c);
+  if (interval(m) || m.type.startsWith("lollipop") || dotTypes.has(m.type)) return samplesAsDots(c);
   if (zeroBased(m) && !oscillator(m) && m.type !== "area" && !m.type.startsWith("stackedArea"))
     return barMarks(c);
   return curves(c);
@@ -1837,9 +1837,11 @@ const legendMarkup = (layers: Layer[]) => {
         rect(x, 3, x + 7, 15, fill, ` stroke="${stroke}" stroke-width="1.5"`);
       const symbol = isCandle(m)
         ? candle(3, "var(--viz-up-soft)", up) + candle(16, down, down)
-        : zeroBased(m) && !oscillator(m)
-          ? rect(2, 4, 24, 14, color)
-          : line(1, 9, 25, 9, color, 2.5, ` stroke-dasharray="${dash}"`);
+        : dotTypes.has(m.type)
+          ? dot(13, 9, 5, color)
+          : zeroBased(m) && !oscillator(m)
+            ? rect(2, 4, 24, 14, color)
+            : line(1, 9, 25, 9, color, 2.5, ` stroke-dasharray="${dash}"`);
       const fan =
         m.type === "fan"
           ? percentiles
@@ -1936,6 +1938,8 @@ export const renderFinancePlot = (
   const box = [left, top, right, bottom, height].join(",");
   const minWidth =
     !b.broadcast && (b.matrix || width > (spec.width ?? 960)) ? `min-width:${width}px;` : "";
-  const poster = `<svg class="pb-plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="${id}-caption" width="${spec.width ?? width}" height="${height}" viewBox="0 0 ${width} ${height}" font-size="${font}" font-family="inherit" style="display:block;width:100%;height:auto;${minWidth}margin:auto;font-variant-numeric:tabular-nums" data-pb-plot-box="${box}" data-pb-x-mode="${spec.xScale ?? "linear"}">${defs}${out.join("")}</svg>`;
+  const minReadableWidth = Math.ceil((width * 12) / font);
+  const mobileWidth = minReadableWidth > 300 ? `--pb-min-w:${minReadableWidth}px;` : "";
+  const poster = `<svg class="pb-plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="${id}-caption" width="${spec.width ?? width}" height="${height}" viewBox="0 0 ${width} ${height}" font-size="${font}" font-family="inherit" style="display:block;width:100%;height:auto;${minWidth}${mobileWidth}margin:auto;font-variant-numeric:tabular-nums" data-pb-plot-box="${box}" data-pb-x-mode="${spec.xScale ?? "linear"}">${defs}${out.join("")}</svg>`;
   return { poster, legend: legendMarkup(layers), note: "" };
 };

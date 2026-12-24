@@ -7,7 +7,7 @@
  * tree-builder readings (scripting, classic `<select>`, forced HTML RAWTEXT, no CDATA).
  * `html-parse5.ts` adds a standards-based reading on top. It only ever adds errors.
  */
-import { bundle, isOptedIn } from "@pressbed/ui/bundler";
+import { bundle, extractStampVersion, isNewerUiVersion, isOptedIn } from "@pressbed/ui/bundler";
 import {
   CDATA_CONTENT_ELEMENTS,
   HtmlParser,
@@ -981,6 +981,8 @@ export const uiBundlePages = (pages: unknown): unknown => {
     if (!Option.getOrElse(safeOptedIn(doc), () => false) || !Predicate.isObject(entry)) {
       return entry;
     }
+    const stamped = extractStampVersion(doc);
+    if (stamped !== undefined && isNewerUiVersion(stamped)) return entry;
     const [bundled] = bundle(doc, "standalone");
     return { ...entry, html: bundled };
   });

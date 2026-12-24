@@ -16,6 +16,7 @@ Run `pnpm run check:guidance` to validate the map and examples.
 | packages/AGENTS.md#Use Effect TypeScript | judgment | - |
 | packages/AGENTS.md#For UI work | hook + prose | tsconfig.json scripts/oxlint-plugin-executor/rules/no-vitest-import.js |
 | packages/AGENTS.md#Register new settings | hook + prose | packages/server/test/env-contract.test.ts scripts/oxlint-plugin-executor/rules/known-pressbed-env.js scripts/check-guidance.ts |
+| packages/AGENTS.md#Verify rendered output | hook + prose | packages/evals-ui/src/verify-engine/cli.ts packages/evals-ui/test/verify-engine.test.ts |
 | skills/pressbed/SKILL.md#Connect | hook + prose | packages/cli/src/connect.ts packages/server/test/mcp.test.ts |
 | skills/pressbed/SKILL.md#Choose the source | judgment | - |
 | skills/pressbed/SKILL.md#Check the evidence | judgment | - |

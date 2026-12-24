@@ -91,6 +91,7 @@ export const VIZ_KEYS: ReadonlyArray<string> = [
   ...FINANCE_KEYS,
   ...CHART_KEYS,
   ...range(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
+  ...range(RAMP_SLOTS).map((i) => `seq-ink-${i + 1}`),
   ...range(RAMP_SLOTS).map((i) => `div-${i + 1}`),
 ];
 // Ink tokens change with data-ui-contrast="more".
@@ -415,7 +416,7 @@ export const vizTokens = (
     const more = contrast === "more";
     const textTarget = more ? S.MORE_SOLVE : S.TEXT_TARGET;
     const edgeTarget = more ? S.TEXT_TARGET : S.EDGE_TARGET;
-    const track = S.mixOklab(bg, ink, more ? 0.13 : mode === S.LIGHT ? 0.05 : 0.07);
+    const track = S.mixOklab(bg, ink, more ? 0.28 : 0.32);
     const fin = primitives().finance;
     const finSeedL = mode === S.LIGHT ? 0.5 : 0.74;
     const solveFinanceTone = (
@@ -427,7 +428,8 @@ export const vizTokens = (
         wire ? 0 : entry.chroma,
         wire ? 0 : entry.hue,
       );
-      const soft = S.mixOklab(bg, seed, mode === S.LIGHT ? 0.13 : 0.22);
+      // A crisp tint needs real separation from the canvas in both modes.
+      const soft = S.mixOklab(bg, seed, mode === S.LIGHT ? 0.48 : 0.32);
       const color = S.solveLightness(seed, [...against, soft], textTarget, { toward });
       return { color, soft };
     };
@@ -477,15 +479,20 @@ export const vizTokens = (
     const [seqL, divL] =
       mode === S.LIGHT
         ? ([
-            [0.93, 0.8, 0.66, 0.52, 0.38],
+            [0.78, 0.68, 0.57, 0.45, 0.32],
             [0.45, 0.68, 0.93, 0.68, 0.45],
           ] as const)
         : ([
-            [0.32, 0.45, 0.58, 0.72, 0.86],
+            [0.44, 0.54, 0.63, 0.75, 0.87],
             [0.8, 0.6, 0.34, 0.6, 0.8],
           ] as const);
     seqL.forEach((L, i) => {
-      out[`seq-${i + 1}`] = S.oklchHex(L, chroma, hue);
+      const color = S.oklchHex(L, chroma, hue);
+      out[`seq-${i + 1}`] = color;
+      const inkForCell = [ink, bg, "#000000", "#ffffff"].reduce((best, candidate) =>
+        S.contrastRatio(candidate, color) > S.contrastRatio(best, color) ? candidate : best,
+      );
+      out[`seq-ink-${i + 1}`] = inkForCell;
     });
     const [left, right] = spec.diverging;
     const divHues: ReadonlyArray<number | undefined> = [left, left, undefined, right, right];

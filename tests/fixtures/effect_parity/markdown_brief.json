@@ -4,23 +4,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><h1>Title</h1>\n<p>Intro with <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and ~~strike~~.</p>\n<h2>Second</h2>\n<h3>Third</h3>\n<h4>Fourth</h4>\n<p>Last paragraph.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -31,6 +20,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -43,10 +38,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12556,
-        "htmlSha256": "bc0aada74e90ec507511bd470273dddf0c5e183c79471d6f64d8509cf6edc7be"
+        "htmlBytes": 12648,
+        "htmlSha256": "a53eb09c1c0f6634ceb9a0a5058c5d0cbfa18f3cf932a247118894a18946883a"
       },
       "id": "headings.warm-editorial.serif-sans",
       "input": {
@@ -61,23 +61,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><h1>Title</h1>\n<p>Intro with <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and ~~strike~~.</p>\n<h2>Second</h2>\n<h3>Third</h3>\n<h4>Fourth</h4>\n<p>Last paragraph.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -88,6 +77,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -100,10 +95,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12599,
-        "htmlSha256": "09052af274f8e40d7ec30fca447db4b93b8103b3a4bae71728eb07db9783f321"
+        "htmlBytes": 12691,
+        "htmlSha256": "2dd07d443e8a26045b6d3378777e33268e39e8e046050bfed236f1e688c2a73d"
       },
       "id": "headings.flexoki-light.all-sans",
       "input": {
@@ -118,23 +118,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><h1>Title</h1>\n<p>Intro with <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and ~~strike~~.</p>\n<h2>Second</h2>\n<h3>Third</h3>\n<h4>Fourth</h4>\n<p>Last paragraph.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -145,6 +134,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -157,10 +152,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12663,
-        "htmlSha256": "1bbf33c6b7da169662654e622489bfcf6435d4e1489d97e71adb11d0a7b0c798"
+        "htmlBytes": 12755,
+        "htmlSha256": "9bf832f396deae84f2d85b4e35c41abcaa0370196b3d60f5043e71108f76f100"
       },
       "id": "headings.tokyo-night.default",
       "input": {
@@ -175,23 +175,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-python\">print(&quot;&lt;b&gt;&amp;amp;&lt;/b&gt;&quot;)\n</code></pre>\n<pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code>plain &lt;tag&gt;\n</code></pre>\n<p>indented code</p>\n<p>Inline <code>a &lt; b</code>.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -202,6 +191,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -214,10 +209,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12674,
-        "htmlSha256": "e6548a9ea091859e27969d11604e57a4c85d468a5885a4714b82789e88d36c12"
+        "htmlBytes": 12766,
+        "htmlSha256": "710a142416e66856e09af7e285539eb2668ac8828948929c613b84cb35506157"
       },
       "id": "code-blocks.warm-editorial.serif-sans",
       "input": {
@@ -232,23 +232,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-python\">print(&quot;&lt;b&gt;&amp;amp;&lt;/b&gt;&quot;)\n</code></pre>\n<pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code>plain &lt;tag&gt;\n</code></pre>\n<p>indented code</p>\n<p>Inline <code>a &lt; b</code>.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -259,6 +248,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -271,10 +266,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12717,
-        "htmlSha256": "fdc31ff791e57aa93a13a24594a370a5c3a6ccc12bc3690e57f282c8fc4933e6"
+        "htmlBytes": 12809,
+        "htmlSha256": "3bcfbdcf19bd3c033d3a8246884df77fdafb8f2c3dd6275d10ba9a2c169996ae"
       },
       "id": "code-blocks.flexoki-light.all-sans",
       "input": {
@@ -289,23 +289,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-python\">print(&quot;&lt;b&gt;&amp;amp;&lt;/b&gt;&quot;)\n</code></pre>\n<pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code>plain &lt;tag&gt;\n</code></pre>\n<p>indented code</p>\n<p>Inline <code>a &lt; b</code>.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -316,6 +305,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -328,10 +323,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12781,
-        "htmlSha256": "e4f627f15b7eed039f0bec41461377f8304b6ae224cc446b9d5d054de13a84cd"
+        "htmlBytes": 12873,
+        "htmlSha256": "9e613e3e583ddf448043b23e42ba41d9332fabec2df398e5e93381a6a7d13877"
       },
       "id": "code-blocks.tokyo-night.default",
       "input": {
@@ -346,23 +346,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><p><a href=\"https://example.test/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">ok</a> [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) &lt;https://auto.example.test&gt; bare <a href=\"https://bare.example.test/x\" target=\"_blank\" rel=\"noopener noreferrer\">https://bare.example.test/x</a>.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -373,6 +362,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -385,10 +380,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12738,
-        "htmlSha256": "11aeb91a2486dc7aada2c46cae80481a652c82a30b6f5e469a51d472c077de50"
+        "htmlBytes": 12830,
+        "htmlSha256": "de5806fc37ea73df96f9f0acac09fc354022dd97372f47d66da6e926c78345f9"
       },
       "id": "unsafe-links.warm-editorial.serif-sans",
       "input": {
@@ -403,23 +403,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><p><a href=\"https://example.test/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">ok</a> [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) &lt;https://auto.example.test&gt; bare <a href=\"https://bare.example.test/x\" target=\"_blank\" rel=\"noopener noreferrer\">https://bare.example.test/x</a>.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -430,6 +419,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -442,10 +437,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12781,
-        "htmlSha256": "20e7fc4fbfea3b206912e77e22c5aa9dfd34fdc22e7df9678a2b136496fa0b6f"
+        "htmlBytes": 12873,
+        "htmlSha256": "bead7315acc6877e2b4a377852a29d303c471e0950f172133ab275b779dac232"
       },
       "id": "unsafe-links.flexoki-light.all-sans",
       "input": {
@@ -460,23 +460,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><p><a href=\"https://example.test/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">ok</a> [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) &lt;https://auto.example.test&gt; bare <a href=\"https://bare.example.test/x\" target=\"_blank\" rel=\"noopener noreferrer\">https://bare.example.test/x</a>.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -487,6 +476,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -499,10 +494,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12845,
-        "htmlSha256": "637fc48075ac375dde87ed22ed8007b738676448cb8babd8e4554737479bbd50"
+        "htmlBytes": 12937,
+        "htmlSha256": "391ca5acd5c69e5099efce11bafb89e451c4ee9f5f6917aac2ccd13b6d58729d"
       },
       "id": "unsafe-links.tokyo-night.default",
       "input": {
@@ -517,23 +517,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"text-align: left\">Name</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: right\">Qty</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: center\">Note</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Apple</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">3</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><code>a|b</code></span></td></tr>\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Pear</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">12</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><em>ripe</em></span></td></tr>\n</tbody>\n</table></div>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -544,6 +533,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -556,10 +551,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 13734,
-        "htmlSha256": "e24633868aafcc87a232cff989c1439307aa5a79c00ee9d7d9a5dcc076427cc8"
+        "htmlBytes": 13826,
+        "htmlSha256": "d1f3294037f596f02ddb8cd6f58cdf8bde06eb0d5bf4c39bba2eda58fa0e6a6f"
       },
       "id": "tables.warm-editorial.serif-sans",
       "input": {
@@ -574,23 +574,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"text-align: left\">Name</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: right\">Qty</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: center\">Note</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Apple</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">3</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><code>a|b</code></span></td></tr>\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Pear</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">12</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><em>ripe</em></span></td></tr>\n</tbody>\n</table></div>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -601,6 +590,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -613,10 +608,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 13777,
-        "htmlSha256": "26fd9fd082cd421deb3d252f7692ae7f2dc34cf33704c28dfff6cf90d2b8d3d2"
+        "htmlBytes": 13869,
+        "htmlSha256": "106f3c7dda8d1c85a2e9daa81bbff673a3e3b5e0c382cf2c66aebe27ccad6c84"
       },
       "id": "tables.flexoki-light.all-sans",
       "input": {
@@ -631,23 +631,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"text-align: left\">Name</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: right\">Qty</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: center\">Note</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Apple</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">3</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><code>a|b</code></span></td></tr>\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Pear</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">12</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><em>ripe</em></span></td></tr>\n</tbody>\n</table></div>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -658,6 +647,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -670,10 +665,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 13841,
-        "htmlSha256": "5fb1c27590b46ffcbc2161445e0ffb527738af45feb0bd549b4caa63919603c0"
+        "htmlBytes": 13933,
+        "htmlSha256": "628e2a764f8f76215e2b0ea3a8de50f22f638a9180161659b623c774d3a5725f"
       },
       "id": "tables.tokyo-night.default",
       "input": {
@@ -688,23 +688,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>One</p>\n<blockquote>\n<p>Nested <strong>quote</strong></p>\n</blockquote>\n</blockquote>\n<p>After.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -715,6 +704,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -727,10 +722,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12490,
-        "htmlSha256": "70aacde3222de9c5269dc1697a098db124f5eb663166b1eb93615151ddb3fa31"
+        "htmlBytes": 12582,
+        "htmlSha256": "ee862253153bd663d7e29ec883116427eda1ec8c7d89f3a2f97678ab33e9bba0"
       },
       "id": "blockquotes.warm-editorial.serif-sans",
       "input": {
@@ -745,23 +745,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>One</p>\n<blockquote>\n<p>Nested <strong>quote</strong></p>\n</blockquote>\n</blockquote>\n<p>After.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -772,6 +761,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -784,10 +779,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12533,
-        "htmlSha256": "ca44e96a398b23957f29db7412e27894acf573357181ddb2e02d96614f693bdd"
+        "htmlBytes": 12625,
+        "htmlSha256": "6d274e70b45ba4d2bbf53f746245a617d85d2b1ff5a58fd47d950a5286cfe81d"
       },
       "id": "blockquotes.flexoki-light.all-sans",
       "input": {
@@ -802,23 +802,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>One</p>\n<blockquote>\n<p>Nested <strong>quote</strong></p>\n</blockquote>\n</blockquote>\n<p>After.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -829,6 +818,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -841,10 +836,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12597,
-        "htmlSha256": "aa56c9ca1504003143c46241504dd1b017950412b4508a812a240ff5b2267cd5"
+        "htmlBytes": 12689,
+        "htmlSha256": "965b885bfb7970bc256b8510eeaf9b887189fe4db75eb100bbc75cbaa6c8f595"
       },
       "id": "blockquotes.tokyo-night.default",
       "input": {
@@ -859,23 +859,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>[!note] Heads up Body of the note.</p>\n</blockquote>\n<blockquote>\n<p>[!warning] Careful here.</p>\n</blockquote>\n<blockquote>\n<p>[!summary] Short</p>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -886,6 +875,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -898,10 +893,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12586,
-        "htmlSha256": "135895c33f8b465bd2480f059eb8ce715901627b294b4ee4582e403dacaa706e"
+        "htmlBytes": 12678,
+        "htmlSha256": "96b0cf92fa0e8c8eb1ecdb6109d73589fae5dc5e3a42e66427310d4b4b6ea4ff"
       },
       "id": "callouts.warm-editorial.serif-sans",
       "input": {
@@ -916,23 +916,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>[!note] Heads up Body of the note.</p>\n</blockquote>\n<blockquote>\n<p>[!warning] Careful here.</p>\n</blockquote>\n<blockquote>\n<p>[!summary] Short</p>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -943,6 +932,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -955,10 +950,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12629,
-        "htmlSha256": "96606463449658004d5d0be1b983dcf9a084213165bb3627a3e476d4416c73e4"
+        "htmlBytes": 12721,
+        "htmlSha256": "d21a0a87082313d3afb1e365516b7d51535b0f034f397e7bc18700496dcc51a9"
       },
       "id": "callouts.flexoki-light.all-sans",
       "input": {
@@ -973,23 +973,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>[!note] Heads up Body of the note.</p>\n</blockquote>\n<blockquote>\n<p>[!warning] Careful here.</p>\n</blockquote>\n<blockquote>\n<p>[!summary] Short</p>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -1000,6 +989,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1012,10 +1007,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12693,
-        "htmlSha256": "383bd79ad0ed316a8386e607f0eb7317de5d87f36624d448b06c46f492d3e556"
+        "htmlBytes": 12785,
+        "htmlSha256": "84abb2317a73d26f22766808f6646f64c15e14cdd67be777d7e20bf5e53b9f52"
       },
       "id": "callouts.tokyo-night.default",
       "input": {
@@ -1030,23 +1030,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><ul>\n<li>one\n<ul>\n<li>nested</li>\n</ul></li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled checked> done</label></li>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled> open</label></li>\n</ul>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -1057,6 +1046,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1069,10 +1064,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12669,
-        "htmlSha256": "f625069802c4c197930603ed5c7d1820f27b5ff5952a7023fd3934cb0bc1c972"
+        "htmlBytes": 12761,
+        "htmlSha256": "882750e56c7cfe76c8cab59f38ee5bfe7e25aa53ceadc325bfc733375f6359f5"
       },
       "id": "lists.warm-editorial.serif-sans",
       "input": {
@@ -1087,23 +1087,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><ul>\n<li>one\n<ul>\n<li>nested</li>\n</ul></li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled checked> done</label></li>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled> open</label></li>\n</ul>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -1114,6 +1103,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1126,10 +1121,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12712,
-        "htmlSha256": "3dc171e865a332c68664724e2b69f5f38c73967c64df527ef847ae1fe65eee96"
+        "htmlBytes": 12804,
+        "htmlSha256": "52c600a5ad2312e69403738863c7d9e24ff6baca436b1c41da30c8e9d3ec0b5a"
       },
       "id": "lists.flexoki-light.all-sans",
       "input": {
@@ -1144,23 +1144,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><ul>\n<li>one\n<ul>\n<li>nested</li>\n</ul></li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled checked> done</label></li>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled> open</label></li>\n</ul>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -1171,6 +1160,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1183,10 +1178,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12776,
-        "htmlSha256": "e0b1eee0fc587beb134ff2bf984d91358123fcd55440af4bcdd21c8079314ae4"
+        "htmlBytes": 12868,
+        "htmlSha256": "725a4201858319c34a6e90cad73f7b424e9262b18eb219cfe0424f16af7d975d"
       },
       "id": "lists.tokyo-night.default",
       "input": {
@@ -1201,23 +1201,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><h2>Segment {at=0:30 topic=intro}</h2>\n<p>Text under a timed heading.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -1228,6 +1217,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1240,10 +1235,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12448,
-        "htmlSha256": "44504852cd5ec4a0e1c066a1c06934b066fbaee74603710b9e0b37ef6f1d03c2"
+        "htmlBytes": 12540,
+        "htmlSha256": "8f3a9d2eb9cce62944c83d82251305be79c1afd18214b7c5cfdacc100c766ede"
       },
       "id": "at-topic-in-markdown.warm-editorial.serif-sans",
       "input": {
@@ -1258,23 +1258,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><h2>Segment {at=0:30 topic=intro}</h2>\n<p>Text under a timed heading.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -1285,6 +1274,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1297,10 +1292,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12491,
-        "htmlSha256": "c44d4df138b7c212d19ad56d018cd12be2b36a0a4e925f53ab6b06e6b10dbcab"
+        "htmlBytes": 12583,
+        "htmlSha256": "8e9b364d4cfcc79bc255c6467c64cd80baca5b9e667fc329adac023dc9337250"
       },
       "id": "at-topic-in-markdown.flexoki-light.all-sans",
       "input": {
@@ -1315,23 +1315,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><h2>Segment {at=0:30 topic=intro}</h2>\n<p>Text under a timed heading.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -1342,6 +1331,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1354,10 +1349,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12555,
-        "htmlSha256": "e33dd84cd809013cd2a42025fb217ca4d055c3fe8c4da191555f4b029d8d82e2"
+        "htmlBytes": 12647,
+        "htmlSha256": "733e8360796b107f515eccf0df833a04594832b32cee0bb444d57ad860f2354e"
       },
       "id": "at-topic-in-markdown.tokyo-night.default",
       "input": {
@@ -1372,23 +1372,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=1&gt;</p>\n<p>&amp;lt;b&amp;gt; stays text.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -1399,6 +1388,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1411,10 +1406,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12490,
-        "htmlSha256": "77fff7b999683bc1f9e920666cc61157b83b2a0040fe2339d18f5539adc5773b"
+        "htmlBytes": 12582,
+        "htmlSha256": "2557a529e6052f76843582937611db26636ad36bd2db177aaec8c714a0fa93e5"
       },
       "id": "html-injection.warm-editorial.serif-sans",
       "input": {
@@ -1429,23 +1429,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=1&gt;</p>\n<p>&amp;lt;b&amp;gt; stays text.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -1456,6 +1445,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1468,10 +1463,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12533,
-        "htmlSha256": "1276d96c2c78a10696bda52ae8b83e9267858e5cf666e49aa8b22d52ab564650"
+        "htmlBytes": 12625,
+        "htmlSha256": "381407c8879df705333ee2c58264500ca28990cef7335cacd57fc3b701e164ee"
       },
       "id": "html-injection.flexoki-light.all-sans",
       "input": {
@@ -1486,23 +1486,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=1&gt;</p>\n<p>&amp;lt;b&amp;gt; stays text.</p>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -1513,6 +1502,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1525,10 +1520,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12597,
-        "htmlSha256": "2a772bd70753df5c6777c14424af0eb1a8dc6d62419bb145351172be29d5e274"
+        "htmlBytes": 12689,
+        "htmlSha256": "29621c0de141e7afeae3ae8ab7efda2f879dfe4e7e671d576681cb18512a4a00"
       },
       "id": "html-injection.tokyo-night.default",
       "input": {
@@ -1543,23 +1543,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><div class=\"plain-text\">Line one\n&lt;b&gt;not bold&lt;/b&gt;\n\n  indented line\n</div>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -1570,6 +1559,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1582,10 +1577,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 12459,
-        "htmlSha256": "c97afa6c8c97894c5c3b1192a8f92806bb73252ec11995df2de0fd1e54a8995f"
+        "htmlBytes": 12551,
+        "htmlSha256": "6429835d2a647a915a00feab46aa075e0b1c846b51f01a3f8fb26a8b44c09a6a"
       },
       "id": "plain-text.warm-editorial.serif-sans",
       "input": {
@@ -1600,23 +1600,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><div class=\"plain-text\">Line one\n&lt;b&gt;not bold&lt;/b&gt;\n\n  indented line\n</div>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -1627,6 +1616,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1639,10 +1634,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 12502,
-        "htmlSha256": "e78c4b5b5b90b7bac8513dd8da774644e1908f8fc98c716ffb10cd75c59e03dc"
+        "htmlBytes": 12594,
+        "htmlSha256": "ee2f6b8c11046e27e9b648fbc4eb20f8dc9d5fa6b5a5b79012d82bbee9017031"
       },
       "id": "plain-text.flexoki-light.all-sans",
       "input": {
@@ -1657,23 +1657,12 @@
       "expected": {
         "body": "<div class=\"meta\">case.md</div><div class=\"plain-text\">Line one\n&lt;b&gt;not bold&lt;/b&gt;\n\n  indented line\n</div>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "reading",
-          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
-          "layoutVersion": 5,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -1684,6 +1673,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1696,10 +1691,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "reading",
+          "layoutVersion": 5,
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 12566,
-        "htmlSha256": "645ddc10dbbc75a00447dad1d64a463cc561fbb2b7951b7460949cece8699e59"
+        "htmlBytes": 12658,
+        "htmlSha256": "458c2fe0064249b68f163a10d80d7a3055f6101c64ee62f6600748652c082d47"
       },
       "id": "plain-text.tokyo-night.default",
       "input": {
@@ -1714,23 +1714,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Test show</p>\n<h1>Tiny brief</h1>\n<p class=\"dek\">A tiny brief.</p>\n<div class=\"facts\"><span class=\"chip\">1 h</span></div>\n</header>\n<aside class=\"callout callout-summary\"><p class=\"callout-title\">Short version</p>\n<ul>\n<li>One thing happened.</li>\n</ul>\n</aside>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><a href=\"#s1\" title=\"Opening, 0:00\" aria-label=\"Opening, 0:00\" style=\"--k: var(--k1); flex: 754\"></a><a href=\"#s2\" title=\"Middle, 0:12:34\" aria-label=\"Middle, 0:12:34\" style=\"--k: var(--k2); flex: 2846\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 25.0%\">0:15</span><span style=\"left: 50.0%\">0:30</span><span style=\"left: 75.0%\">0:45</span><span style=\"left: 100.0%\">1:00 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Alpha</span><span style=\"--k: var(--k2)\">Beta</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00</span><span class=\"t\">Opening</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">0:12:34</span><span class=\"t\">Middle</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Opening</h2><span class=\"time\">0:00–0:12:34</span></div><ul>\n<li>First point.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Middle</h2><span class=\"time\">0:12:34–1:00</span></div><ul>\n<li>Second point.</li>\n</ul></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -1741,6 +1730,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1753,10 +1748,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 22040,
-        "htmlSha256": "2be5b9b697dbec311cd2bc1d7b411e13c53a52c15cb22071ee962b9c121be89e"
+        "htmlBytes": 22232,
+        "htmlSha256": "0f2995bfadfa127bfdecd0be97a2a8f59c9d2fc7c1ad3a5f0014adf3ed1ecf7b"
       },
       "id": "brief-minimal.warm-editorial.serif-sans",
       "input": {
@@ -1771,23 +1771,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Test show</p>\n<h1>Tiny brief</h1>\n<p class=\"dek\">A tiny brief.</p>\n<div class=\"facts\"><span class=\"chip\">1 h</span></div>\n</header>\n<aside class=\"callout callout-summary\"><p class=\"callout-title\">Short version</p>\n<ul>\n<li>One thing happened.</li>\n</ul>\n</aside>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><a href=\"#s1\" title=\"Opening, 0:00\" aria-label=\"Opening, 0:00\" style=\"--k: var(--k1); flex: 754\"></a><a href=\"#s2\" title=\"Middle, 0:12:34\" aria-label=\"Middle, 0:12:34\" style=\"--k: var(--k2); flex: 2846\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 25.0%\">0:15</span><span style=\"left: 50.0%\">0:30</span><span style=\"left: 75.0%\">0:45</span><span style=\"left: 100.0%\">1:00 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Alpha</span><span style=\"--k: var(--k2)\">Beta</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00</span><span class=\"t\">Opening</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">0:12:34</span><span class=\"t\">Middle</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Opening</h2><span class=\"time\">0:00–0:12:34</span></div><ul>\n<li>First point.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Middle</h2><span class=\"time\">0:12:34–1:00</span></div><ul>\n<li>Second point.</li>\n</ul></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -1798,6 +1787,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1810,10 +1805,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 22083,
-        "htmlSha256": "1f01b12b638aef126b6a1b7de9109106d2a0a426ef0af69ffa1f19fa867427a0"
+        "htmlBytes": 22275,
+        "htmlSha256": "0194c97e8105128c941b831220622bae00946a1075f8bb29e6cd5c8678c66a17"
       },
       "id": "brief-minimal.flexoki-light.all-sans",
       "input": {
@@ -1828,23 +1828,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Test show</p>\n<h1>Tiny brief</h1>\n<p class=\"dek\">A tiny brief.</p>\n<div class=\"facts\"><span class=\"chip\">1 h</span></div>\n</header>\n<aside class=\"callout callout-summary\"><p class=\"callout-title\">Short version</p>\n<ul>\n<li>One thing happened.</li>\n</ul>\n</aside>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><a href=\"#s1\" title=\"Opening, 0:00\" aria-label=\"Opening, 0:00\" style=\"--k: var(--k1); flex: 754\"></a><a href=\"#s2\" title=\"Middle, 0:12:34\" aria-label=\"Middle, 0:12:34\" style=\"--k: var(--k2); flex: 2846\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 25.0%\">0:15</span><span style=\"left: 50.0%\">0:30</span><span style=\"left: 75.0%\">0:45</span><span style=\"left: 100.0%\">1:00 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Alpha</span><span style=\"--k: var(--k2)\">Beta</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00</span><span class=\"t\">Opening</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">0:12:34</span><span class=\"t\">Middle</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Opening</h2><span class=\"time\">0:00–0:12:34</span></div><ul>\n<li>First point.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Middle</h2><span class=\"time\">0:12:34–1:00</span></div><ul>\n<li>Second point.</li>\n</ul></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -1855,6 +1844,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1867,10 +1862,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 22146,
-        "htmlSha256": "59c84574d440cf0754eeacf41d5210fc36207ec67d49528308ad3517ab59c86c"
+        "htmlBytes": 22338,
+        "htmlSha256": "c14e260139fa78b87a9d7c8a99707d5b0ed68c211e42ec6dc20f6d142672fe02"
       },
       "id": "brief-minimal.tokyo-night.default",
       "input": {
@@ -1885,23 +1885,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Linked</p>\n<h1>Linked brief</h1>\n<div class=\"facts\"><a class=\"source\" href=\"https://video.example.test/watch?v=ABC\" target=\"_blank\" rel=\"noopener noreferrer\">Watch ↗</a><span class=\"chip\">2 h 3 min</span><span class=\"chip\">Ann</span><span class=\"chip\">Bo</span></div>\n<p class=\"fine\">Times are approximate.</p>\n</header>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><span style=\"flex: 5\"></span><a href=\"#s1\" title=\"Start, 0:00:05\" aria-label=\"Start, 0:00:05\" style=\"--k: var(--k1); flex: 3718\"></a><a href=\"#s2\" title=\"Late, 1:02:03\" aria-label=\"Late, 1:02:03\" style=\"--k: var(--k2); flex: 3661\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 24.4%\">0:30</span><span style=\"left: 48.8%\">1:00</span><span style=\"left: 73.1%\">1:30</span><span style=\"left: 100.0%\">2:03 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Ex</span><span style=\"--k: var(--k2)\">Why</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00:05</span><span class=\"t\">Start</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">1:02:03</span><span class=\"t\">Late</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Start</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=5\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 0:00:05\">0:00:05–1:02:03</a></div><ul>\n<li>Opens at five seconds.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Late</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=3723\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 1:02:03\">1:02:03–2:03:04</a></div><aside class=\"callout callout-notes\"><p class=\"callout-title\">Panel notes</p>\n<p><strong>Ann:</strong> A remark.</p>\n</aside></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -1912,6 +1901,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1924,10 +1919,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 22474,
-        "htmlSha256": "c79f79e6d995d349689d3d94e53e5d04ccc74f9174916d99ee1acac90fd5f856"
+        "htmlBytes": 22666,
+        "htmlSha256": "f1320f85f6a5dc37b9d2f3983518483dda1497fad152a70972c66e5155b23f84"
       },
       "id": "brief-source-links.warm-editorial.serif-sans",
       "input": {
@@ -1942,23 +1942,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Linked</p>\n<h1>Linked brief</h1>\n<div class=\"facts\"><a class=\"source\" href=\"https://video.example.test/watch?v=ABC\" target=\"_blank\" rel=\"noopener noreferrer\">Watch ↗</a><span class=\"chip\">2 h 3 min</span><span class=\"chip\">Ann</span><span class=\"chip\">Bo</span></div>\n<p class=\"fine\">Times are approximate.</p>\n</header>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><span style=\"flex: 5\"></span><a href=\"#s1\" title=\"Start, 0:00:05\" aria-label=\"Start, 0:00:05\" style=\"--k: var(--k1); flex: 3718\"></a><a href=\"#s2\" title=\"Late, 1:02:03\" aria-label=\"Late, 1:02:03\" style=\"--k: var(--k2); flex: 3661\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 24.4%\">0:30</span><span style=\"left: 48.8%\">1:00</span><span style=\"left: 73.1%\">1:30</span><span style=\"left: 100.0%\">2:03 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Ex</span><span style=\"--k: var(--k2)\">Why</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00:05</span><span class=\"t\">Start</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">1:02:03</span><span class=\"t\">Late</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Start</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=5\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 0:00:05\">0:00:05–1:02:03</a></div><ul>\n<li>Opens at five seconds.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Late</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=3723\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 1:02:03\">1:02:03–2:03:04</a></div><aside class=\"callout callout-notes\"><p class=\"callout-title\">Panel notes</p>\n<p><strong>Ann:</strong> A remark.</p>\n</aside></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -1969,6 +1958,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -1981,10 +1976,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 22517,
-        "htmlSha256": "789070b3c582fa957b7a6f0a0fdafd67f75f957f3fc69507b393961d7ed9dae5"
+        "htmlBytes": 22709,
+        "htmlSha256": "2626ef2ea17efa5f6553324113f6d859b0895fcedbe3b5a26d77bd69505570ae"
       },
       "id": "brief-source-links.flexoki-light.all-sans",
       "input": {
@@ -1999,23 +1999,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Linked</p>\n<h1>Linked brief</h1>\n<div class=\"facts\"><a class=\"source\" href=\"https://video.example.test/watch?v=ABC\" target=\"_blank\" rel=\"noopener noreferrer\">Watch ↗</a><span class=\"chip\">2 h 3 min</span><span class=\"chip\">Ann</span><span class=\"chip\">Bo</span></div>\n<p class=\"fine\">Times are approximate.</p>\n</header>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><span style=\"flex: 5\"></span><a href=\"#s1\" title=\"Start, 0:00:05\" aria-label=\"Start, 0:00:05\" style=\"--k: var(--k1); flex: 3718\"></a><a href=\"#s2\" title=\"Late, 1:02:03\" aria-label=\"Late, 1:02:03\" style=\"--k: var(--k2); flex: 3661\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 24.4%\">0:30</span><span style=\"left: 48.8%\">1:00</span><span style=\"left: 73.1%\">1:30</span><span style=\"left: 100.0%\">2:03 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Ex</span><span style=\"--k: var(--k2)\">Why</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00:05</span><span class=\"t\">Start</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">1:02:03</span><span class=\"t\">Late</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Start</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=5\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 0:00:05\">0:00:05–1:02:03</a></div><ul>\n<li>Opens at five seconds.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Late</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=3723\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 1:02:03\">1:02:03–2:03:04</a></div><aside class=\"callout callout-notes\"><p class=\"callout-title\">Panel notes</p>\n<p><strong>Ann:</strong> A remark.</p>\n</aside></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -2026,6 +2015,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -2038,10 +2033,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 22580,
-        "htmlSha256": "390c5b1660ef61ef75c4ca61f086b570f0a8c637ecbec5a058fcc7268a3b0233"
+        "htmlBytes": 22772,
+        "htmlSha256": "8dabec550979ea8b6e9880acd37846026cd5dde2b545707a1dfc415e880dbe86"
       },
       "id": "brief-source-links.tokyo-night.default",
       "input": {
@@ -2056,23 +2056,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<h1>No front matter</h1>\n</header>\n<section class=\"seg\" id=\"s1\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Part</h2><span class=\"time\">0:10</span></div><ul>\n<li>text</li>\n</ul></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "warm-editorial",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-          "source": {
-            "url": "https://github.com/justcarlson/taildoc",
-            "revision": "original",
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#faf6ee",
             "text": "#26352e",
@@ -2083,6 +2072,12 @@
             "muted": "#536447",
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
+          },
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -2095,10 +2090,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "warm-editorial"
         },
-        "htmlBytes": 20592,
-        "htmlSha256": "93072252e4eebd85f0e93c50a4f01d463c2031728e8d91e5947fd865e8f7050b"
+        "htmlBytes": 20784,
+        "htmlSha256": "322ddb75a88405ca8a4a514764513fa1e23ba02b6b4a0317d9d88cb12cebc231"
       },
       "id": "brief-missing-front-matter.warm-editorial.serif-sans",
       "input": {
@@ -2113,23 +2113,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<h1>No front matter</h1>\n</header>\n<section class=\"seg\" id=\"s1\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Part</h2><span class=\"time\">0:10</span></div><ul>\n<li>text</li>\n</ul></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "flexoki-light",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "light",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
-          "source": {
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
-            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt"
-          },
+          "mode": "light",
+          "engine": "ui",
           "tokens": {
             "background": "#fffcf0",
             "text": "#100f0f",
@@ -2140,6 +2129,12 @@
             "muted": "#656460",
             "code-background": "#f2f0e5",
             "code-text": "#100f0f"
+          },
+          "source": {
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -2152,10 +2147,15 @@
             },
             "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "flexoki-light"
         },
-        "htmlBytes": 20635,
-        "htmlSha256": "77204d8131c7fba2a85880b97b11e6742b9c14b1b4220872f5333923aba7f295"
+        "htmlBytes": 20827,
+        "htmlSha256": "61a77e988707dcb5ca65b352726b018ed2c535c8a938acc5cc69c8a00a504597"
       },
       "id": "brief-missing-front-matter.flexoki-light.all-sans",
       "input": {
@@ -2170,23 +2170,12 @@
       "expected": {
         "body": "<header class=\"brief-head\">\n<h1>No front matter</h1>\n</header>\n<section class=\"seg\" id=\"s1\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Part</h2><span class=\"time\">0:10</span></div><ul>\n<li>text</li>\n</ul></section>",
         "frozen": {
-          "documentType": "document",
-          "engine": "ui",
           "id": "tokyo-night",
-          "layout": "brief",
-          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
-          "layoutVersion": 2,
-          "mode": "dark",
-          "rendererVersion": 5,
+          "version": 1,
           "schemaVersion": 1,
-          "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
-          "source": {
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
-            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt"
-          },
+          "mode": "dark",
+          "engine": "ui",
           "tokens": {
             "background": "#1a1b26",
             "text": "#c0caf5",
@@ -2197,6 +2186,12 @@
             "muted": "#a9b1d6",
             "code-background": "#24283b",
             "code-text": "#c0caf5"
+          },
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "typography": {
             "schemaVersion": 1,
@@ -2209,10 +2204,15 @@
             },
             "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
-          "version": 1
+          "layout": "brief",
+          "layoutVersion": 2,
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
+          "rendererVersion": 5,
+          "documentType": "document",
+          "selection": "tokyo-night"
         },
-        "htmlBytes": 20698,
-        "htmlSha256": "5bc3b5d4854d313ed138a15d94ccd470c267c90f67dc3072d7b1c8ac30088410"
+        "htmlBytes": 20890,
+        "htmlSha256": "09b447cc9319b4dcc5d4ccb61616c4d961b6268a59a9641960e324751d9e71f7"
       },
       "id": "brief-missing-front-matter.tokyo-night.default",
       "input": {

@@ -1,3 +1,35 @@
+/* @chunk viz-controls when=slot:viz|chart|deck|slide */
+@layer tp.blocks {
+  :is([data-deck-controls], [data-pb-toolbar], [data-pb-playback]) button,
+  [data-pb-legend-btn] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-block-size: var(--tap);
+    min-inline-size: var(--tap);
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: max(var(--radius), 4px);
+    background: transparent;
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    cursor: pointer;
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    @media (hover: hover) {
+      &:hover { background: var(--muted); }
+    }
+  }
+  :is([data-deck-controls], [data-pb-toolbar], [data-pb-playback]) button:is(:active, [aria-pressed="true"]) {
+    background: var(--foreground);
+    color: var(--background);
+  }
+}
+
 /* tp.blocks: chart figure with legend, caption, and a linked source. Series use --chart-1 to --chart-8. */
 /* @chunk chart when=slot:viz|chart|chart-title|chart-legend|legend-item|chart-caption|chart-source|chart-meter|chart-scale|timeline-bar|timeline-axis|timeline-track|timeline-seg */
 @layer tp.blocks {
@@ -136,62 +168,27 @@
   [data-pb-hud-item][data-pb-sign="down"] > :last-child { color: var(--viz-down); }
   [data-pb-hud-item] [data-pb-sign="flat"],
   [data-pb-hud-item][data-pb-sign="flat"] > :last-child { color: var(--viz-flat); }
-  [data-pb-toolbar] {
+  [data-pb-toolbar], [data-pb-playback] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
-    margin-block: 0.5rem 0.25rem;
   }
-  [data-pb-toolbar] button,
-  [data-pb-playback] button {
-    min-block-size: 44px;
-    min-inline-size: 44px;
-    padding: 0.25rem 0.65rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 4px);
-    background: transparent;
-    color: var(--foreground);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
+  [data-pb-toolbar] { margin-block: 0.5rem 0.25rem; }
+  :is([data-pb-toolbar], [data-pb-playback]) button {
+    background: color-mix(in oklab, var(--muted) 55%, transparent);
   }
   [data-pb-legend-btn] {
-    min-block-size: 44px;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius, 4px);
-    background: transparent;
-    color: var(--foreground);
-    font: inherit;
+    min-block-size: 28px;
+    padding: 0.15rem 0.35rem;
     font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
   }
-  [data-pb-legend-btn]:hover {
-    border-color: var(--border);
-  }
-  :is([data-pb-toolbar] button, [data-pb-playback] button)[aria-pressed="true"] {
-    border-color: var(--foreground);
-    background: var(--foreground);
-    color: var(--background);
+  @media (pointer: coarse) {
+    [data-pb-legend-btn] { min-block-size: 44px; padding-block: 0.45rem; }
   }
   [data-pb-legend-btn][aria-pressed="false"] {
     opacity: 0.42;
     text-decoration: line-through;
-  }
-  :is([data-pb-toolbar] button, [data-pb-legend-btn], [data-pb-playback] button, [data-pb-stage], [data-pb-scrubber]):focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
   }
   [data-pb-stage] {
     position: relative;
@@ -223,14 +220,10 @@
     opacity: 0.22;
     transition: opacity 180ms ease;
   }
-  [data-pb-playback] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
+  [data-pb-playback] { gap: 0.5rem; }
+  [data-pb-playback] button[aria-label] { font-size: 1.25rem; }
   [data-pb-playback] input {
-    min-block-size: 44px;
+    min-block-size: var(--tap);
     flex: 1 1 10rem;
     accent-color: var(--primary);
   }
@@ -279,7 +272,7 @@
   /* Slide and stream presentation modes on figures. */
   figure[data-pb-presentation="slide"],
   figure[data-pb-presentation="stream"] {
-    margin: 0;
+    margin: 0 !important;
     inline-size: 100%;
   }
   :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) > figcaption {
@@ -319,17 +312,47 @@
     pointer-events: auto;
   }
   [data-deck-hud="hidden"] [data-pb-toolbar] { display: none !important; }
-  figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-right"] {
-    padding-inline-end: clamp(2rem, 22%, 22rem);
-    padding-block-end: clamp(2rem, 22%, 12rem);
+  @media (min-width: 900px) {
+    figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-right"] {
+      padding-inline-end: clamp(2rem, 22%, 22rem);
+      padding-block-end: clamp(0.5rem, 4%, 2.5rem);
+    }
+    figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-left"] {
+      padding-inline-start: clamp(2rem, 22%, 22rem);
+      padding-block-end: clamp(0.5rem, 4%, 2.5rem);
+    }
+    figure[data-pb-presentation="stream"][data-pb-camera-corner="top-right"] {
+      padding-inline-end: clamp(2rem, 22%, 22rem);
+      padding-block-start: clamp(0.5rem, 4%, 2.5rem);
+    }
   }
-  figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-left"] {
-    padding-inline-start: clamp(2rem, 22%, 22rem);
-    padding-block-end: clamp(2rem, 22%, 12rem);
+  @media (hover: none), (max-width: 700px) {
+    figure[data-pb-chrome="minimal"] [data-pb-toolbar] {
+      position: static;
+      opacity: 1;
+      pointer-events: auto;
+      margin-block: 0.1rem 0.15rem;
+      padding: 0;
+      background: transparent;
+    }
   }
-  figure[data-pb-presentation="stream"][data-pb-camera-corner="top-right"] {
-    padding-inline-end: clamp(2rem, 22%, 22rem);
-    padding-block-start: clamp(2rem, 22%, 12rem);
+  @media (max-width: 900px), (orientation: portrait) {
+    [data-plot-scroll] { -webkit-overflow-scrolling: touch; }
+    [data-plot-scroll] > .pb-plot { min-inline-size: var(--pb-min-w, 100%); }
+  }
+  @media (max-width: 700px) {
+    [data-pb-playback] { gap: 0.35rem 0.45rem; }
+    [data-pb-playback] > input {
+      order: 1;
+      flex-basis: 7.5rem;
+      min-inline-size: 0;
+    }
+    [data-pb-playback] > [data-pb-frame] {
+      order: 2;
+      flex: 1 1 100%;
+      font-size: 0.8125rem;
+      line-height: 1.3;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -378,4 +401,9 @@
   table[data-viz-comparison] :is(th, td):not(:first-child) { padding-inline: 0.625rem; }
   :is(.dot-plot, [data-part="dot-plot"]) a { display: grid; inline-size: 100%; grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr); align-items: center; gap: 0.75rem; min-block-size: 44px; text-decoration: none; }
   :is(.dot-plot, [data-part="dot-plot"]) > [data-viz-scale] { margin-inline: calc(25% + 0.375rem); }
+  @media (max-width: 700px) {
+    :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) > figcaption { margin-block-end: 0.15rem; font-size: 0.9375rem; line-height: 1.18; }
+    :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) > figcaption span { font-size: 0.8125rem; margin-top: 0.1rem; line-height: 1.2; }
+    :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) :is([data-viz-legend], [data-pb-hud]) { margin-block: 0; }
+  }
 }

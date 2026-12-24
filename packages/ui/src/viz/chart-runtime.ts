@@ -199,8 +199,15 @@ const mountDeck = (deck: HTMLElement): Stop => {
     h: () => attr(deck, "data-deck-hud", state.deckHud !== "hidden" && "hidden"),
     b: () => attr(deck, "data-deck-blackout", state.deckBlackout !== "true"),
     t: () => {
-      const next =
-        (hooks(doc).uiMode || getComputedStyle(doc).colorScheme) === "dark" ? "light" : "dark";
+      const currentMode = hooks(doc).uiMode;
+      const scheme = getComputedStyle(doc).colorScheme.trim();
+      const dark =
+        currentMode === "dark" ||
+        ((!currentMode || currentMode === "auto") &&
+          (scheme === "dark" ||
+            (scheme !== "light" &&
+              window.matchMedia?.("(prefers-color-scheme: dark)").matches === true)));
+      const next = dark ? "light" : "dark";
       hooks(doc).uiMode = next;
       doc.style.colorScheme = next;
     },
@@ -208,24 +215,63 @@ const mountDeck = (deck: HTMLElement): Stop => {
       const change = document.fullscreenElement
         ? document.exitFullscreen?.()
         : doc.requestFullscreen?.();
-      void change?.then(undefined, () => {
+      const unavailable = () => {
         live.textContent = "Fullscreen unavailable";
-      });
+      };
+      if (change) void change.then(undefined, unavailable);
+      else unavailable();
     },
     escape: () => {
+      if (controls.dataset.deckMoreOpen) {
+        setMore(false);
+        more.focus();
+        return;
+      }
       delete state.deckBlackout;
       if (overview()) grid();
     },
   };
-  button(controls, "Prev", prev);
+  const compact = window.matchMedia?.("(max-width: 700px)");
+  const tray = html("div", "deck-tray");
+  const deckButton = (
+    name: string,
+    hint: string,
+    click: Stop | undefined,
+    short: string,
+    extra = false,
+  ) => {
+    const control = button(extra ? tray : controls, name, click);
+    attr(control, "aria-label", hint);
+    control.title = hint;
+    if (extra) attr(control, "data-deck-extra", "");
+    if (compact) {
+      const caption = () => {
+        control.textContent = compact.matches ? short : name;
+      };
+      on(compact, "change", caption);
+      caption();
+    }
+  };
+  deckButton("Prev", "Previous slide", prev, "‹");
   controls.append(counter, dots);
   for (const _slide of slides) dots.append(html("span"));
-  button(controls, "Next", next);
-  for (const name of ["Replay R", "Theme T", "Grid G", "HUD H", "Fullscreen F"]) {
-    button(controls, name, actions[name.slice(-1).toLowerCase()]);
+  deckButton("Next", "Next slide", next, "›");
+  for (const name of ["Replay", "Theme", "Grid", "HUD", "Fullscreen"]) {
+    const key = name.charAt(0);
+    const extra = name !== "Replay" && name !== "Theme";
+    deckButton(`${name} ${key}`, `${name} (${key})`, actions[key.toLowerCase()], name, extra);
   }
+  const more = button(controls, "⋯", () => setMore(!controls.dataset.deckMoreOpen));
+  const setMore = (open: boolean) => {
+    attr(controls, "data-deck-more-open", open);
+    attr(more, "aria-expanded", String(open));
+  };
+  attr(more, "data-deck-more", "");
+  attr(more, "aria-label", "More deck controls");
+  setMore(false);
+  if (compact) on(compact, "change", () => setMore(false));
+  controls.append(tray);
   deck.append(controls, progress, veil, live);
-  state.deckReady = "true";
   show(clamp(Number(/^#(?:slide-)?(\d+)/u.exec(hash)?.[1] ?? 1) - 1, slides.length - 1));
   on<KeyboardEvent>(window, "keydown", (e) => {
     const target = e.target as HTMLElement;
@@ -238,6 +284,7 @@ const mountDeck = (deck: HTMLElement): Stop => {
     )
       return;
     const key = e.key.toLowerCase();
+    if (key === " " && target.closest?.("button")) return;
     if (target.closest?.("[data-pb-stage]") && key.startsWith("arrow")) return;
     const action = /^[1-9]$/u.test(key)
       ? () => show(Number(key) - 1)
@@ -251,7 +298,16 @@ const mountDeck = (deck: HTMLElement): Stop => {
     deck,
     "click",
     (event) => {
-      const slide = (event.target as HTMLElement).closest<HTMLElement>(slideSelector);
+      const target = event.target as HTMLElement;
+      if (target !== more && controls.dataset.deckMoreOpen) setMore(false);
+      const slide = target.closest<HTMLElement>(slideSelector);
+      if (
+        slide &&
+        state.deckHud === "hidden" &&
+        window.matchMedia?.("(pointer: coarse)").matches &&
+        !target.closest("button, a, input, [data-pb-stage]")
+      )
+        delete state.deckHud;
       if (!slide || !overview()) return;
       event.preventDefault();
       event.stopPropagation();
@@ -261,8 +317,12 @@ const mountDeck = (deck: HTMLElement): Stop => {
   );
   let touch: Touch | undefined;
   on<TouchEvent>(deck, "touchstart", (event) => {
+    const target = event.target as Element;
+    const plot = target.closest("[data-plot-scroll]");
     touch =
-      (event.target as HTMLElement).closest('[data-exploring="true"]') || event.touches.length !== 1
+      target.closest('input, select, textarea, [data-pb-playback], [data-exploring="true"]') ||
+      (plot && plot.scrollWidth > plot.clientWidth) ||
+      event.touches.length !== 1
         ? undefined
         : event.touches[0];
   });
@@ -555,12 +615,15 @@ const readout = (
   const add = (label: string, value: string, change?: number) => {
     const item = html("span", "pb-hud-item");
     if (change !== undefined) hooks(item).pbSign = change > 0 ? "up" : change < 0 ? "down" : "flat";
-    item.append(html("span", "", label), " ", html("span", "", value));
+    if (label) item.append(html("span", "", label), " ");
+    item.append(html("span", "", value));
     items.push(item);
   };
   const date = ts !== undefined ? formatTimeFull(ts, ts % 86400000 !== 0) : d.label;
-  add("", date);
-  if (p.span) {
+  add("", d.row === undefined ? date : `${d.row} · ${d.x}`);
+  if (d.row !== undefined) {
+    add("", show(d.y), d.y);
+  } else if (p.span) {
     add("Delta", formatFinanceDelta(d.y, config), d.y);
     add("Cum", show(p.span.end));
   } else if (d.open !== undefined && d.close !== undefined && candle) {
@@ -588,19 +651,22 @@ const readout = (
   } else if (d.target !== undefined) {
     add("Actual", show(d.y));
     add("Target", show(d.target));
-  } else if (d.row !== undefined) {
-    add(d.row + " × " + d.x + " =", show(d.y));
   } else if (spec.marks.some((mark) => mark.type === "treemap")) {
     add("Weight", format(d.size ?? abs(d.y)));
     add("Change", format(d.change ?? d.y, percent), d.change ?? d.y);
   } else {
+    const histogram = spec.marks.some((mark) => mark.type === "histogram");
     for (const point of atKey) {
       const pointMarks = point.marks.filter((m) => shown(m, point));
       for (const right of new Set(pointMarks.map(isRight))) {
         const axisMarks = pointMarks.filter((m) => isRight(m) === right);
+        const value = directPrice(point.d, axisMarks.some(isCandle));
         add(
-          point.d.series ?? (right ? spec.yRight?.label : spec.yLabel) ?? "Value",
-          format(directPrice(point.d, axisMarks.some(isCandle)), axisFormat(right)),
+          histogram
+            ? (spec.xLabel ?? "Value")
+            : (point.d.series ?? (right ? spec.yRight?.label : spec.yLabel) ?? "Value"),
+          format(value, histogram ? (spec.xFormat ?? config) : axisFormat(right)),
+          histogram ? value : undefined,
         );
       }
     }
@@ -630,7 +696,7 @@ const readout = (
       );
     }
   }
-  hud.replaceChildren(...items);
+  hud.replaceChildren(...items.flatMap((item, i) => (i ? [" ", item] : [item])));
 };
 
 type Attributes = Record<string, string | number | boolean | undefined>;
@@ -1798,9 +1864,15 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   let saved: Node[] | undefined;
   const fitSlide = () => {
     const body = slide && first(slide, "[data-slide-body]");
-    if (body && body.clientHeight > 0 && window.innerWidth > 700 && window.innerHeight > 480) {
+    if (
+      body &&
+      body.clientHeight > 0 &&
+      window.innerWidth > 900 &&
+      window.innerHeight > 780 &&
+      window.innerWidth > window.innerHeight
+    ) {
       const overhead = max(0, figure.offsetHeight - stage.clientHeight);
-      const room = body.clientHeight - overhead - 28;
+      const room = body.clientHeight - overhead - 16;
       const targetWidth = (max(room, 140) * vw) / vh;
       stage.style.maxWidth = targetWidth + "px";
       stage.style.marginInline = "auto";

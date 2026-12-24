@@ -9,7 +9,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.5em;
-    min-height: 2.25rem;
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 2.125rem;
     padding: 0 1rem;
     font: inherit;
     font-weight: 600;
@@ -19,7 +21,7 @@
     cursor: pointer;
     background: var(--_bg);
     color: var(--_fg);
-    border: 1px var(--line) var(--_bd);
+    border: 1px solid var(--_bd);
     border-radius: var(--radius);
     transition: background-color 0.12s, border-color 0.12s, color 0.12s;
   }
@@ -27,11 +29,11 @@
   :where([data-slot="button"][data-variant="outline"]) { --_bg: transparent; --_fg: var(--foreground); --_bd: var(--border-strong); }
   :where([data-slot="button"][data-variant="ghost"]) { --_bg: transparent; --_fg: var(--foreground); --_bd: transparent; }
   :where([data-slot="button"][data-variant="destructive"]) { --_bg: var(--destructive); --_fg: var(--background); --_bd: var(--destructive); }
-  :where([data-slot="button"][data-size="sm"]) { min-height: 1.875rem; padding: 0 0.75rem; font-size: 0.875em; }
-  :where([data-slot="button"][data-size="lg"]) { min-height: 2.75rem; padding: 0 1.4rem; font-size: 1.0625em; }
-  :where([data-slot="button"][data-size="icon"]) { min-width: 2.25rem; padding: 0; }
+  :where([data-slot="button"][data-size="sm"]) { min-height: 1.75rem; padding: 0 0.75rem; font-size: 0.875em; }
+  :where([data-slot="button"][data-size="lg"]) { min-height: 2.5rem; padding: 0 1.4rem; font-size: 1.0625em; }
+  :where([data-slot="button"][data-size="icon"]) { min-width: 2.125rem; padding: 0; }
   @media (hover: hover) {
-    :where([data-slot="button"]:hover) { border-color: var(--accent-hover); }
+    :where([data-slot="button"]:hover) { border-color: var(--border-strong); }
     :where([data-slot="button"][data-variant="primary"]:hover) { background: var(--primary-hover); border-color: var(--primary-hover); }
     :where([data-slot="button"][data-variant="outline"]:hover) { background: var(--accent-surface); color: var(--primary-hover-ink); }
     :where([data-slot="button"][data-variant="ghost"]:hover) { background: var(--accent-surface); color: var(--primary-hover-ink); border-color: transparent; }

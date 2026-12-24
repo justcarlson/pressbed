@@ -104,9 +104,11 @@
     min-block-size: 44px;
     min-inline-size: 44px;
   }
-  :where(button, summary, input, select, textarea, [role="button"]) {
-    min-block-size: 44px;
-    min-inline-size: 44px;
+  @media (pointer: coarse) {
+    :where(button, summary, input, select, textarea, [role="button"]) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
   }
   nav[data-part="index"] a {
     gap: 0.55rem;

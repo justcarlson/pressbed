@@ -80,7 +80,12 @@
     min-inline-size: 44px;
     min-block-size: 44px;
   }
-  :where(button, summary, input, select, textarea, [role="button"]) { min-inline-size: 44px; min-block-size: 44px; }
+  @media (pointer: coarse) {
+    :where(button, summary, input, select, textarea, [role="button"]) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+  }
 
   @container comparison (max-width: 700px) {
     :where(header[data-part="cover"], header[data-slot="doc-header"], main > header, [data-part="candidates"], [data-slot="option-grid"]) {

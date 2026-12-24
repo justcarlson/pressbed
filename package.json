@@ -33,7 +33,8 @@
     "check": "pnpm run ci && python3 tests/check_junit.py test-results/vitest.xml && pnpm run check:versions && python3 tests/check_ste100.py",
     "prepare": "node --input-type=commonjs -e \"const fs=require('node:fs'),cp=require('node:child_process'),bin='node_modules/.bin/effect-tsgo';if(fs.existsSync(bin)){const r=cp.spawnSync(bin,['patch'],{stdio:'inherit',shell:process.platform==='win32'});process.exit(r.status??1)}\"",
     "eval:ui": "vitest run packages/evals-ui/test",
-    "eval:ui:browser": "node packages/evals-ui/src/capture-and-audit.ts"
+    "eval:ui:browser": "node packages/evals-ui/src/capture-and-audit.ts",
+    "verify:visual": "node packages/evals-ui/src/verify-engine/cli.ts --strict"
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",

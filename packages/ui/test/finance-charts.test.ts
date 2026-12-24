@@ -1275,7 +1275,7 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
         .digest("hex");
       assert.strictEqual(digest, PB_CHART_RUNTIME_SHA256);
       assert.strictEqual(Buffer.byteLength(compiled ?? "", "utf8"), PB_CHART_RUNTIME_BYTES);
-      assert.isAtMost(PB_CHART_RUNTIME_BYTES, 35_000);
+      assert.isAtMost(PB_CHART_RUNTIME_BYTES, 40_000);
       assert.isTrue(TRUSTED_VIZ_DIGESTS.has(PB_CHART_RUNTIME_SHA256));
       assert.notMatch(compiled ?? "", /https?:\/\//u);
       assert.notMatch(compiled ?? "", /\b(?:new\s+Function|eval|fetch)\s*\(/u);

@@ -5,12 +5,14 @@ import {
   computeBollinger,
   computeDrawdown,
   computeEma,
+  computeHeikinAshi,
   computeMacd,
   computeRsi,
   computeSma,
   computeVwap,
   computeWaterfallSpans,
   parseTimeValue,
+  type HeikinAshiPoint,
   type MacdPoint,
   type WaterfallSpan,
 } from "./finance-math.ts";
@@ -310,6 +312,7 @@ type Point = {
   step: number;
   prev?: number | undefined;
   span?: WaterfallSpan | undefined;
+  ha?: HeikinAshiPoint | undefined;
 };
 const percent = { kind: "percentChange" } as const;
 const lines = /^(line|sparkline|area|step)$/u;
@@ -431,6 +434,28 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
       ? computeWaterfallSpans(rawRows)
       : undefined;
     const values = raw.map((v) => norm(v, rawBase));
+    const barPts = group.filter((p) => hasBar(p.d));
+    const ha =
+      barPts.length && spec.marks.some((m) => m.type === "heikinAshi" && matches(m, group[0]!.d))
+        ? computeHeikinAshi(
+            barPts.map(({ d }) => ({
+              open: d.open!,
+              high: d.high!,
+              low: d.low!,
+              close: d.close!,
+            })),
+          )
+        : undefined;
+    if (ha)
+      barPts.forEach((p, idx) => {
+        const b = ha[idx]!;
+        p.ha = {
+          open: norm(b.open, candleBase),
+          high: norm(b.high, candleBase),
+          low: norm(b.low, candleBase),
+          close: norm(b.close, candleBase),
+        };
+      });
     let prevClose: number | undefined;
     group.forEach((p, i) => {
       const bar = hasBar(p.d);
@@ -441,6 +466,7 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
           if (v !== undefined) d[k] = norm(v, bar ? candleBase : rawBase);
         }
         d.y = norm(d.y, yBase);
+        if (d.y2 !== undefined) d.y2 = norm(d.y2, yBase);
         p.d = d;
       }
       p.value = p.marks.some(isCandle) ? norm(raw[i]!, candleBase) : norm(yRaw[i]!, yBase);
@@ -618,6 +644,78 @@ const draw = (parent: SVGElement, tag: string, attrs: Attributes) => {
   return node;
 };
 
+const drawBand = (parent: SVGElement, data: Point[], y: (v: number) => number, color: string) => {
+  let up: string[] = [];
+  let lo: string[] = [];
+  let step = 0;
+  let prev: Point | undefined;
+  let prevUp = "";
+  let prevLo = "";
+  const flush = () => {
+    if (up.length)
+      draw(parent, "path", {
+        d: "M" + up.join("L") + "L" + lo.reverse().join("L") + "Z",
+        "data-pb-step": step || undefined,
+        fill: color,
+        "fill-opacity": 0.18,
+        stroke: "none",
+      });
+    up = [];
+    lo = [];
+  };
+  for (const p of data) {
+    if (p.d.y2 === undefined) continue;
+    const a = y(directPrice(p.d));
+    const b = y(p.d.y2);
+    if (!finite(a) || !finite(b)) continue;
+    const next = max(p.step, prev?.step ?? 0);
+    if (!prev || step !== next) {
+      flush();
+      step = next;
+      if (prevUp) {
+        up.push(prevUp);
+        lo.push(prevLo);
+      }
+    }
+    prevUp = p.x + "," + a;
+    prevLo = p.x + "," + b;
+    up.push(prevUp);
+    lo.push(prevLo);
+    prev = p;
+  }
+  flush();
+};
+
+const drawCandle = (
+  group: SVGElement,
+  id: Attributes,
+  cx: number,
+  half: number,
+  bar: Pick<HeikinAshiPoint, "open" | "high" | "low" | "close">,
+  y: (v: number) => number,
+  ink: string,
+  ohlc: boolean,
+) => {
+  const g = draw(group, "g", id);
+  const open = y(bar.open);
+  const close = y(bar.close);
+  draw(g, "line", { x1: cx, y1: y(bar.high), x2: cx, y2: y(bar.low), stroke: ink });
+  if (ohlc) {
+    draw(g, "line", { x1: cx - half, y1: open, x2: cx, y2: open, stroke: ink });
+    draw(g, "line", { x1: cx, y1: close, x2: cx + half, y2: close, stroke: ink });
+  } else {
+    const top = min(open, close);
+    draw(g, "rect", {
+      x: cx - half,
+      y: top,
+      width: half * 2,
+      height: max(1, abs(close - open)),
+      fill: bar.close > bar.open ? "var(--viz-up-soft)" : ink,
+      stroke: ink,
+    });
+  }
+};
+
 const xBounds = (spec: PlotSpec, keys: Point["key"][], zoomed: boolean, numericX: boolean) => {
   if (!numericX) return [0, 1] as const;
   const toX = (v: number) => (timed(spec) ? (parseTimeValue(v) ?? v) : v);
@@ -630,6 +728,46 @@ const xBounds = (spec: PlotSpec, keys: Point["key"][], zoomed: boolean, numericX
           : [],
       );
   return [min(num(keys[0]), ...refs), max(num(keys.at(-1)), ...refs)] as const;
+};
+
+const xMapper = (
+  spec: PlotSpec,
+  keys: Point["key"][],
+  box: Box,
+  flipped: boolean,
+  padded: boolean,
+  zoomed: boolean,
+) => {
+  const { left, right, top, bottom } = box;
+  const span = flipped ? bottom - top : right - left;
+  const trading = spec.xScale === "tradingTime";
+  const logX = spec.xScale === "log";
+  const numericX = !flipped && !trading && keys.every(isNum);
+  const [xMin, xMax] = xBounds(spec, keys, zoomed, numericX);
+  const slots = new Map(keys.map((key, i) => [key, i]));
+  const coordX = (v: number) => (logX ? Math.log(v) : v);
+  const loX = numericX ? coordX(xMin) : xMin;
+  const hiX = numericX ? coordX(xMax) : xMax;
+  const spacing =
+    keys.length > 1
+      ? min(...keys.slice(1).map((k, i) => coordX(num(k)) - coordX(num(keys[i]))))
+      : hiX - loX;
+  const pad = padded ? spacing / 2 : 0;
+  return (key: Point["key"]) => {
+    if (numericX && isNum(key)) {
+      const ratio = hiX > loX ? (coordX(key) - loX + pad) / (hiX - loX + 2 * pad) : 0.5;
+      return left + ratio * span;
+    }
+    let slot = slots.get(key);
+    if (slot === undefined) {
+      const n = num(key);
+      if ((!trading || zoomed) && n < num(keys[0])) return left - 1;
+      if (zoomed && n > num(keys.at(-1))) return right + 1;
+      slot = trading ? keys.filter((k) => num(k) < n).length : keys.findIndex((k) => k > key);
+      if (slot < 1 && !trading) return right + 1;
+    }
+    return (flipped ? top : left) + ((slot + 0.5) / max(1, keys.length)) * span;
+  };
 };
 
 type Box = { left: number; right: number; top: number; bottom: number; height: number };
@@ -648,7 +786,6 @@ const renderInteractiveView = (
 ) => {
   const { left, right, top, bottom, height } = box;
   const series = groupSeries(points);
-  const slots = new Map(keys.map((key, i) => [key, i]));
   const { marks, yRight } = spec;
   const normalized = spec.normalize !== "none";
   const flipped = marks.some((m) => financialBar.test(m.type) && m.type.endsWith("X"));
@@ -656,32 +793,12 @@ const renderInteractiveView = (
   const dual = yRight || marks.some(isRight);
   const span = flipped ? bottom - top : right - left;
   const width = span / max(1, keys.length);
-  const trading = spec.xScale === "tradingTime";
-  const numericX = !flipped && !trading && keys.every(isNum);
-  const [xMin, xMax] = xBounds(spec, keys, zoomed, numericX);
   const padded =
-    trading ||
-    bars.length ||
-    extras.some((a) => a.macd.length || a.label === "Vol") ||
+    spec.xScale === "tradingTime" ||
+    bars.length > 0 ||
+    extras.some((a) => a.macd.length > 0 || a.label === "Vol") ||
     marks.some(isCandle);
-  const spacing =
-    keys.length > 1 ? min(...keys.slice(1).map((k, i) => num(k) - num(keys[i]))) : xMax - xMin;
-  const pad = padded ? spacing / 2 : 0;
-  const x = (key: Point["key"]) => {
-    if (numericX && isNum(key)) {
-      const ratio = xMax > xMin ? (key - xMin + pad) / (xMax - xMin + 2 * pad) : 0.5;
-      return left + ratio * span;
-    }
-    let slot = slots.get(key);
-    if (slot === undefined) {
-      const n = num(key);
-      if ((!trading || zoomed) && n < num(keys[0])) return left - 1;
-      if (zoomed && n > num(keys.at(-1))) return right + 1;
-      slot = trading ? keys.filter((k) => num(k) < n).length : keys.findIndex((k) => k > key);
-      if (slot < 1 && !trading) return right + 1;
-    }
-    return (flipped ? top : left) + ((slot + 0.5) / max(1, keys.length)) * span;
-  };
+  const x = xMapper(spec, keys, box, flipped, padded, zoomed);
   const panes = extras.filter((a) => a.pane >= 0);
   const overlays = extras.filter((a) => a.pane < 0);
   svg.replaceChildren();
@@ -736,10 +853,13 @@ const renderInteractiveView = (
     for (const p of points) {
       const { d, index, span } = p;
       const axisMarks = p.marks.filter((m) => isRight(m) === secondary);
-      if (axisMarks.some(isCandle)) domain.push(d.low ?? d.close!, d.high ?? d.close!);
+      if (axisMarks.some((m) => m.type === "heikinAshi") && p.ha) domain.push(p.ha.low, p.ha.high);
+      if (axisMarks.some((m) => m.type === "candlestick" || m.type === "ohlc"))
+        domain.push(d.low ?? d.close!, d.high ?? d.close!);
       if (axisMarks.some((m) => !isCandle(m))) {
         const yVal = directPrice(d);
         domain.push(span?.start ?? yVal, span?.end ?? yVal);
+        if (d.y2 !== undefined) domain.push(d.y2);
         if (!span && d.target !== undefined) domain.push(d.target, ...(d.ranges ?? []));
       }
       for (const a of overlays)
@@ -815,9 +935,12 @@ const renderInteractiveView = (
   for (const p of points) {
     const position = x(p.key);
     const m0 = p.marks[0];
-    const value = (isRight(m0) ? yRightScale : yLeft)(
-      p.span?.end ?? directPrice(p.d, Boolean(m0 && isCandle(m0))),
-    );
+    const focusVal =
+      p.span?.end ??
+      (m0?.type === "heikinAshi" && p.ha
+        ? p.ha.close
+        : directPrice(p.d, Boolean(m0 && isCandle(m0))));
+    const value = (isRight(m0) ? yRightScale : yLeft)(focusVal);
     p.x = flipped ? value : position;
     p.y = flipped ? position : value;
   }
@@ -928,6 +1051,7 @@ const renderInteractiveView = (
       if (!matches(m, data[0]!.d)) continue;
       const { group, color } = layer(m, data[0]!.seriesIndex);
       if (lines.test(type)) path(group, data, (p) => y(directPrice(p.d)), color, m);
+      if (type.endsWith("Band")) drawBand(group, data, y, color);
       for (const [j, p] of data.entries()) {
         const { d, x: cx, span } = p;
         const val = directPrice(d, isCandle(m));
@@ -1008,12 +1132,20 @@ const renderInteractiveView = (
           }
         }
         if (hasBar(d) && isCandle(m)) {
-          const open = y(d.open!);
-          const ink = direction(d.close! - d.open!);
-          const half = min(16, width * 0.3);
-          const g = draw(group, "g", id);
-          line(g, cx, y(d.high!), cx, y(d.low!), ink);
-          rect(g, cx - half, min(open, cy), cx + half, max(open, cy, min(open, cy) + 1), ink);
+          const bar =
+            type === "heikinAshi" && p.ha
+              ? p.ha
+              : { open: d.open!, high: d.high!, low: d.low!, close: d.close! };
+          drawCandle(
+            group,
+            id,
+            cx,
+            min(16, width * 0.3),
+            bar,
+            y,
+            direction(bar.close - bar.open),
+            type === "ohlc",
+          );
         }
       }
     }
@@ -1357,7 +1489,10 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
       line ||
       extras.length ||
       spec.marks.some(
-        (m) => isCandle(m) || financialBar.test(m.type) || /^(bar|dot|scatter)$/u.test(m.type),
+        (m) =>
+          isCandle(m) ||
+          financialBar.test(m.type) ||
+          /^(bar|dot|scatter|areaBand|confidenceBand)$/u.test(m.type),
       )
     ) {
       renderInteractiveView(

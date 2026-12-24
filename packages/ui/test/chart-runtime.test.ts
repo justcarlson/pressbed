@@ -1810,6 +1810,150 @@ describe("pb-chart deck runtime", () => {
         );
         stopWt();
         rootWt.remove();
+
+        const logXSpec: PlotSpec = {
+          id: "log-x-redraw",
+          title: "Log X redraw",
+          interactive: true,
+          xScale: "log",
+          marks: [{ type: "line" }],
+          data: [
+            { id: "a", label: "1", x: 1, y: 10 },
+            { id: "b", label: "10", x: 10, y: 20 },
+            { id: "c", label: "100", x: 100, y: 40 },
+          ],
+        };
+        const rootLx = mount(renderPlotFigure(logXSpec));
+        const stopLx = initPbCharts(rootLx);
+        buttonByText(q(rootLx, "[data-pb-toolbar]"), "Log").click();
+        const lxCoords = (q(rootLx, '[data-mark="line"] path').getAttribute("d") ?? "")
+          .replace(/^M/u, "")
+          .split("L")
+          .map((pair) => Number(pair.split(",")[0]));
+        assert.lengthOf(lxCoords, 3);
+        const midRatio = (lxCoords[1]! - lxCoords[0]!) / (lxCoords[2]! - lxCoords[0]!);
+        assert.approximately(midRatio, 0.5, 0.02);
+        stopLx();
+        rootLx.remove();
+
+        const bandSpec: PlotSpec = {
+          id: "band-redraw",
+          title: "Line with confidenceBand",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "confidenceBand" }, { type: "line" }],
+          data: [
+            { id: "b0", label: "Jan", x: "2026-01-01", y: 120, y2: 80 },
+            { id: "b1", label: "Feb", x: "2026-02-01", y: 130, y2: 90 },
+            { id: "b2", label: "Mar", x: "2026-03-01", y: 150, y2: 110 },
+            { id: "b3", label: "Apr", x: "2026-04-01", y: 160, y2: 120 },
+          ],
+        };
+        const rootBand = mount(renderPlotFigure(bandSpec));
+        const stopBand = initPbCharts(rootBand);
+        buttonByText(q(rootBand, "[data-pb-toolbar]"), "Log").click();
+        assert.isNotNull(rootBand.querySelector('[data-mark="confidenceBand"] path'));
+        stopBand();
+        rootBand.remove();
+
+        const ohlcSpec: PlotSpec = {
+          id: "ohlc-redraw",
+          title: "OHLC ticks redraw",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "ohlc" }],
+          data: [
+            {
+              id: "o0",
+              label: "D1",
+              x: "2026-01-01",
+              y: 100,
+              open: 95,
+              high: 110,
+              low: 90,
+              close: 100,
+            },
+            {
+              id: "o1",
+              label: "D2",
+              x: "2026-02-01",
+              y: 115,
+              open: 100,
+              high: 120,
+              low: 98,
+              close: 115,
+            },
+            {
+              id: "o2",
+              label: "D3",
+              x: "2026-03-01",
+              y: 110,
+              open: 115,
+              high: 125,
+              low: 105,
+              close: 110,
+            },
+          ],
+        };
+        const rootOhlc = mount(renderPlotFigure(ohlcSpec));
+        const stopOhlc = initPbCharts(rootOhlc);
+        buttonByText(q(rootOhlc, "[data-pb-toolbar]"), "Log").click();
+        assert.isNull(rootOhlc.querySelector('[data-mark="ohlc"] rect'));
+        assert.strictEqual(qAll(rootOhlc, '[data-mark="ohlc"] line').length, 9);
+        stopOhlc();
+        rootOhlc.remove();
+
+        const haSpec: PlotSpec = {
+          id: "ha-redraw",
+          title: "Heikin-Ashi redraw",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "heikinAshi" }],
+          data: [
+            {
+              id: "h0",
+              label: "D1",
+              x: "2026-01-01",
+              y: 110,
+              open: 100,
+              high: 120,
+              low: 90,
+              close: 110,
+            },
+            {
+              id: "h1",
+              label: "D2",
+              x: "2026-02-01",
+              y: 130,
+              open: 110,
+              high: 140,
+              low: 100,
+              close: 130,
+            },
+            {
+              id: "h2",
+              label: "D3",
+              x: "2026-03-01",
+              y: 125,
+              open: 130,
+              high: 135,
+              low: 115,
+              close: 125,
+            },
+          ],
+        };
+        const rootHa = mount(renderPlotFigure(haSpec));
+        const stopHa = initPbCharts(rootHa);
+        const rawCloseBody = qAll<SVGRectElement>(rootHa, '[data-mark="heikinAshi"] rect')[0]!;
+        const initialY = Number(rawCloseBody.getAttribute("y"));
+        buttonByText(q(rootHa, "[data-pb-toolbar]"), "1M").click();
+        const redrawnHaRects = qAll<SVGRectElement>(rootHa, '[data-mark="heikinAshi"] rect');
+        assert.isAbove(redrawnHaRects.length, 0);
+        // HA bar 2 has open=(105+105)/2=105, close=(110+140+100+130)/4=120 (positive -> soft up fill).
+        assert.strictEqual(redrawnHaRects[0]!.getAttribute("fill"), "var(--viz-up-soft)");
+        assert.isAbove(initialY, 0);
+        stopHa();
+        rootHa.remove();
       }),
   );
 });

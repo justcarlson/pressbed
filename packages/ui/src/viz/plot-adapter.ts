@@ -1414,13 +1414,20 @@ const renderPlotPoster = (
 
 const hudMarkup = (spec: PlotSpec) => {
   const timed = spec.xScale === "time" || spec.xScale === "tradingTime";
+  const horizontal = spec.marks.some(horizontalMark);
   const step0 = spec.steps?.[0];
-  const visibleMarks = step0?.marks
-    ? spec.marks.filter((_, i) => step0.marks!.includes(i))
-    : spec.marks;
+  const hasSteps = Boolean(spec.steps?.length);
+  const markVisibleAtStep1 = (m: PlotMark, index: number) => {
+    if (!hasSteps) return true;
+    const stepFromList = spec.steps!.findIndex((s) => s.marks?.includes(index));
+    const step = m.step ?? (stepFromList >= 0 ? stepFromList + 1 : 0);
+    return step <= 1;
+  };
+  const visibleMarks = spec.marks.filter(markVisibleAtStep1);
   const activeMarks = visibleMarks.length ? visibleMarks : spec.marks;
-  const allMarksScoped = activeMarks.length > 0 && activeMarks.every((m) => m.series !== undefined);
-  const visibleSeries = allMarksScoped ? new Set(activeMarks.map((m) => m.series!)) : undefined;
+  const dataMarks = activeMarks.filter((m) => !reference(m) && m.type !== "event");
+  const allMarksScoped = dataMarks.length > 0 && dataMarks.every((m) => m.series !== undefined);
+  const visibleSeries = allMarksScoped ? new Set(dataMarks.map((m) => m.series!)) : undefined;
   const stepSlice =
     step0?.datumCount !== undefined ? spec.data.slice(0, Math.max(0, step0.datumCount)) : spec.data;
   const pool = visibleSeries
@@ -1444,7 +1451,7 @@ const hudMarkup = (spec: PlotSpec) => {
       ? [...sameSeries].sort(
           (a, b) => (parseTimeValue(a.x ?? "") ?? 0) - (parseTimeValue(b.x ?? "") ?? 0),
         )
-      : sameSeries.every((d) => typeof d.x === "number")
+      : !horizontal && sameSeries.every((d) => typeof d.x === "number")
         ? [...sameSeries].sort((a, b) => Number(a.x) - Number(b.x))
         : sameSeries;
     for (const d of ordered) {

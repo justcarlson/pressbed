@@ -516,12 +516,10 @@ const extent = ({ m, samples }: Layer) => {
 const frameSupportedMarks = new Set<string>([
   "line",
   "sparkline",
-  "area",
   "bar",
   "dot",
   "scatter",
   "candlestick",
-  "volume",
   "sma",
   "ema",
   "vwap",
@@ -539,8 +537,22 @@ const frameSupportedMarks = new Set<string>([
 export const financeIssue = (spec: PlotSpec) => {
   if (spec.facet?.fx || spec.facet?.fy)
     return "Facets are not supported with finance marks, sub-panes, or finance layouts.";
-  if (spec.frames?.length && spec.marks.some((m) => !frameSupportedMarks.has(m.type)))
-    return "Frame playback is not supported for this mark type.";
+  if (spec.frames?.length) {
+    if (spec.xScale === "log") return "Frame playback does not support logarithmic X scales.";
+    if (spec.marks.some((m) => !frameSupportedMarks.has(m.type)) || spec.marks.every(rule))
+      return "Frame playback is not supported for this mark type.";
+    const frameRows = spec.frames.flatMap((f) => f.data);
+    if (
+      spec.marks.some((m) => m.type === "bar" || m.type === "variance" || m.type === "waterfall") &&
+      spec.frames.some((f) => new Set(f.data.map((d) => d.series)).size > 1)
+    )
+      return "Frame playback for bar, variance, and waterfall marks supports a single series.";
+    if (
+      spec.marks.some((m) => m.type === "dot" || m.type === "scatter") &&
+      frameRows.some((d) => d.size !== undefined)
+    )
+      return "Frame playback does not support size-encoded scatter or dot marks.";
+  }
   for (const m of spec.marks) {
     const problem = requiredFields(m, spec.data);
     if (problem) return problem;

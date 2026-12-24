@@ -90446,12 +90446,10 @@ var extent3 = ({ m, samples }) => {
 var frameSupportedMarks = /* @__PURE__ */ new Set([
   "line",
   "sparkline",
-  "area",
   "bar",
   "dot",
   "scatter",
   "candlestick",
-  "volume",
   "sma",
   "ema",
   "vwap",
@@ -90468,8 +90466,16 @@ var frameSupportedMarks = /* @__PURE__ */ new Set([
 var financeIssue = (spec2) => {
   if (spec2.facet?.fx || spec2.facet?.fy)
     return "Facets are not supported with finance marks, sub-panes, or finance layouts.";
-  if (spec2.frames?.length && spec2.marks.some((m) => !frameSupportedMarks.has(m.type)))
-    return "Frame playback is not supported for this mark type.";
+  if (spec2.frames?.length) {
+    if (spec2.xScale === "log") return "Frame playback does not support logarithmic X scales.";
+    if (spec2.marks.some((m) => !frameSupportedMarks.has(m.type)) || spec2.marks.every(rule2))
+      return "Frame playback is not supported for this mark type.";
+    const frameRows = spec2.frames.flatMap((f) => f.data);
+    if (spec2.marks.some((m) => m.type === "bar" || m.type === "variance" || m.type === "waterfall") && spec2.frames.some((f) => new Set(f.data.map((d) => d.series)).size > 1))
+      return "Frame playback for bar, variance, and waterfall marks supports a single series.";
+    if (spec2.marks.some((m) => m.type === "dot" || m.type === "scatter") && frameRows.some((d) => d.size !== void 0))
+      return "Frame playback does not support size-encoded scatter or dot marks.";
+  }
   for (const m of spec2.marks) {
     const problem = requiredFields(m, spec2.data);
     if (problem) return problem;
@@ -92541,11 +92547,20 @@ var renderPlotPoster = (spec2, id3, motion) => {
 };
 var hudMarkup = (spec2) => {
   const timed3 = spec2.xScale === "time" || spec2.xScale === "tradingTime";
+  const horizontal2 = spec2.marks.some(horizontalMark);
   const step0 = spec2.steps?.[0];
-  const visibleMarks = step0?.marks ? spec2.marks.filter((_, i) => step0.marks.includes(i)) : spec2.marks;
+  const hasSteps = Boolean(spec2.steps?.length);
+  const markVisibleAtStep1 = (m, index3) => {
+    if (!hasSteps) return true;
+    const stepFromList = spec2.steps.findIndex((s2) => s2.marks?.includes(index3));
+    const step3 = m.step ?? (stepFromList >= 0 ? stepFromList + 1 : 0);
+    return step3 <= 1;
+  };
+  const visibleMarks = spec2.marks.filter(markVisibleAtStep1);
   const activeMarks = visibleMarks.length ? visibleMarks : spec2.marks;
-  const allMarksScoped = activeMarks.length > 0 && activeMarks.every((m) => m.series !== void 0);
-  const visibleSeries = allMarksScoped ? new Set(activeMarks.map((m) => m.series)) : void 0;
+  const dataMarks = activeMarks.filter((m) => !reference2(m) && m.type !== "event");
+  const allMarksScoped = dataMarks.length > 0 && dataMarks.every((m) => m.series !== void 0);
+  const visibleSeries = allMarksScoped ? new Set(dataMarks.map((m) => m.series)) : void 0;
   const stepSlice = step0?.datumCount !== void 0 ? spec2.data.slice(0, Math.max(0, step0.datumCount)) : spec2.data;
   const pool = visibleSeries ? stepSlice.filter((d) => d.series !== void 0 && visibleSeries.has(d.series)) : stepSlice;
   const last2 = timed3 ? pool.reduce(
@@ -92559,7 +92574,7 @@ var hudMarkup = (spec2) => {
     const sameSeries = spec2.data.filter((d) => d.series === last2.series);
     const ordered = timed3 ? [...sameSeries].sort(
       (a2, b) => (parseTimeValue(a2.x ?? "") ?? 0) - (parseTimeValue(b.x ?? "") ?? 0)
-    ) : sameSeries.every((d) => typeof d.x === "number") ? [...sameSeries].sort((a2, b) => Number(a2.x) - Number(b.x)) : sameSeries;
+    ) : !horizontal2 && sameSeries.every((d) => typeof d.x === "number") ? [...sameSeries].sort((a2, b) => Number(a2.x) - Number(b.x)) : sameSeries;
     for (const d of ordered) {
       const v = d.close ?? d.y;
       if (Number.isFinite(v) && v !== 0) return v;

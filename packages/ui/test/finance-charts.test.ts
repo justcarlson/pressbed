@@ -1646,7 +1646,7 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
         assert.include(prefixHud, "2026-01-01");
         assert.notInclude(prefixHud, "2026-02-01");
 
-        for (const unsupported of ["event", "heikinAshi", "ohlc"] as const) {
+        for (const unsupported of ["event", "heikinAshi", "ohlc", "area", "volume"] as const) {
           const bad = validatePlotSpecJson(
             JSON.stringify({
               id: `bad-frame-${unsupported}`,
@@ -1662,6 +1662,141 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
           );
           assert.isFalse(bad.ok, unsupported);
         }
+
+        const horizNormHtml = yield* renderFinanceFigure({
+          id: "horiz-norm",
+          title: "Horizontal normalized",
+          interactive: true,
+          normalize: "percentChange",
+          data: [
+            { id: "a", label: "Base", x: 2, y: 100 },
+            { id: "b", label: "YoY", x: 1, y: 150 },
+            { id: "c", label: "Now", x: 3, y: 120 },
+          ],
+          marks: [{ type: "barX" }],
+        });
+        assert.include(
+          parseHTML(horizNormHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "+20.00%",
+        );
+
+        const refStepHtml = yield* renderFinanceFigure({
+          id: "ref-step",
+          title: "Step with ruleY",
+          interactive: true,
+          xScale: "time",
+          marks: [
+            { type: "line", series: "Actual" },
+            { type: "line", series: "Forecast" },
+            { type: "ruleY", value: 25, label: "Goal" },
+          ],
+          data: [
+            { id: "a1", label: "Jan", x: "2026-01-01", y: 10, series: "Actual" },
+            { id: "f1", label: "Jan", x: "2026-01-01", y: 100, series: "Forecast" },
+          ],
+          steps: [
+            { marks: [0, 2], datumCount: 2 },
+            { marks: [0, 1, 2], datumCount: 2 },
+          ],
+        });
+        assert.notInclude(
+          parseHTML(refStepHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "Forecast",
+        );
+
+        const explicitStepHtml = yield* renderFinanceFigure({
+          id: "explicit-step",
+          title: "Explicit mark step",
+          interactive: true,
+          xScale: "time",
+          marks: [
+            { type: "line", series: "Actual", step: 1 },
+            { type: "line", series: "Forecast", step: 2 },
+          ],
+          data: [
+            { id: "a1", label: "Jan", x: "2026-01-01", y: 10, series: "Actual" },
+            { id: "f1", label: "Jan", x: "2026-01-01", y: 100, series: "Forecast" },
+          ],
+          steps: [{ datumCount: 2 }, { datumCount: 2 }],
+        });
+        assert.notInclude(
+          parseHTML(explicitStepHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "Forecast",
+        );
+
+        const badGroupedBarFrames = validatePlotSpecJson(
+          JSON.stringify({
+            id: "bad-bar-frames",
+            title: "Grouped bars",
+            interactive: true,
+            data: [],
+            marks: [{ type: "bar" }],
+            frames: [
+              {
+                id: "f1",
+                label: "F1",
+                data: [
+                  { id: "a", label: "Jan", x: "Jan", y: 20, series: "Actual" },
+                  { id: "b", label: "Jan", x: "Jan", y: 50, series: "Budget" },
+                ],
+              },
+              {
+                id: "f2",
+                label: "F2",
+                data: [
+                  { id: "a", label: "Jan", x: "Jan", y: 30, series: "Actual" },
+                  { id: "b", label: "Jan", x: "Jan", y: 60, series: "Budget" },
+                ],
+              },
+            ],
+          }),
+        );
+        assert.isFalse(badGroupedBarFrames.ok);
+
+        const badLogXFrames = validatePlotSpecJson(
+          JSON.stringify({
+            id: "bad-logx-frames",
+            title: "Log X frames",
+            interactive: true,
+            xScale: "log",
+            data: [],
+            marks: [{ type: "line" }],
+            frames: [
+              {
+                id: "f1",
+                label: "F1",
+                data: [
+                  { id: "a", label: "1", x: 1, y: 10 },
+                  { id: "b", label: "10", x: 10, y: 20 },
+                ],
+              },
+              {
+                id: "f2",
+                label: "F2",
+                data: [
+                  { id: "a", label: "1", x: 1, y: 20 },
+                  { id: "b", label: "10", x: 10, y: 40 },
+                ],
+              },
+            ],
+          }),
+        );
+        assert.isFalse(badLogXFrames.ok);
+
+        const badWeightedScatterFrames = validatePlotSpecJson(
+          JSON.stringify({
+            id: "bad-scatter-frames",
+            title: "Weighted scatter frames",
+            interactive: true,
+            data: [],
+            marks: [{ type: "scatter" }],
+            frames: [
+              { id: "f1", label: "F1", data: [{ id: "a", label: "A", x: 1, y: 10, size: 16 }] },
+              { id: "f2", label: "F2", data: [{ id: "a", label: "A", x: 1, y: 20, size: 64 }] },
+            ],
+          }),
+        );
+        assert.isFalse(badWeightedScatterFrames.ok);
       }),
   );
 });

@@ -1152,6 +1152,108 @@ describe("pb-chart deck runtime", () => {
         assert.strictEqual(qAll(rootNd, '[data-mark="ruleY"] line').length, 1);
         stopNd();
         rootNd.remove();
+
+        const sharedOrderBarX: PlotSpec = {
+          id: "shared-order-barx",
+          title: "Shared category order",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [{ type: "barX" }],
+          data: [
+            { id: "a1", label: "Base", x: 2, y: 100, series: "Actual" },
+            { id: "a2", label: "YoY", x: 1, y: 130, series: "Actual" },
+            { id: "a3", label: "Now", x: 3, y: 110, series: "Actual" },
+            { id: "f2", label: "YoY", x: 1, y: 150, series: "Forecast" },
+            { id: "f1", label: "Base", x: 2, y: 100, series: "Forecast" },
+            { id: "f3", label: "Now", x: 3, y: 120, series: "Forecast" },
+          ],
+        };
+        const rootBx = mount(renderPlotFigure(sharedOrderBarX));
+        const stopBx = initPbCharts(rootBx);
+        const bxHud = q<HTMLElement>(rootBx, "[data-pb-hud]").textContent ?? "";
+        assert.include(bxHud, "Forecast +20.00%");
+        assert.notInclude(bxHud, "−20.00%");
+        stopBx();
+        rootBx.remove();
+
+        const frameLinearRef: PlotSpec = {
+          id: "frame-linear-ref",
+          title: "Linear xDomain and rules",
+          interactive: true,
+          xDomain: [0, 50],
+          marks: [
+            { type: "line" },
+            { type: "ruleX", value: 40, label: "Due" },
+            { type: "ruleY", value: 50, label: "Goal" },
+          ],
+          data: [
+            { id: "a", label: "Q1", x: 10, y: 100 },
+            { id: "b", label: "Q2", x: 20, y: 300 },
+          ],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10 },
+                { id: "b", label: "Q2", x: 20, y: 30 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10 },
+                { id: "b", label: "Q2", x: 20, y: 30 },
+              ],
+            },
+          ],
+        };
+        const rootFl = mount(renderPlotFigure(frameLinearRef));
+        const stopFl = initPbCharts(rootFl);
+        assert.include(q<HTMLElement>(rootFl, "[data-pb-hud]").textContent ?? "", "30");
+        assert.notInclude(q<HTMLElement>(rootFl, "[data-pb-hud]").textContent ?? "", "300");
+        const scrubFl = q<HTMLInputElement>(rootFl, "input[data-pb-scrubber]");
+        scrubFl.value = "1";
+        scrubFl.dispatchEvent(new Event("input", { bubbles: true }));
+        const flText = q<SVGSVGElement>(rootFl, "svg.pb-plot").textContent ?? "";
+        assert.include(flText, "Due");
+        assert.include(flText, "Goal");
+        stopFl();
+        rootFl.remove();
+
+        const barWithClose: PlotSpec = {
+          id: "bar-with-close",
+          title: "Bar uses y not close",
+          interactive: true,
+          marks: [{ type: "bar" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10, open: 10, low: 10, high: 30, close: 30 },
+                { id: "b", label: "Q2", x: 20, y: 30, open: 10, low: 10, high: 30, close: 10 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10, open: 10, low: 10, high: 30, close: 30 },
+                { id: "b", label: "Q2", x: 20, y: 30, open: 10, low: 10, high: 30, close: 10 },
+              ],
+            },
+          ],
+        };
+        const rootBc = mount(renderPlotFigure(barWithClose));
+        const stopBc = initPbCharts(rootBc);
+        const bcHud = q<HTMLElement>(rootBc, "[data-pb-hud]").textContent ?? "";
+        assert.include(bcHud, "30");
+        assert.notInclude(bcHud, "$");
+        stopBc();
+        rootBc.remove();
       }),
   );
 });

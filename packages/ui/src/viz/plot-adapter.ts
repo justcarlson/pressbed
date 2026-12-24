@@ -1415,21 +1415,25 @@ const renderPlotPoster = (
 const hudMarkup = (spec: PlotSpec) => {
   const timed = spec.xScale === "time" || spec.xScale === "tradingTime";
   const horizontal = spec.marks.some(horizontalMark);
-  const step0 = spec.steps?.[0];
-  const hasSteps = Boolean(spec.steps?.length);
+  const steps = spec.steps ?? [];
+  const step0 = steps[0];
+  const hasSteps =
+    steps.length > 0 ||
+    spec.marks.some((m) => m.step !== undefined) ||
+    (spec.subPanes?.some((p) => p.step !== undefined) ?? false);
   const markVisibleAtStep1 = (m: PlotMark, index: number) => {
     if (!hasSteps) return true;
-    const stepFromList = spec.steps!.findIndex((s) => s.marks?.includes(index));
+    const stepFromList = steps.findIndex((s) => s.marks?.includes(index));
     const step = m.step ?? (stepFromList >= 0 ? stepFromList + 1 : 0);
     return step <= 1;
   };
-  const visibleMarks = spec.marks.filter(markVisibleAtStep1);
-  const activeMarks = visibleMarks.length ? visibleMarks : spec.marks;
+  const activeMarks = spec.marks.filter(markVisibleAtStep1);
   const dataMarks = activeMarks.filter((m) => !reference(m) && m.type !== "event");
+  if (hasSteps && dataMarks.length === 0) return "<div data-pb-hud></div>";
   const allMarksScoped = dataMarks.length > 0 && dataMarks.every((m) => m.series !== undefined);
   const visibleSeries = allMarksScoped ? new Set(dataMarks.map((m) => m.series!)) : undefined;
-  const stepSlice =
-    step0?.datumCount !== undefined ? spec.data.slice(0, Math.max(0, step0.datumCount)) : spec.data;
+  const staged = steps.some((s) => s.datumCount !== undefined);
+  const stepSlice = staged ? spec.data.slice(0, Math.max(0, step0?.datumCount ?? 0)) : spec.data;
   const pool = visibleSeries
     ? stepSlice.filter((d) => d.series !== undefined && visibleSeries.has(d.series))
     : stepSlice;
@@ -1447,15 +1451,35 @@ const hudMarkup = (spec: PlotSpec) => {
   const seriesBase = (() => {
     if (normalizeMode === "none") return undefined;
     const sameSeries = spec.data.filter((d) => d.series === last.series);
-    const ordered = timed
-      ? [...sameSeries].sort(
-          (a, b) => (parseTimeValue(a.x ?? "") ?? 0) - (parseTimeValue(b.x ?? "") ?? 0),
-        )
-      : !horizontal && sameSeries.every((d) => typeof d.x === "number")
-        ? [...sameSeries].sort((a, b) => Number(a.x) - Number(b.x))
-        : sameSeries;
+    let ordered: PlotDatum[];
+    if (timed) {
+      ordered = [...sameSeries].sort(
+        (a, b) => (parseTimeValue(a.x ?? "") ?? 0) - (parseTimeValue(b.x ?? "") ?? 0),
+      );
+    } else if (!horizontal && spec.data.every((d) => typeof d.x === "number")) {
+      ordered = [...sameSeries].sort((a, b) => Number(a.x) - Number(b.x));
+    } else {
+      const order = new Map<string, number>();
+      for (const d of spec.data) {
+        const k = String(d.x ?? d.label);
+        if (!order.has(k)) order.set(k, order.size);
+      }
+      ordered = [...sameSeries].sort(
+        (a, b) => order.get(String(a.x ?? a.label))! - order.get(String(b.x ?? b.label))!,
+      );
+    }
+    const useClose = activeMarks.some(
+      (m) =>
+        m.type === "candlestick" ||
+        m.type === "ohlc" ||
+        m.type === "heikinAshi" ||
+        m.type === "sma" ||
+        m.type === "ema" ||
+        m.type === "vwap" ||
+        m.type === "bollinger",
+    );
     for (const d of ordered) {
-      const v = d.close ?? d.y;
+      const v = useClose ? (d.close ?? d.y) : d.y;
       if (Number.isFinite(v) && v !== 0) return v;
     }
     return undefined;
@@ -1531,8 +1555,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     spec.syncGroup ??
     (typeof spec.interactive === "object" ? spec.interactive.syncGroup : undefined);
   const motion = chartAnimation(spec.animate);
-  const initial =
-    !spec.data.length && spec.frames?.[0] ? { ...spec, data: spec.frames[0].data } : spec;
+  const initial = spec.frames?.[0] ? { ...spec, data: spec.frames[0].data } : spec;
   const { poster, legend, note } = isFinancePlot(spec)
     ? renderFinancePlot(initial, id, motion, interactive)
     : renderPlotPoster(initial, id, motion);

@@ -1797,6 +1797,60 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
           }),
         );
         assert.isFalse(badWeightedScatterFrames.ok);
+
+        const emptyStepHud = yield* renderFinanceFigure({
+          id: "empty-step-hud",
+          title: "Target then forecast",
+          interactive: true,
+          marks: [
+            { type: "ruleY", value: 25, label: "Goal" },
+            { type: "line", series: "Forecast", step: 2 },
+          ],
+          data: [{ id: "a", label: "Now", x: 1, y: 120, series: "Forecast" }],
+          steps: [{ marks: [0] }, { marks: [0, 1] }],
+        });
+        assert.strictEqual(
+          parseHTML(emptyStepHud).document.querySelector("[data-pb-hud]")?.textContent,
+          "",
+        );
+
+        const markOnlyStepHud = yield* renderFinanceFigure({
+          id: "mark-only-step",
+          title: "Explicit mark step without steps array",
+          interactive: true,
+          marks: [
+            { type: "line", series: "Actual", step: 1 },
+            { type: "line", series: "Forecast", step: 2 },
+          ],
+          data: [
+            { id: "a", label: "Jan", x: 1, y: 40, series: "Actual" },
+            { id: "f", label: "Jan", x: 1, y: 400, series: "Forecast" },
+          ],
+        });
+        const markOnlyText =
+          parseHTML(markOnlyStepHud).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.include(markOnlyText, "Actual");
+        assert.notInclude(markOnlyText, "Forecast");
+
+        const groupedBarX = yield* renderFinanceFigure({
+          id: "grouped-barx-norm",
+          title: "Grouped barX shared order",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [{ type: "barX" }],
+          data: [
+            { id: "a1", label: "Base", x: 2, y: 100, series: "Actual" },
+            { id: "a2", label: "YoY", x: 1, y: 130, series: "Actual" },
+            { id: "a3", label: "Now", x: 3, y: 110, series: "Actual" },
+            { id: "f2", label: "YoY", x: 1, y: 150, series: "Forecast" },
+            { id: "f1", label: "Base", x: 2, y: 100, series: "Forecast" },
+            { id: "f3", label: "Now", x: 3, y: 120, series: "Forecast" },
+          ],
+        });
+        assert.include(
+          parseHTML(groupedBarX).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "+20.00%",
+        );
       }),
   );
 });

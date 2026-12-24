@@ -309,12 +309,15 @@ type Point = {
   span?: WaterfallSpan | undefined;
 };
 const percent = { kind: "percentChange" } as const;
-const price = (d: PlotDatum) => d.close ?? d.p50 ?? d.median ?? d.y;
 const lines = /^(line|sparkline|area|step)$/u;
 const candles = /^(candlestick|ohlc|heikinAshi)$/u;
 const financialBar = /^(waterfall|variance|bullet)X?$/u;
 const reference = /^(rule|band)[XY]$/u;
 const derived = /^(sma|ema|vwap|bollinger|volume|drawdown|rsi|macd)$/u;
+const usesClose = (spec: PlotSpec) =>
+  spec.marks.some((m) => candles.test(m.type) || derived.test(m.type));
+const price = (d: PlotDatum, spec?: PlotSpec) =>
+  spec && !usesClose(spec) ? (d.p50 ?? d.median ?? d.y) : (d.close ?? d.p50 ?? d.median ?? d.y);
 const matches = (m: PlotMark, d: PlotDatum) => m.series === undefined || m.series === d.series;
 const isRight = (m?: PlotMark) => m?.axis === "right";
 const layerName = (spec: PlotSpec, m: PlotMark, pane: number, index: number) =>
@@ -367,16 +370,21 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
         : 0,
       ts,
       key: ts ?? d.x ?? d.label,
-      value: price(d),
+      value: price(d, spec),
       x: at("x", "width"),
       y: at("y", "height"),
       layer: hit?.closest<SVGElement>("[data-pb-layer]")?.dataset.pbLayer ?? d.series ?? "",
     };
   });
   const flipped = spec.marks.some((m) => !reference.test(m.type) && m.type.endsWith("X"));
-  return !flipped && data.every((p) => typeof p.key === "number")
-    ? data.sort((a, b) => Number(a.key) - Number(b.key))
-    : data;
+  if (!flipped && data.every((p) => typeof p.key === "number"))
+    return data.sort((a, b) => Number(a.key) - Number(b.key));
+  const order = new Map<string, number>();
+  for (const p of data) {
+    const k = String(p.key);
+    if (!order.has(k)) order.set(k, order.size);
+  }
+  return data.sort((a, b) => order.get(String(a.key))! - order.get(String(b.key))!);
 };
 
 const groupSeries = (points: Point[]) => {
@@ -401,7 +409,7 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
   if (spec.marks.some((m) => m.showVolume) && !panes.some((m) => m.type === "volume"))
     panes.push({ type: "volume" });
   for (const group of groupSeries(points)) {
-    const raw = group.map((p) => price(p.d));
+    const raw = group.map((p) => price(p.d, spec));
     const base = raw.find((v) => Number.isFinite(v) && v !== 0);
     const spans = spec.marks.some((m) => m.type.startsWith("waterfall") && matches(m, group[0]!.d))
       ? computeWaterfallSpans(group.map((p) => p.d))
@@ -416,7 +424,7 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
         }
         p.d = d;
       }
-      p.value = price(p.d);
+      p.value = price(p.d, spec);
       p.prev = group[i - 1]?.d.close;
       p.span = spans?.[i];
     });
@@ -602,6 +610,7 @@ const renderInteractiveView = (
   log: boolean,
   axisFormat: AxisFormat,
   sameNorm = true,
+  zoomed = false,
 ) => {
   const { left, right, top, bottom, height } = box;
   const series = groupSeries(points);
@@ -620,7 +629,13 @@ const renderInteractiveView = (
     keys.length === 1
       ? width / 2
       : 0;
+  const xMin = !zoomed && spec.xDomain ? spec.xDomain[0] : Number(keys[0]);
+  const xMax = !zoomed && spec.xDomain ? spec.xDomain[1] : Number(keys.at(-1));
   const x = (key: Point["key"]) => {
+    if (typeof key === "number" && spec.xScale !== "tradingTime" && !flipped) {
+      const ratio = (key - xMin) / (xMax - xMin || 1);
+      return left + gap + ratio * (span - 2 * gap);
+    }
     const start = Number(keys[0]);
     let slot = slots.get(key);
     // A rule or band can fall between two observed trading dates.
@@ -631,10 +646,7 @@ const renderInteractiveView = (
       const prev = Number(keys[next - 1]);
       slot = next - 1 + (Number(key) - prev) / (Number(keys[next]) - prev);
     }
-    const ratio =
-      typeof key === "number" && spec.xScale !== "tradingTime" && !flipped
-        ? (key - start) / (Number(keys.at(-1)) - start || 1)
-        : slot / (keys.length - 1 || 1);
+    const ratio = slot / (keys.length - 1 || 1);
     return (flipped ? top : left) + gap + ratio * (span - 2 * gap);
   };
   const panes = extras.filter((a) => a.pane >= 0);
@@ -687,10 +699,14 @@ const renderInteractiveView = (
     const logarithmic = secondary ? !normalized && yRight?.scale === "log" : log;
     const scale = (v: number) => (logarithmic ? Math.log(v) : v);
     const domain: number[] = [];
+    const hasCandleAxis = marks.some((m) => candles.test(m.type) && isRight(m) === secondary);
     for (const p of points) {
       const { d, index, value, span } = p;
       if (p.marks.some((m) => isRight(m) === secondary)) {
-        domain.push(span?.start ?? d.low ?? value, span?.end ?? d.high ?? value);
+        domain.push(
+          span?.start ?? (hasCandleAxis ? d.low : undefined) ?? value,
+          span?.end ?? (hasCandleAxis ? d.high : undefined) ?? value,
+        );
         if (!span && d.target !== undefined) domain.push(d.target, ...(d.ranges ?? []));
       }
       for (const a of overlays)
@@ -701,15 +717,27 @@ const renderInteractiveView = (
           if (macd) domain.push(0, macd.signal ?? 0, macd.histogram ?? 0);
         }
     }
-    if (spec.frames && !bars.length && !dual && !normalized) {
-      for (const f of spec.frames) for (const d of f.data) domain.push(price(d));
+    for (const m of marks) {
+      if (
+        reference.test(m.type) &&
+        m.type.endsWith(flipped ? "X" : "Y") &&
+        isRight(m) === secondary
+      )
+        domain.push(...(m.range ?? (m.value !== undefined ? [m.value] : [])));
     }
-    if (bars.some((m) => isRight(m) === secondary)) domain.push(0);
+    if (spec.frames && !bars.length && !dual && !normalized) {
+      for (const f of spec.frames) for (const d of f.data) domain.push(price(d, spec));
+    }
+    const zeroBar = bars.some((m) => isRight(m) === secondary);
+    if (zeroBar) domain.push(0);
     const limits = secondary ? yRight?.domain : spec.yDomain;
     const numbers = domain.filter((n) => !logarithmic || n > 0).map(scale);
     const [low, high] =
       sameNorm && limits && (!logarithmic || limits[0] > 0)
-        ? [scale(limits[0]), scale(limits[1])]
+        ? [
+            scale(zeroBar && !logarithmic ? min(0, limits[0]) : limits[0]),
+            scale(zeroBar && !logarithmic ? max(0, limits[1]) : limits[1]),
+          ]
         : numbers.length
           ? [min(...numbers), max(...numbers)]
           : [0, 1];
@@ -1190,7 +1218,8 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
         ? { kind: "number", decimals: 1 }
         : right
           ? spec.yRight?.format
-          : (spec.format ?? (rows[0]?.open !== undefined ? { kind: "currency" } : undefined));
+          : (spec.format ??
+            (spec.marks.some((m) => candles.test(m.type)) ? { kind: "currency" } : undefined));
   const hidden = new Set<string>();
   const shown = (m: PlotMark, p: Point, pane = -1) =>
     markStep(spec, m, pane) <= currentStep && !hidden.has(layerName(spec, m, pane, p.seriesIndex));
@@ -1315,6 +1344,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
         log,
         axisFormat,
         initialMode === normalize,
+        start > 0 || end < keys.length - 1,
       );
     } else {
       // Keep specialized poster shapes and their labels together when brushing.
@@ -1651,7 +1681,7 @@ export const initPbCharts = (root: Root = document): Stop => {
       continue;
     }
     if (!Array.isArray(spec?.data) || !Array.isArray(spec.marks)) continue;
-    const data = spec.data.length ? spec.data : spec.frames?.[0]?.data;
+    const data = spec.frames?.[0]?.data ?? spec.data;
     if (data?.length) stops.push(mountChart(figure, svg, { ...spec, data }));
   }
   return () => stops.forEach((stop) => stop());

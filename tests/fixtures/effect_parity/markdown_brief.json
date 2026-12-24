@@ -1755,8 +1755,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21796,
-        "htmlSha256": "f66cfed1252021d99ee623074bccc3e6f8ffaf6679e9d3dc5c01b3d222f8fcfd"
+        "htmlBytes": 22040,
+        "htmlSha256": "2be5b9b697dbec311cd2bc1d7b411e13c53a52c15cb22071ee962b9c121be89e"
       },
       "id": "brief-minimal.warm-editorial.serif-sans",
       "input": {
@@ -1812,8 +1812,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21839,
-        "htmlSha256": "d14237769d7157909004e81210846dbe919603d3468a6d077d360d5168acddfc"
+        "htmlBytes": 22083,
+        "htmlSha256": "1f01b12b638aef126b6a1b7de9109106d2a0a426ef0af69ffa1f19fa867427a0"
       },
       "id": "brief-minimal.flexoki-light.all-sans",
       "input": {
@@ -1869,8 +1869,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21902,
-        "htmlSha256": "f1716cbf317615178b486dd22c0c4f63416547978d0dfc6de90dfdf79b17ab6e"
+        "htmlBytes": 22146,
+        "htmlSha256": "59c84574d440cf0754eeacf41d5210fc36207ec67d49528308ad3517ab59c86c"
       },
       "id": "brief-minimal.tokyo-night.default",
       "input": {
@@ -1926,8 +1926,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 22230,
-        "htmlSha256": "856a3eb5eef630943b015329efda8a3e6f4efb7baad1818abb58159f3f6c3daa"
+        "htmlBytes": 22474,
+        "htmlSha256": "c79f79e6d995d349689d3d94e53e5d04ccc74f9174916d99ee1acac90fd5f856"
       },
       "id": "brief-source-links.warm-editorial.serif-sans",
       "input": {
@@ -1983,8 +1983,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 22273,
-        "htmlSha256": "cfda4d8ef5e2d0b7925ac90474aa2f8ddd605d48cd564a9513961d8d2eee52b5"
+        "htmlBytes": 22517,
+        "htmlSha256": "789070b3c582fa957b7a6f0a0fdafd67f75f957f3fc69507b393961d7ed9dae5"
       },
       "id": "brief-source-links.flexoki-light.all-sans",
       "input": {
@@ -2040,8 +2040,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 22336,
-        "htmlSha256": "c3aef9282425fc29e50bbdbee06c5bd1a025261803bd0204ac4c6446e32133d8"
+        "htmlBytes": 22580,
+        "htmlSha256": "390c5b1660ef61ef75c4ca61f086b570f0a8c637ecbec5a058fcc7268a3b0233"
       },
       "id": "brief-source-links.tokyo-night.default",
       "input": {
@@ -2097,8 +2097,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20348,
-        "htmlSha256": "253b72733e01a0abb027a779a85b1f4adcbd494e892d183a8a9d7491899ccdab"
+        "htmlBytes": 20592,
+        "htmlSha256": "93072252e4eebd85f0e93c50a4f01d463c2031728e8d91e5947fd865e8f7050b"
       },
       "id": "brief-missing-front-matter.warm-editorial.serif-sans",
       "input": {
@@ -2154,8 +2154,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20391,
-        "htmlSha256": "57243976a260df38ff9d6180844ac3e81f5f0b31902defcb27371322df70e18b"
+        "htmlBytes": 20635,
+        "htmlSha256": "77204d8131c7fba2a85880b97b11e6742b9c14b1b4220872f5333923aba7f295"
       },
       "id": "brief-missing-front-matter.flexoki-light.all-sans",
       "input": {
@@ -2211,8 +2211,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20454,
-        "htmlSha256": "d22c9df05db4c128787aabc4fb9fe00a478634789b5bde27632a5ec5f34d0c47"
+        "htmlBytes": 20698,
+        "htmlSha256": "5bc3b5d4854d313ed138a15d94ccd470c267c90f67dc3072d7b1c8ac30088410"
       },
       "id": "brief-missing-front-matter.tokyo-night.default",
       "input": {

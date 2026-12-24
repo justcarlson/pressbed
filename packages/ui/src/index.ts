@@ -22,7 +22,26 @@ export {
   renderPlotFigureEffect,
   renderPlotJsonEffect,
   PlotSpecSchema,
+  PlotDatumSchema,
+  PlotMarkSchema,
+  NumberFormatSchema,
+  SubPaneSpecSchema,
+  AnimateConfigSchema,
+  InteractiveConfigSchema,
+  PlotStepSchema,
+  PlotFrameSchema,
   PlotSpecDecodeError,
   PlotRenderError,
+  PLOT_MARK_TYPES,
   type PlotSpec,
+  type PlotDatum,
+  type PlotMark,
+  type PlotMarkType,
 } from "./viz/plot-adapter.ts";
+export * as FinanceMath from "./viz/finance-math.ts";
+export * as FinanceFormat from "./viz/finance-format.ts";
+export {
+  PB_CHART_RUNTIME_BYTES,
+  PB_CHART_RUNTIME_JS,
+  PB_CHART_RUNTIME_SHA256,
+} from "./viz/chart-runtime-bundle.ts";

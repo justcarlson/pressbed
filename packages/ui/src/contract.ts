@@ -8,7 +8,27 @@ import { Schema } from "effect";
 
 export const DESIGN_CONTRACT_VERSION = 2;
 export const VIZ_SLOT = "viz";
+export const DECK_SLOT = "deck";
+export const SLIDE_SLOT = "slide";
 export const VIZ_TOKEN_SLOTS = 8;
+
+export const FINANCE_PALETTES = ["classic", "cb-safe"] as const;
+export const FinancePaletteSchema = Schema.Literals(FINANCE_PALETTES);
+export type FinancePalette = Schema.Schema.Type<typeof FinancePaletteSchema>;
+
+export const FINANCE_TOKEN_NAMES = [
+  "viz-up",
+  "viz-down",
+  "viz-flat",
+  "viz-up-soft",
+  "viz-down-soft",
+  "viz-crosshair",
+  "viz-annotation",
+] as const;
+
+export const PRESENTATION_MODES = ["document", "slide", "stream"] as const;
+export const PresentationModeSchema = Schema.Literals(PRESENTATION_MODES);
+export type PresentationMode = Schema.Schema.Type<typeof PresentationModeSchema>;
 
 const HexColor = Schema.String.check(Schema.isPattern(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/));
 

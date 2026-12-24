@@ -101,6 +101,276 @@
     details[data-viz-table] > summary { display: none; }
     [data-viz-meter], [data-slot="chart-meter"], [data-slot="timeline-track"] { print-color-adjust: exact; }
   }
+
+  /* Finance palette: colour-vision-deficiency-safe up/down pair. */
+  [data-finance-palette="cb-safe"] {
+    --viz-up: var(--viz-up-cb);
+    --viz-down: var(--viz-down-cb);
+    --viz-up-soft: var(--viz-up-cb-soft);
+    --viz-down-soft: var(--viz-down-cb-soft);
+  }
+
+  /* Interactive pb-chart Pure-Space HUD and controls. */
+  [data-pb-hud] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 1rem;
+    min-block-size: 1.75rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+    margin-block: 0.35rem 0.5rem;
+  }
+  [data-pb-hud-item] {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+  [data-pb-hud-item] > :first-child { color: var(--viz-label); }
+  [data-pb-hud-item] > :last-child { color: var(--foreground); font-weight: 600; }
+  [data-pb-hud-item] [data-pb-sign="up"],
+  [data-pb-hud-item][data-pb-sign="up"] > :last-child { color: var(--viz-up); }
+  [data-pb-hud-item] [data-pb-sign="down"],
+  [data-pb-hud-item][data-pb-sign="down"] > :last-child { color: var(--viz-down); }
+  [data-pb-hud-item] [data-pb-sign="flat"],
+  [data-pb-hud-item][data-pb-sign="flat"] > :last-child { color: var(--viz-flat); }
+  [data-pb-toolbar] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-block: 0.5rem 0.25rem;
+  }
+  [data-pb-toolbar] button,
+  [data-pb-playback] button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 4px);
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+  }
+  [data-pb-legend-btn] {
+    min-block-size: 44px;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius, 4px);
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+  [data-pb-legend-btn]:hover {
+    border-color: var(--border);
+  }
+  :is([data-pb-toolbar] button, [data-pb-playback] button)[aria-pressed="true"] {
+    border-color: var(--foreground);
+    background: var(--foreground);
+    color: var(--background);
+  }
+  [data-pb-legend-btn][aria-pressed="false"] {
+    opacity: 0.42;
+    text-decoration: line-through;
+  }
+  :is([data-pb-toolbar] button, [data-pb-legend-btn], [data-pb-playback] button, [data-pb-stage], [data-pb-scrubber]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  [data-pb-stage] {
+    position: relative;
+    outline-offset: 2px;
+  }
+  [data-pb-stage][data-exploring="true"] {
+    touch-action: none;
+    cursor: crosshair;
+  }
+  [data-pb-crosshair] {
+    stroke: var(--viz-crosshair);
+    stroke-width: 1px;
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  [data-pb-brush] {
+    fill: var(--viz-up-soft);
+    stroke: var(--viz-crosshair);
+    stroke-width: 1px;
+    pointer-events: none;
+  }
+  [data-pb-hidden="true"] {
+    opacity: 0.06;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  [data-pb-dimmed="true"] {
+    opacity: 0.22;
+    transition: opacity 180ms ease;
+  }
+  [data-pb-playback] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  [data-pb-playback] input {
+    min-block-size: 44px;
+    flex: 1 1 10rem;
+    accent-color: var(--primary);
+  }
+
+  /* Broadcast-grade chart animations. Backwards fill keeps static marks visible when unstarted. */
+  @keyframes pb-chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes pb-chart-rise-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes pb-chart-rise-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes pb-chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes pb-chart-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"]) [data-pb-anim="draw"],
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"])[data-pb-anim="draw"] {
+    stroke-dasharray: 1;
+    animation: pb-chart-draw var(--pb-dur, 650ms) var(--pb-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--pb-delay, 0ms) backwards;
+  }
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"]) [data-pb-anim="rise-y"],
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"])[data-pb-anim="rise-y"] {
+    transform-box: fill-box;
+    transform-origin: var(--pb-origin, center bottom);
+    animation: pb-chart-rise-y var(--pb-dur, 520ms) var(--pb-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--pb-delay, 0ms) backwards;
+  }
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"]) [data-pb-anim="rise-x"],
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"])[data-pb-anim="rise-x"] {
+    transform-box: fill-box;
+    transform-origin: var(--pb-origin, left center);
+    animation: pb-chart-rise-x var(--pb-dur, 520ms) var(--pb-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--pb-delay, 0ms) backwards;
+  }
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"]) [data-pb-anim="reveal"],
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"])[data-pb-anim="reveal"] {
+    animation: pb-chart-reveal var(--pb-dur, 700ms) var(--pb-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--pb-delay, 0ms) backwards;
+  }
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"]) [data-pb-anim="fade"],
+  figure[data-pb-animate]:not([data-pb-anim-state="waiting"])[data-pb-anim="fade"] {
+    animation: pb-chart-fade var(--pb-dur, 420ms) var(--pb-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--pb-delay, 0ms) backwards;
+  }
+  figure[data-pb-anim-state="waiting"] [data-pb-anim] {
+    animation: none;
+    opacity: 0;
+  }
+  figure[data-pb-steps-active="true"] [data-pb-step-hidden="true"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Slide and stream presentation modes on figures. */
+  figure[data-pb-presentation="slide"],
+  figure[data-pb-presentation="stream"] {
+    margin: 0;
+    inline-size: 100%;
+  }
+  :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) > figcaption {
+    font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+  }
+  :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) [data-pb-toolbar] {
+    opacity: 0.72;
+    transition: opacity 150ms ease;
+  }
+  :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]):is(:hover, :focus-within) [data-pb-toolbar] {
+    opacity: 1;
+  }
+  figure[data-pb-chrome="minimal"] {
+    position: relative;
+  }
+  figure[data-pb-chrome="minimal"] details[data-viz-table] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  figure[data-pb-chrome="minimal"] [data-pb-toolbar] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    margin: 0;
+    z-index: 4;
+    padding: 0.2rem;
+    border-radius: var(--radius, 4px);
+    background: color-mix(in oklab, var(--background) 92%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  figure[data-pb-chrome="minimal"]:is(:hover, :focus-within) [data-pb-toolbar] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  [data-deck-hud="hidden"] [data-pb-toolbar] { display: none !important; }
+  figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-right"] {
+    padding-inline-end: clamp(2rem, 22%, 22rem);
+    padding-block-end: clamp(2rem, 22%, 12rem);
+  }
+  figure[data-pb-presentation="stream"][data-pb-camera-corner="bottom-left"] {
+    padding-inline-start: clamp(2rem, 22%, 22rem);
+    padding-block-end: clamp(2rem, 22%, 12rem);
+  }
+  figure[data-pb-presentation="stream"][data-pb-camera-corner="top-right"] {
+    padding-inline-end: clamp(2rem, 22%, 22rem);
+    padding-block-start: clamp(2rem, 22%, 12rem);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-pb-anim],
+    figure[data-pb-animate] * {
+      animation: none !important;
+      transition: none !important;
+      stroke-dashoffset: 0 !important;
+      clip-path: none !important;
+      transform: none !important;
+    }
+    figure[data-pb-anim-state="waiting"] [data-pb-anim],
+    figure[data-pb-anim-state="waiting"][data-pb-anim] {
+      opacity: 1 !important;
+    }
+    figure[data-pb-steps-active="true"] [data-pb-step-hidden="true"] {
+      transition: none !important;
+    }
+  }
+  @media print {
+    [data-pb-toolbar],
+    [data-pb-playback],
+    [data-pb-crosshair] { display: none !important; }
+    [data-pb-anim] {
+      animation: none !important;
+      opacity: 1 !important;
+      clip-path: none !important;
+      transform: none !important;
+    }
+    figure[data-pb-steps-active="true"] [data-pb-step-hidden="true"] {
+      opacity: 1 !important;
+      transition: none !important;
+    }
+    figure[data-pb-chrome="minimal"] details[data-viz-table] {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+  }
 }
 /* Keep grid links and equal meter widths when layouts style links and edge cells. */
 @layer tp.layouts {

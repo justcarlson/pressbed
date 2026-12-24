@@ -476,6 +476,20 @@
       "variants": [],
       "markup": "<ol data-slot=\"sources\"><li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li></ol>",
       "zeroJs": true
+    },
+    {
+      "slot": "deck",
+      "category": "blocks",
+      "chunk": "deck",
+      "summary": "16:9 Pure-Space slide deck and live-stream stage with presenter controls.",
+      "subslots": [
+        "slide"
+      ],
+      "variants": [
+        "stream"
+      ],
+      "markup": "<div data-slot=\"deck\" data-pb-deck=\"1\"><section data-slot=\"slide\"><h2>Slide title</h2><p>Key finding.</p></section></div>",
+      "zeroJs": true
     }
   ]
 }

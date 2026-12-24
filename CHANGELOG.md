@@ -6,6 +6,14 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Add semantic finance tokens (`--viz-up`, `--viz-down`, `--viz-flat`, `--viz-up-soft`, `--viz-down-soft`, `--viz-crosshair`, `--viz-annotation`) with CVD-safe variants.
+  All launch packs, surfaces, high-contrast modes and `t3-embed` bridges now solve these tokens.
+- Add 29 finance and analytical chart marks to `pressbed ui chart`.
+  Supported marks cover OHLCV price action, computed technical overlays, synchronized sub-panes, corporate bridges, forecast fans, heatmaps, treemaps, boxplots, histograms and sparklines.
+  Charts now support `time` and `tradingTime` scales, financial number formatting, series normalization and secondary right Y-axes.
+- Add the certified `pb-chart` interactive runtime (`--interactive`) with SHA-256 verification and automatic bundle deduplication in `pressbed ui bundle`.
+  Add broadcast-grade chart animations (`--animate`), `buildFinanceSiteRecipe` for `/s/` workbenches and native 16:9 live-stream slide decks (`data-slot="deck"`, `pressbed ui init --deck`).
+
 ## 0.13.0 - 2026-12-24
 
 - Add the multi-theme catalog with Press, Grid, Studio and Index packs across six document archetypes.

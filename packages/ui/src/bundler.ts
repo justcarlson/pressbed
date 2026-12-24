@@ -16,6 +16,7 @@ import * as T from "./color/tokens.ts";
 import * as C from "./contract.ts";
 import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "./html-parser.ts";
 import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
+import { PB_CHART_RUNTIME_JS, PB_CHART_RUNTIME_SHA256 } from "./viz/chart-runtime-bundle.ts";
 
 export const UI_VERSION = "1.0.0";
 /**
@@ -36,7 +37,8 @@ const CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*
 // Strings and comments in one pass, so "/*" in a string and a quote in a comment stay safe.
 export const CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
 const HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
-const VIZ_VAR_RE = /--(?:(?:chart|viz|seq|div)-\p{Nd}|viz-(?:axis|label|grid|track)\b)/u;
+const VIZ_VAR_RE =
+  /--(?:(?:chart|viz|seq|div)-\p{Nd}|viz-(?:axis|label|grid|track|up|down|flat|up-soft|down-soft|crosshair|annotation|up-cb|down-cb|up-cb-soft|down-cb-soft)\b)/u;
 const TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
 // Slots whose CSS reads --chart-N / --viz-N. They need the viz tokens even without data-ui-viz.
 const VIZ_SLOTS: ReadonlyArray<string> = [
@@ -256,6 +258,8 @@ export class Features {
   tables = false;
   meters = false;
   vizNeeded = false;
+  pbChartNeeded = false;
+  hasOtherVizBundle = false;
   customCss: Array<string> = [];
   themeColor = false;
   warnings: Array<string> = [];
@@ -264,6 +268,7 @@ export class Features {
   headEnd: number | undefined = undefined;
   headOpen: number | undefined = undefined;
   htmlOpen: number | undefined = undefined;
+  bodyEnd: number | undefined = undefined;
 }
 
 const SPLIT_META = new RegExp(`[${PY_SPACE};,]+`);
@@ -340,10 +345,11 @@ type Span = { readonly begin: number; readonly end: number; readonly closed: boo
 const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
   a.has("data-pressbed-ui") || a.has("data-tailplan-ui");
 
-/** Find the spans of a Pigment style block and the meta tags it added. */
+/** Find the spans of a Pigment style block, stamped meta tags, and stamped pb-chart bundles. */
 class StampFinder extends Parser {
   readonly spans: Array<Span> = [];
   private openStyle: number | undefined = undefined;
+  private openScript: number | undefined = undefined;
 
   protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
     if (tag === "style") {
@@ -353,6 +359,13 @@ class StampFinder extends Parser {
       }
     } else if (tag === "meta" && hasStampAttr(a)) {
       this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
+    } else if (
+      tag === "script" &&
+      a.has("data-pb-viz-bundle") &&
+      a.get("data-pb-viz-sha256") === PB_CHART_RUNTIME_SHA256
+    ) {
+      if (closed) this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
+      else this.openScript = this.tokenStart;
     }
   }
 
@@ -360,6 +373,9 @@ class StampFinder extends Parser {
     if (tag === "style" && Predicate.isNotUndefined(this.openStyle)) {
       this.spans.push({ begin: this.openStyle, end: this.tokenStart, closed: false });
       this.openStyle = undefined;
+    } else if (tag === "script" && Predicate.isNotUndefined(this.openScript)) {
+      this.spans.push({ begin: this.openScript, end: this.tokenStart, closed: false });
+      this.openScript = undefined;
     }
   }
 }
@@ -503,6 +519,16 @@ export class Scanner extends Parser {
       f.meters = true;
     }
     if (tag === "table") f.tables = true;
+    if (a.has("data-pb-chart") || a.has("data-pb-deck") || a.get("data-slot") === C.DECK_SLOT) {
+      f.pbChartNeeded = true;
+    }
+    if (
+      tag === "script" &&
+      a.has("data-pb-viz-bundle") &&
+      a.get("data-pb-viz-sha256") !== PB_CHART_RUNTIME_SHA256
+    ) {
+      f.hasOtherVizBundle = true;
+    }
     const slot = a.get("data-slot");
     if (Predicate.isNotUndefined(slot)) {
       f.slotCount += 1;
@@ -588,6 +614,9 @@ export class Scanner extends Parser {
     if (tag === "head") {
       if (Predicate.isUndefined(this.f.headEnd)) this.f.headEnd = this.tokenStart;
       this.bodyStarted = true;
+    }
+    if (tag === "body" && Predicate.isUndefined(this.f.bodyEnd)) {
+      this.f.bodyEnd = this.tokenStart;
     }
     if (tag === "style") this.inStyle = false;
     for (let i = this.stack.length - 1; i >= 0; i--) {
@@ -819,6 +848,17 @@ export class Composer {
         "--viz-axis:var(--muted-foreground,var(--foreground))",
         "--viz-track:color-mix(in oklab,var(--muted) 60%,var(--background))",
         "--viz-label:var(--foreground)",
+        "--viz-up:var(--success)",
+        "--viz-down:var(--destructive)",
+        "--viz-flat:var(--muted-foreground,var(--foreground))",
+        "--viz-up-soft:color-mix(in oklab,var(--background) 85%,var(--viz-up))",
+        "--viz-down-soft:color-mix(in oklab,var(--background) 85%,var(--viz-down))",
+        "--viz-crosshair:color-mix(in oklab,var(--foreground) 55%,var(--background))",
+        "--viz-annotation:var(--primary)",
+        "--viz-up-cb:var(--chart-1,var(--primary))",
+        "--viz-down-cb:var(--chart-2,var(--destructive))",
+        "--viz-up-cb-soft:color-mix(in oklab,var(--background) 85%,var(--viz-up-cb))",
+        "--viz-down-cb-soft:color-mix(in oklab,var(--background) 85%,var(--viz-down-cb))",
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
@@ -1118,7 +1158,15 @@ export const bundle = (
   const anchor = features.firstStyle ?? features.headEnd ?? features.headOpen ?? features.htmlOpen;
   const doctype = DOCTYPE_RE.exec(source);
   const at = anchor ?? (doctype === null ? 0 : doctype[0].length);
-  const stamped = source.slice(0, at) + metas + style + source.slice(at);
+  const injectedHead = metas + style;
+  let stamped = source.slice(0, at) + injectedHead + source.slice(at);
+  if (composer.rootInteractive === "viz" && features.pbChartNeeded && !features.hasOtherVizBundle) {
+    const runtimeTag = `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`;
+    const bodyAt = Predicate.isNotUndefined(features.bodyEnd)
+      ? features.bodyEnd + (features.bodyEnd >= at ? injectedHead.length : 0)
+      : stamped.length;
+    stamped = stamped.slice(0, bodyAt) + runtimeTag + stamped.slice(bodyAt);
+  }
   const out = target === "postplan" ? flattenSingleHtml(stamped, "index.html", NO_FILES) : stamped;
   const rootAccent = composer.rootAccent;
   let uiAccent: string;

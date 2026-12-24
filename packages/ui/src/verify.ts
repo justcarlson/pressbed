@@ -17,12 +17,16 @@ import {
 import { lint } from "./lint.ts";
 import type { LintIssue } from "./lint.ts";
 import { validatePlotSpecJson } from "./viz/plot-adapter.ts";
+import { PB_CHART_RUNTIME_SHA256 } from "./viz/chart-runtime-bundle.ts";
 import { REFERENCE_CUBE_RUNTIME_SHA256 } from "./viz/reference-cube.ts";
 
 export const PROG = "pressbed-ui";
 
 /** Independently trusted SHA-256 digests of Pressbed-shipped viz runtime bundles. */
-export const TRUSTED_VIZ_DIGESTS: ReadonlySet<string> = new Set([REFERENCE_CUBE_RUNTIME_SHA256]);
+export const TRUSTED_VIZ_DIGESTS: ReadonlySet<string> = new Set([
+  REFERENCE_CUBE_RUNTIME_SHA256,
+  PB_CHART_RUNTIME_SHA256,
+]);
 
 export interface VerifyOptions {
   /** Independently trusted runtime SHA-256 digests accepted in `interactive=viz` mode. */
@@ -370,7 +374,11 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
   const outputs = targets.map((target) => bundle(source, target));
   // The bundler checks the meta tag and the root attributes, so its warnings cover more than scan.
   const first = outputs[0];
-  const resolvedProfile: Profile = first?.[1].uiInteractive === "viz" ? "viz" : "static";
+  const chartFragment = isChartFragment(source);
+  const resolvedProfile: Profile =
+    first?.[1].uiInteractive === "viz" || (chartFragment && source.includes('data-pb-chart="1"'))
+      ? "viz"
+      : "static";
   const trusted = options?.trustedVizDigests ?? TRUSTED_VIZ_DIGESTS;
   const parser = new SafetyParser(resolvedProfile, trusted);
   parser.parse(source);
@@ -379,7 +387,7 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
   for (const message of new Set(first === undefined ? [] : first[1].warnings))
     warnings.push(bundlerWarning(message));
   // A chart fragment inherits its host page’s opt-in when inserted.
-  if (!features.optedIn && !isChartFragment(source)) {
+  if (!features.optedIn && !chartFragment) {
     warnings.push({
       code: "ui-not-opted-in",
       message: "The page has no pressbed-ui meta tag, so it gets no Pressbed UI CSS.",

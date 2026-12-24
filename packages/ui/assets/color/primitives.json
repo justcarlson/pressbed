@@ -34,6 +34,18 @@
     "success": {"hue": 150, "chroma": 0.14},
     "info": {"hue": 250, "chroma": 0.14}
   },
+  "finance": {
+    "classic": {
+      "up": {"hue": 152, "chroma": 0.145},
+      "down": {"hue": 24, "chroma": 0.185},
+      "annotation": {"hue": 255, "chroma": 0.13}
+    },
+    "cb-safe": {
+      "up": {"hue": 242, "chroma": 0.155},
+      "down": {"hue": 36, "chroma": 0.185},
+      "annotation": {"hue": 295, "chroma": 0.135}
+    }
+  },
   "accents": {
     "olive": {"name": "Olive", "light": "#536447", "dark": "#9cb08a"},
     "cobalt": {"name": "Cobalt", "light": "#2563eb", "dark": "#3b82f6"},

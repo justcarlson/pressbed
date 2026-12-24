@@ -63,6 +63,20 @@ export const checkMode = (
   for (const [key, value] of Object.entries(tokens)) {
     if (!S.isHex(value)) failures.push(`${label}${key}: ${pyRepr(value)} is not an sRGB hex color`);
   }
+  const financePairs: ReadonlyArray<Pair> = Object.hasOwn(tokens, "viz-up")
+    ? [
+        ...grid(["viz-up"], () => ["background", "card", "viz-up-soft"], text),
+        ...grid(["viz-down"], () => ["background", "card", "viz-down-soft"], text),
+        ...grid(["viz-flat", "viz-annotation"], () => ["background", "card"], text),
+        ...grid(["viz-crosshair"], () => ["background", "card"], S.EDGE_MIN),
+        ...(Object.hasOwn(tokens, "viz-up-cb")
+          ? [
+              ...grid(["viz-up-cb"], () => ["background", "card", "viz-up-cb-soft"], text),
+              ...grid(["viz-down-cb"], () => ["background", "card", "viz-down-cb-soft"], text),
+            ]
+          : []),
+      ]
+    : [];
   const pairs: ReadonlyArray<Pair> = [
     ...grid(
       ["foreground", "muted-foreground", "heading"],
@@ -80,6 +94,7 @@ export const checkMode = (
     ...grid(["primary-edge"], () => ["background", "card"], S.EDGE_MIN),
     ...grid(T.STATUS_KEYS, (key) => ["background", "card", `${key}-surface`], text),
     ...grid(T.CHART_KEYS, () => ["background", "card"], S.EDGE_MIN),
+    ...financePairs,
   ];
   for (const [name, ink, plane, minimum] of pairs)
     check(failures, `${label}${name}`, tok(tokens, ink), tok(tokens, plane), minimum);
@@ -154,6 +169,10 @@ export const validateAll = (): ReadonlyArray<string> => {
         const label = `${kind}:${ident}:${mode}:${viz}:`;
         failures.push(...checkMode(tokens, { label }));
         failures.push(...checkCvd(chartColors(tokens), label));
+        if (viz !== "monochrome" && !(kind === "surface" && ident === "wire")) {
+          const cbPair = [tok(tokens, "viz-up-cb"), tok(tokens, "viz-down-cb")];
+          failures.push(...checkCvd(cbPair, `${label}finance-cb:`));
+        }
       }
     }
   }

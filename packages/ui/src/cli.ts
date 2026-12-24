@@ -23,6 +23,7 @@ import {
   PlotSpecSchema,
   type PlotSpec,
 } from "./viz/plot-adapter.ts";
+import { NUMBER_FORMAT_KINDS } from "./viz/finance-format.ts";
 import { PROG, verifyHtml } from "./verify.ts";
 
 /** A bad argument. The command exits 2. */
@@ -254,16 +255,25 @@ const chartCatalog = {
   options: Object.keys(PlotSpecSchema.fields),
   datum: Object.keys(PlotDatumSchema.fields),
   mark: Object.keys(PlotMarkSchema.fields),
+  formats: NUMBER_FORMAT_KINDS,
+  subPanes: ["volume", "rsi", "macd", "drawdown"] as const,
+  animations: ["auto", "draw", "rise", "reveal", "fade", "none"] as const,
+  presentations: C.PRESENTATION_MODES,
   guide: [
-    "Compare categories with bar, dot or lollipop. Use stackedBar for parts of a total. Positive and negative values stack separately.",
+    "Compare categories with bar, dot or lollipop. Use stackedBar or stackedBar100 for parts of a total. Positive and negative values stack separately.",
     "Compare before (y2) and after (y) with dumbbell. Set startLabel and endLabel for the key. Use range for an interval.",
     "Omit y2 to connect the minimum and maximum across series in each category. Overlay dots to show the distribution.",
-    "Layer barX, stackedBarX, dotX, lollipopX, rangeX and dumbbellX horizontally. Put the category in x (or label) and the value in y.",
-    "Use slope for ordered stages in x. Match observations by series or label. Use line, step or area for trends.",
+    "Layer barX, stackedBarX, dotX, lollipopX, rangeX, dumbbellX, waterfallX, bulletX and varianceX horizontally. Put the category in x (or label) and the value in y.",
+    "Use slope for ordered stages in x. Match observations by series or label. Use line, step, area, stackedArea, stackedArea100 or sparkline for trends.",
+    "Use candlestick, ohlc or heikinAshi for OHLCV market action with xScale time or tradingTime (gapless). Add sma, ema, vwap, bollinger, areaBand or confidenceBand overlays and synchronized volume, rsi, macd or drawdown subPanes.",
+    "Use waterfall or waterfallX (role: start, delta, subtotal, total) for financial bridges, bullet or bulletX for budget-vs-actual KPIs, variance or varianceX for PnL attribution, and fan for percentile forecast cones (p10..p90).",
+    "Use heatmap for monthly returns calendars, correlation or sensitivity grids; treemap for hierarchical allocation with signed change; histogram for return distributions with VaR ruleX; boxplot for quartiles and outliers; event for earnings or dividend markers.",
+    "Use format (currency, percent, percentChange, bps, multiple, compact, signed, decimals), normalize (base100 or percentChange), yRight with axis right for dual units, and financePalette cb-safe for CVD-safe gain/loss tokens.",
     "Use scatter for tradeoffs. Set size to a positive weight for bubbles, or radius (0 to 24, excluding zero) for fixed dots.",
     "Filter a mark by series. Set opacity from 0 to 1. Use facet with fx or fy to split panels by a field.",
     "Use ruleX or ruleY with value for a target. Use bandX or bandY with range [low, high]. Set annotate to false to hide the callout.",
-    "Choose linear or log for xScale and yScale. Log axes need positive data and domains. Bars, areas and lollipops start at zero.",
+    "Choose linear, log, time or tradingTime for xScale, and linear or log for yScale. Log axes need positive data and domains. Bars, areas and lollipops start at zero.",
+    "Enable broadcast animations with animate (auto, draw, rise, reveal, fade) or --animate, interactive crosshairs/zoom/sync/frames with interactive or --interactive, and 16:9 slide/stream layouts with presentation (slide, stream), steps, chrome, cameraCorner or --slide / --stream.",
     "Set directLabels to auto, true, false, value, label or both. Use valueLabel for formatted text and note for table details.",
     "Use compactTicks for k and M. Set width from 280 to 1200 and height from 160 to 1200.",
   ],
@@ -276,6 +286,21 @@ const chartCatalog = {
       { id: "b", label: "Regional", y2: 6, y: 5 },
     ],
     marks: [{ type: "dumbbellX", startLabel: "Before", endLabel: "After" }],
+  } satisfies PlotSpec,
+  financeExample: {
+    id: "ebitda-bridge",
+    title: "FY26 EBITDA bridge",
+    format: { kind: "currency", currencyCode: "USD", compact: true },
+    animate: "auto",
+    interactive: true,
+    data: [
+      { id: "start", label: "FY25", y: 42_000_000, role: "start" },
+      { id: "vol", label: "Volume", y: 11_500_000, role: "delta" },
+      { id: "price", label: "Mix & Price", y: 4_800_000, role: "delta" },
+      { id: "cost", label: "COGS", y: -6_300_000, role: "delta" },
+      { id: "end", label: "FY26", y: 52_000_000, role: "total" },
+    ],
+    marks: [{ type: "waterfall" }],
   } satisfies PlotSpec,
 };
 
@@ -295,8 +320,17 @@ const catalogCommand = Command.make(
     if (charts) {
       if (json) return yield* printJson(chartCatalog);
       yield* line("Chart guide for pressbed ui chart spec.json");
-      for (const key of ["marks", "options", "datum", "mark"] as const)
-        yield* line(`${key.padEnd(8)} ${chartCatalog[key].join(", ")}`);
+      for (const key of [
+        "marks",
+        "options",
+        "datum",
+        "mark",
+        "formats",
+        "subPanes",
+        "animations",
+        "presentations",
+      ] as const)
+        yield* line(`${key.padEnd(14)} ${chartCatalog[key].join(", ")}`);
       for (const tip of chartCatalog.guide) yield* line("• " + tip);
       return yield* printJson(chartCatalog.example);
     }
@@ -673,14 +707,15 @@ const initCommand = Command.make(
       "Layout archetype id: article, decision, spec, comparison, portfolio, or report",
     ),
     bare: toggle("bare", "Write a minimal bare HTML5 starter without archetype scaffolding"),
+    deck: toggle("deck", "Write a 16:9 live-streamable Pure-Space slide deck starter"),
     force: toggle("force", "Replace an existing file"),
     json: toggle("json", "Print the result as JSON"),
   },
-  Effect.fn("init")(function* ({ file, title, force, json, pack, archetype, bare, ...rest }) {
+  Effect.fn("init")(function* ({ file, title, force, json, pack, archetype, bare, deck, ...rest }) {
     const attrs = yield* initAttributes(rest);
     const selection = yield* resolveStarterSelection({
-      pack,
-      archetype,
+      pack: deck && Option.isNone(pack) ? Option.some("index") : pack,
+      archetype: deck && Option.isNone(archetype) ? Option.some("report") : archetype,
       bare,
       hasContext: Option.isSome(rest.theme) || Option.isSome(rest.surface),
     });
@@ -688,9 +723,11 @@ const initCommand = Command.make(
     const metaParts = ["1"];
     if (selection.pack !== undefined) metaParts.push(`pack=${selection.pack}`);
     if (selection.archetype !== undefined) metaParts.push(`archetype=${selection.archetype}`);
+    if (deck) metaParts.push("interactive=viz");
     const escapedTitle = htmlEscape(title);
-    const main =
-      selection.kind === "bare"
+    const main = deck
+      ? `<main>\n<div data-slot="deck" data-pb-deck="1">\n<section data-slot="slide">\n<header data-slide-header><p data-slide-kicker>Slide 01</p><h1>${escapedTitle}</h1></header>\n<div data-slide-body><p>Add finance charts with <code>pressbed ui chart spec.json --slide --interactive --animate</code>.</p></div>\n<footer data-slide-footer><span>Press F fullscreen · H clean OBS · R replay · G overview · T theme</span><span>01</span></footer>\n</section>\n<section data-slot="slide">\n<header data-slide-header><p data-slide-kicker>Slide 02</p><h2>Key evidence</h2></header>\n<div data-slide-body><p>Replace this block with a rendered chart figure.</p></div>\n<footer data-slide-footer><span>${escapedTitle}</span><span>02</span></footer>\n</section>\n</div>\n</main>`
+      : selection.kind === "bare"
         ? `<main><h1>${escapedTitle}</h1><p>Start writing here.</p></main>`
         : `<main>
 ${starterBodies[selection.kind](escapedTitle)}
@@ -745,11 +782,31 @@ const chartCommand = Command.make(
     input: Argument.String("spec").pipe(Argument.withDescription("Plot JSON file, or - for stdin")),
     output: Flag.String("output").pipe(Flag.withAlias("o"), Flag.optional),
     page: toggle("page", "Bundle a standalone HTML page"),
+    interactive: toggle("interactive", "Enable certified pb-chart interactive runtime"),
+    animate: toggle("animate", "Enable broadcast-grade chart animations"),
+    slide: toggle("slide", "Format chart for 16:9 slide presentation"),
+    stream: toggle("stream", "Format chart for 16:9 live-stream presentation"),
+    palette: Flag.Literals("palette", C.FINANCE_PALETTES).pipe(
+      Flag.withDescription("Finance semantic palette: classic or cb-safe"),
+      Flag.optional,
+    ),
     pack: optional("pack", "Visual pack for the page"),
     archetype: optional("archetype", "Layout for the page"),
     json: toggle("json", "Print output metadata as JSON"),
   },
-  Effect.fn("chart")(function* ({ input, output, page, pack, archetype, json }) {
+  Effect.fn("chart")(function* ({
+    input,
+    output,
+    page,
+    interactive,
+    animate,
+    slide,
+    stream,
+    palette,
+    pack,
+    archetype,
+    json,
+  }) {
     const design = yield* resolveStarterSelection({
       pack,
       archetype,
@@ -758,10 +815,24 @@ const chartCommand = Command.make(
     });
     const usage = ({ message }: { readonly message: string }) => new UsageError({ message });
     const raw = yield* readInput(input);
-    const spec = yield* decodePlotJsonEffect(raw).pipe(Effect.mapError(usage));
+    const decoded = yield* decodePlotJsonEffect(raw).pipe(Effect.mapError(usage));
+    const presentation = stream ? "stream" : slide ? "slide" : decoded.presentation;
+    const spec: PlotSpec = {
+      ...decoded,
+      ...(interactive && !decoded.interactive ? { interactive: true } : {}),
+      ...(animate && decoded.animate === undefined ? { animate: "auto" as const } : {}),
+      ...(presentation !== undefined ? { presentation } : {}),
+      ...((slide || stream) && decoded.aspectRatio === undefined
+        ? { aspectRatio: "16:9" as const }
+        : {}),
+      ...(Option.isSome(palette) ? { financePalette: palette.value } : {}),
+    };
+    const isInteractive = Boolean(spec.interactive || spec.frames?.length || spec.steps?.length);
     const figure = yield* renderPlotFigureEffect(spec).pipe(Effect.mapError(usage));
     const meta =
-      `1 pack=${design.pack}` + (design.archetype ? ` archetype=${design.archetype}` : "");
+      `1 pack=${design.pack}` +
+      (design.archetype ? ` archetype=${design.archetype}` : "") +
+      (isInteractive ? " interactive=viz" : "");
     const html = page
       ? bundle(
           starterHtml(
@@ -786,7 +857,7 @@ const chartCommand = Command.make(
       });
     else if (path === "-") yield* out(html);
   }),
-).pipe(Command.withDescription("Render a JSON chart as a static figure or bundled page"));
+).pipe(Command.withDescription("Render a JSON chart as a static or interactive figure or page"));
 
 // Program
 

@@ -25,7 +25,9 @@
     overflow-wrap: anywhere;
   }
   :where([data-slot="chart"], [data-slot="viz"]) > svg { display: block; inline-size: 100%; block-size: auto; }
-  [data-plot-scroll] { overflow-x: auto; min-inline-size: 0; }
+  [data-plot-scroll] { overflow-x: auto; min-inline-size: 0; max-inline-size: 100%; }
+  [data-plot-scroll] > .pb-plot { display: block; inline-size: 100%; block-size: auto; color: var(--foreground); }
+  [data-viz-legend] svg { flex: none; }
   figure:has([data-plot-scroll]) > figcaption { font-size: 1.25rem; line-height: 1.3; }
   figure:has([data-plot-scroll]) > figcaption span { display: block; font-size: 0.9375rem; font-weight: 400; color: var(--viz-label); margin-top: 0.35rem; }
   figure[data-viz-tier] > svg { max-inline-size: 29rem; margin-inline: auto; }
@@ -36,8 +38,8 @@
   [data-viz-axis], [data-viz-ref] { stroke: var(--viz-axis); stroke-width: 1.25px; }
   [data-viz-ref] { stroke-dasharray: 4 3; }
   :where([data-slot="chart"] svg text, [data-viz-tick], [data-viz-axis-label]) { fill: var(--viz-label, var(--muted-foreground)); font-size: 12px; font-variant-numeric: tabular-nums; }
-  svg [data-viz-value], svg [data-viz-row-label] { paint-order: stroke; stroke: var(--background); stroke-width: 3px; stroke-linejoin: round; }
-  [data-viz-value], [data-viz-row-label] { fill: var(--foreground); font-variant-numeric: tabular-nums; }
+  svg [data-viz-value], svg [data-viz-row-label], svg [data-viz-annotation] { paint-order: stroke; stroke: var(--background); stroke-width: 3px; stroke-linejoin: round; }
+  [data-viz-value], [data-viz-row-label], [data-viz-annotation] { fill: var(--foreground); font-variant-numeric: tabular-nums; }
   [data-viz-baseline-note], [data-viz-legend] { color: var(--viz-label); font-size: 0.875rem; margin: 0.5rem 0; }
   [data-viz-legend], [data-viz-legend] > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }
   [data-viz-legend] > span { gap: 0.4rem; }

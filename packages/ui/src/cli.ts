@@ -14,7 +14,15 @@ import { getCloseMatches } from "./difflib.ts";
 import { htmlEscape } from "./py.ts";
 import { dumps } from "./pyjson.ts";
 import { CATEGORIES, catalog, getItem, knownSlots } from "./registry.ts";
-import { decodePlotJsonEffect, renderPlotFigureEffect } from "./viz/plot-adapter.ts";
+import {
+  decodePlotJsonEffect,
+  renderPlotFigureEffect,
+  PLOT_MARK_TYPES,
+  PlotDatumSchema,
+  PlotMarkSchema,
+  PlotSpecSchema,
+  type PlotSpec,
+} from "./viz/plot-adapter.ts";
 import { PROG, verifyHtml } from "./verify.ts";
 
 /** A bad argument. The command exits 2. */
@@ -241,6 +249,36 @@ const printDesignCatalog = Effect.fn("printDesignCatalog")(function* () {
   yield* line(`Default pairing: ${defaultPairing.pack} / ${defaultPairing.archetype}`);
 });
 
+const chartCatalog = {
+  marks: PLOT_MARK_TYPES,
+  options: Object.keys(PlotSpecSchema.fields),
+  datum: Object.keys(PlotDatumSchema.fields),
+  mark: Object.keys(PlotMarkSchema.fields),
+  guide: [
+    "Compare categories with bar, dot or lollipop. Use stackedBar for parts of a total. Positive and negative values stack separately.",
+    "Compare before (y2) and after (y) with dumbbell. Set startLabel and endLabel for the key. Use range for an interval.",
+    "Omit y2 to connect the minimum and maximum across series in each category. Overlay dots to show the distribution.",
+    "Layer barX, stackedBarX, dotX, lollipopX, rangeX and dumbbellX horizontally. Put the category in x (or label) and the value in y.",
+    "Use slope for ordered stages in x. Match observations by series or label. Use line, step or area for trends.",
+    "Use scatter for tradeoffs. Set size to a positive weight for bubbles, or radius (0 to 24, excluding zero) for fixed dots.",
+    "Filter a mark by series. Set opacity from 0 to 1. Use facet with fx or fy to split panels by a field.",
+    "Use ruleX or ruleY with value for a target. Use bandX or bandY with range [low, high]. Set annotate to false to hide the callout.",
+    "Choose linear or log for xScale and yScale. Log axes need positive data and domains. Bars, areas and lollipops start at zero.",
+    "Set directLabels to auto, true, false, value, label or both. Use valueLabel for formatted text and note for table details.",
+    "Use compactTicks for k and M. Set width from 280 to 1200 and height from 160 to 1200.",
+  ],
+  example: {
+    id: "delivery",
+    title: "Delivery time",
+    unit: "days",
+    data: [
+      { id: "a", label: "Local", y2: 4, y: 2 },
+      { id: "b", label: "Regional", y2: 6, y: 5 },
+    ],
+    marks: [{ type: "dumbbellX", startLabel: "Before", endLabel: "After" }],
+  } satisfies PlotSpec,
+};
+
 const catalogCommand = Command.make(
   "catalog",
   {
@@ -250,9 +288,18 @@ const catalogCommand = Command.make(
     ),
     slot: optional("slot", "Show one slot with copyable markup"),
     designs: toggle("designs", "List packs, archetypes, curated pairings, and intent routing"),
+    charts: toggle("charts", "List chart marks, spec options and selection guidance"),
     json: toggle("json", "Print the catalog as JSON"),
   },
-  Effect.fn("catalog")(function* ({ category, slot, designs, json }) {
+  Effect.fn("catalog")(function* ({ category, slot, designs, charts, json }) {
+    if (charts) {
+      if (json) return yield* printJson(chartCatalog);
+      yield* line("Chart guide for pressbed ui chart spec.json");
+      for (const key of ["marks", "options", "datum", "mark"] as const)
+        yield* line(`${key.padEnd(8)} ${chartCatalog[key].join(", ")}`);
+      for (const tip of chartCatalog.guide) yield* line("• " + tip);
+      return yield* printJson(chartCatalog.example);
+    }
     if (designs) {
       if (json) {
         return yield* printJson({

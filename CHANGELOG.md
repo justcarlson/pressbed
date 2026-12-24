@@ -6,6 +6,8 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Use `pressbed ui catalog --charts` to choose a chart for comparisons, ranges, changes and tradeoffs. Charts now support logarithmic scales and formatted labels.
+
 - Markdown now keeps nested lists, task checkboxes, and hard line breaks. Headings align with the text, and wide tables can use more space on desktop.
 
 - Use `pressbed ui chart spec.json` to render a static Observable Plot figure with a data table. Add `--page` for a standalone document.

@@ -174,6 +174,14 @@ const uiMetaChunkCss = (key: "pack" | "archetype", value: string): string =>
 
 const presetOf = (target: Target): string => target.preset ?? target.id;
 
+// In rendered documents reading.css owns the column widths and noninteractive task markers.
+// Keep the archetype's typography, vertical spacing and grid placement.
+const READING_LAYOUT = `@layer tp.layouts {
+  main:has(> .table-wrap) { inline-size: revert-layer; max-inline-size: revert-layer; }
+  main > :not(.table-wrap) { margin-inline: revert-layer; max-inline-size: revert-layer; }
+  .task-list-item input { min-inline-size: 0; min-block-size: 0; }
+}`;
+
 /** The theme-color meta tags for a pinned or dual-mode theme. */
 export const themeColorMetas = (target: Target): string => {
   if (Predicate.isNotUndefined(target.pinned)) {
@@ -528,7 +536,7 @@ export const render = (
         packChunk +
         "\n" +
         blocksLayer +
-        (archetypeChunk !== "" ? `\n${archetypeChunk}` : "");
+        (archetypeChunk !== "" ? `\n${archetypeChunk}\n${READING_LAYOUT}` : "");
     } else {
       const [scheme, variables] = legacyVariables(target, fonts, withViz);
       styleCss = `:root { color-scheme: ${scheme}; ${variables}; }\n${layoutCss}`;

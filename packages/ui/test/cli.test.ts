@@ -548,3 +548,29 @@ it.effect("renders chart files and stdin as strict fragments or standalone pages
     assert.isFalse(decodeError(decodeJson(bad.stdout)).ok);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+const decodeCharts = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      marks: Schema.Array(Schema.String),
+      example: Schema.Unknown,
+    }),
+  ),
+);
+
+it.effect("lists comparison marks and renders the chart catalog example through stdin", () =>
+  Effect.gen(function* () {
+    const plain = yield* run(["catalog", "--charts"]);
+    const json = yield* run(["catalog", "--charts", "--json"]);
+    assert.strictEqual(plain.code, 0);
+    assert.strictEqual(json.code, 0);
+    const doc = decodeCharts(json.stdout);
+    assert.includeMembers([...doc.marks], ["dotX", "rangeX", "stackedBar", "dumbbellX", "slope"]);
+    for (const key of [...doc.marks, "directLabels", "xScale", "y2", "valueLabel", "annotate"])
+      assert.include(plain.stdout, key);
+    const result = yield* run(["chart", "-", "--page"], JSON.stringify(doc.example));
+    assert.strictEqual(result.code, 0);
+    assert.include(result.stdout, 'data-mark="dumbbellX"');
+    assert.deepStrictEqual(verifyHtml(result.stdout).warnings, []);
+  }),
+);

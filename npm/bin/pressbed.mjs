@@ -10355,8 +10355,8 @@ var init_Schedule = __esm({
         }));
       }));
     };
-    fixed = (interval) => {
-      const window4 = toMillis(fromInputUnsafe(interval));
+    fixed = (interval2) => {
+      const window4 = toMillis(fromInputUnsafe(interval2));
       return fromStepWithMetadata(sync(() => {
         let start = 0;
         let lastRun = 0;
@@ -10454,8 +10454,8 @@ var init_Schedule = __esm({
         return flatMap4(isEffect(eff) ? eff : succeed3(eff), (check3) => check3 ? succeed3(result4) : done2(output));
       });
     })));
-    windowed = (interval) => {
-      const window4 = toMillis(fromInputUnsafe(interval));
+    windowed = (interval2) => {
+      const window4 = toMillis(fromInputUnsafe(interval2));
       return fromStepWithMetadata(succeed3((meta) => sync(() => {
         if (window4 === 0) return [meta.attempt - 1, zero];
         const delay3 = millis(window4 - meta.elapsed % window4);
@@ -12829,10 +12829,10 @@ var init_BigDecimal = __esm({
       }
       let digits;
       let offset2;
-      const dot2 = base.search(/\./);
-      if (dot2 !== -1) {
-        const lead = base.slice(0, dot2);
-        const trail = base.slice(dot2 + 1);
+      const dot3 = base.search(/\./);
+      if (dot3 !== -1) {
+        const lead = base.slice(0, dot3);
+        const trail = base.slice(dot3 + 1);
         if (!/^\d*$/.test(trail)) {
           return none2();
         }
@@ -19071,15 +19071,15 @@ function getCandidateIndex(types3) {
     index3 = (input) => literalCandidates.get(input) ?? emptyCandidates;
   } else if (bySentinel?.size === 1 && !otherwise) {
     const [key6, [byValue]] = bySentinel.entries().next().value;
-    const candidates = /* @__PURE__ */ new Map();
+    const candidates2 = /* @__PURE__ */ new Map();
     for (const [literal, indexes] of byValue) {
-      candidates.set(literal, Object.freeze(Array.from(indexes)));
+      candidates2.set(literal, Object.freeze(Array.from(indexes)));
     }
     const all6 = Object.freeze(types3.map((_, i) => i));
     index3 = (input, isConstructor) => {
       if (isObjectKeyword(input)) {
         const value4 = hasPropertySignature(input, key6) ? input[key6] : void 0;
-        if (value4 !== void 0) return candidates.get(value4) ?? emptyCandidates;
+        if (value4 !== void 0) return candidates2.get(value4) ?? emptyCandidates;
         if (isConstructor) return all6;
       }
       return emptyCandidates;
@@ -19151,7 +19151,7 @@ function failSingleUnionCandidate(ast, cause, input, options3) {
 function catchSingleUnionCandidate(ast, result4, input, options3) {
   return catchCause3(result4, (cause) => failSingleUnionCandidate(ast, cause, input, options3));
 }
-function parseUnionCandidates(ast, parser, candidates, input, options3) {
+function parseUnionCandidates(ast, parser, candidates2, input, options3) {
   const state = {
     ast,
     parser,
@@ -19161,7 +19161,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options3) {
     issues: void 0,
     options: options3
   };
-  const eff = parseUnion(state, candidates);
+  const eff = parseUnion(state, candidates2);
   if (!eff) {
     if (state.out) return state.out;
     return fail7(new AnyOf(ast, state.issues ?? [], input, options3));
@@ -19169,7 +19169,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options3) {
   if (effectIsExit(eff)) return resumeUnion(eff, state);
   let first2 = true;
   return suspend3(() => {
-    if (!first2) return parseUnionCandidates(ast, parser, candidates, input, options3);
+    if (!first2) return parseUnionCandidates(ast, parser, candidates2, input, options3);
     first2 = false;
     return resumeUnion(eff, state);
   });
@@ -20729,16 +20729,16 @@ var init_SchemaAST = __esm({
           if (input === missing) {
             return missingExit;
           }
-          const candidates = (index3 ??= getCandidateIndex(ast.types))(input, isConstructor);
-          if (candidates.length === 0) {
+          const candidates2 = (index3 ??= getCandidateIndex(ast.types))(input, isConstructor);
+          if (candidates2.length === 0) {
             return fail7(new AnyOf(ast, [], input, options3));
           }
-          if (candidates.length === 1) {
-            const result4 = parser(candidates[0])(input, options3);
+          if (candidates2.length === 1) {
+            const result4 = parser(candidates2[0])(input, options3);
             if (result4._tag === "Success") return result4;
             return effectIsExit(result4) ? failSingleUnionCandidate(ast, result4.cause, input, options3) : catchSingleUnionCandidate(ast, result4, input, options3);
           }
-          return parseUnionCandidates(ast, parser, candidates, input, options3);
+          return parseUnionCandidates(ast, parser, candidates2, input, options3);
         };
       }
       /** @internal */
@@ -22561,11 +22561,11 @@ function compileJsonSchema(representations, rootPaths, references, options3) {
     const fallback = getIdentifierFallback(representation);
     if (fallback === void 0) continue;
     const schema2 = compiledDefinitions.get(key6).schema;
-    const candidates = fallbackDefinitions.get(fallback);
-    const match10 = candidates?.find((candidate) => equals(compiledDefinitions.get(candidate).schema, schema2));
+    const candidates2 = fallbackDefinitions.get(fallback);
+    const match10 = candidates2?.find((candidate) => equals(compiledDefinitions.get(candidate).schema, schema2));
     if (match10 === void 0) {
-      if (candidates === void 0) fallbackDefinitions.set(fallback, [key6]);
-      else candidates.push(key6);
+      if (candidates2 === void 0) fallbackDefinitions.set(fallback, [key6]);
+      else candidates2.push(key6);
     } else {
       definitionAliases.set(key6, match10);
     }
@@ -23142,10 +23142,10 @@ function toRepresentation(ast, options3) {
 function toRepresentations(asts, options3) {
   const references = {};
   const usedReferences = /* @__PURE__ */ new Set();
-  const candidates = /* @__PURE__ */ new Map();
+  const candidates2 = /* @__PURE__ */ new Map();
   for (const ast of asts) visit(ast);
   const referencePolicy = options3?.referencePolicy ?? defaultReferencePolicy;
-  for (const variants of candidates.values()) {
+  for (const variants of candidates2.values()) {
     for (const candidate of variants) {
       const requestedReference = referencePolicy({
         ast: candidate.ast,
@@ -23206,10 +23206,10 @@ function toRepresentations(asts, options3) {
     let identifier2 = resolveIdentifier(ast);
     const fallback = identifier2 === void 0 ? (ast !== input ? resolveIdentifier(input) : void 0) ?? resolveIdentifierFallback(ast) : void 0;
     if (fallback !== void 0) identifier2 = `${fallback}Encoded`;
-    let variants = candidates.get(owner);
+    let variants = candidates2.get(owner);
     if (variants === void 0) {
       variants = [];
-      candidates.set(owner, variants);
+      candidates2.set(owner, variants);
     }
     let candidate = variants.find((candidate2) => candidate2.identifier === identifier2 && candidate2.content?.mediaType === content?.mediaType && candidate2.content?.schema === content?.schema);
     if (candidate === void 0) {
@@ -24047,9 +24047,9 @@ var init_toEquivalence = __esm({
           const index3 = getCandidateIndex(types3);
           const compiled = types3.map((candidate) => [_is(candidate), recur(candidate)]);
           return make3((a2, b) => {
-            const candidates = index3(a2, false);
-            for (let i = 0; i < candidates.length; i++) {
-              const [is4, equivalence] = compiled[candidates[i]];
+            const candidates2 = index3(a2, false);
+            for (let i = 0; i < candidates2.length; i++) {
+              const [is4, equivalence] = compiled[candidates2[i]];
               if (is4(a2) && is4(b)) {
                 return equivalence(a2, b);
               }
@@ -24264,9 +24264,9 @@ function toFormatter(ast, options3) {
         const index3 = getCandidateIndex(types3);
         const compiled2 = types3.map((candidate) => [_is(candidate), recur2(candidate)]);
         return (value4) => {
-          const candidates = index3(value4, false);
-          for (let i = 0; i < candidates.length; i++) {
-            const [is4, formatter2] = compiled2[candidates[i]];
+          const candidates2 = index3(value4, false);
+          for (let i = 0; i < candidates2.length; i++) {
+            const [is4, formatter2] = compiled2[candidates2[i]];
             if (is4(value4)) {
               return formatter2(value4);
             }
@@ -33167,10 +33167,10 @@ var init_Stream = __esm({
         return pull;
       });
     }));
-    tick = (interval) => fromPull2(sync3(() => {
+    tick = (interval2) => fromPull2(sync3(() => {
       let first2 = true;
       const effect2 = succeed6(of(void 0));
-      const delayed = delay2(effect2, interval);
+      const delayed = delay2(effect2, interval2);
       return suspend3(() => {
         if (first2) {
           first2 = false;
@@ -34970,20 +34970,20 @@ var make37 = (rules2, defaultExcluded) => {
       };
     }
     let reached = false;
-    let candidates = [];
+    let candidates2 = [];
     for (let i = Math.max(inherited + 1, 0); i < compiled.length; i++) {
       const rule2 = compiled[i];
       if (!rule2.include || !reachable(rule2, states2[i])) {
         continue;
       }
       reached = true;
-      const names = candidates && literals(rule2, states2[i]);
-      candidates = names && candidates.concat(names.filter((name) => !isUnlisted(name)));
+      const names = candidates2 && literals(rule2, states2[i]);
+      candidates2 = names && candidates2.concat(names.filter((name) => !isUnlisted(name)));
     }
     return {
       prune: !reached,
       reached,
-      candidates: reached ? candidates : []
+      candidates: reached ? candidates2 : []
     };
   };
   const step3 = (state, name, directory, link6) => {
@@ -35084,7 +35084,7 @@ var evaluate2 = (evaluator2, segments2, directory) => {
 var maxExpansions = 1e4;
 var maxExpandedLength = 2 ** 22;
 var maxBraceDepth = 64;
-var compile2 = (patterns, dot2) => {
+var compile2 = (patterns, dot3) => {
   const nodes = [];
   const starts2 = /* @__PURE__ */ new Set();
   for (const pattern2 of patterns) {
@@ -35095,14 +35095,14 @@ var compile2 = (patterns, dot2) => {
       }
     }
   }
-  return fromNodes(nodes, starts2, dot2);
+  return fromNodes(nodes, starts2, dot3);
 };
-var fromNodes = (nodes, starts2, dot2) => {
+var fromNodes = (nodes, starts2, dot3) => {
   const initial = closure(nodes, starts2);
   return {
     nodes,
     initial,
-    dot: dot2,
+    dot: dot3,
     masks: nodes.length <= 32 ? compileMasks(nodes, initial) : void 0
   };
 };
@@ -35501,8 +35501,8 @@ var matchToken = (token2, code) => {
   }
 };
 var width2 = (code) => code > 65535 ? 2 : 1;
-var matchWildcard = (node, name, dot2) => {
-  if (name === "." || name === ".." || name.startsWith(".") && !dot2 && !node.leadingDot) {
+var matchWildcard = (node, name, dot3) => {
+  if (name === "." || name === ".." || name.startsWith(".") && !dot3 && !node.leadingDot) {
     return false;
   }
   if (node.affixes !== void 0) {
@@ -35770,7 +35770,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter17, root3) {
       type
     }));
   };
-  const entries4 = (relative3, candidates, named3) => named3 && candidates !== void 0 ? map9(forEach3(new Set(candidates), (name) => probe2(relative3, name), {
+  const entries4 = (relative3, candidates2, named3) => named3 && candidates2 !== void 0 ? map9(forEach3(new Set(candidates2), (name) => probe2(relative3, name), {
     concurrency: 16
   }), (found) => ({
     entries: sort(found.filter(isNotUndefined), byName),
@@ -35829,8 +35829,8 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter17, root3) {
   })), ensuring2(sync3(() => {
     slots++;
   })), forkChild2);
-  const directory = fnUntraced2(function* (relative3, states2, candidates, named3) {
-    const listing = yield* entries4(relative3, candidates, named3);
+  const directory = fnUntraced2(function* (relative3, states2, candidates2, named3) {
+    const listing = yield* entries4(relative3, candidates2, named3);
     const children3 = [];
     const pending = [];
     for (const entry of listing.entries) {
@@ -35957,17 +35957,17 @@ var fromInput5 = (input) => {
   return makeFilter3(toRules(items, false), selects ? "exclude" : "include", []);
 };
 var select = (rules2, options3) => makeFilter3(toRules(typeof rules2 === "string" ? [rules2] : Array.from(rules2), options3?.dot ?? false), "exclude", []);
-var toRules = (items, dot2) => items.map((item) => typeof item !== "string" ? item : item.startsWith("!") ? exclude(item.slice(1)) : include(item, {
-  dot: dot2
+var toRules = (items, dot3) => items.map((item) => typeof item !== "string" ? item : item.startsWith("!") ? exclude(item.slice(1)) : include(item, {
+  dot: dot3
 }));
-var toMatcher = (pattern2, dot2) => {
+var toMatcher = (pattern2, dot3) => {
   if (typeof pattern2 !== "string") {
     return pattern2;
   }
   if (!isRelativePattern(pattern2)) {
     throw new Error(`PathFilter patterns must be relative, without ".." segments or escaped "/": ${pattern2}`);
   }
-  return pathMatcher(compile2([pattern2], dot2 ?? true));
+  return pathMatcher(compile2([pattern2], dot3 ?? true));
 };
 var exclude = (pattern2, options3) => ({
   _tag: "Exclude",
@@ -50922,13 +50922,13 @@ var pyRoundN = (x2, n) => {
   const abs4 = Math.abs(x2);
   const digits = Math.min(100, n + 40);
   const long = abs4.toFixed(digits);
-  const dot2 = long.indexOf(".");
-  const tail2 = long.slice(dot2 + 1 + n);
+  const dot3 = long.indexOf(".");
+  const tail2 = long.slice(dot3 + 1 + n);
   const half = /^50*$/.test(tail2);
   const up = Number(abs4.toFixed(n));
   if (!half) return sign4 * up;
-  const down = Number(long.slice(0, dot2 + 1 + n));
-  const lastDigit = Number(long.charAt(dot2 + n));
+  const down = Number(long.slice(0, dot3 + 1 + n));
+  const lastDigit = Number(long.charAt(dot3 + n));
   return sign4 * (lastDigit % 2 === 0 ? down : up);
 };
 var pyMod = (x2, y2) => {
@@ -55253,8 +55253,8 @@ var HtmlValidator = class _HtmlValidator extends HtmlParser {
     if (SMIL_ANIMATION_TAGS.has(tag2)) {
       for (const attrName of ["to", "from", "by", "values"]) {
         for (const raw2 of values5(attrName)) {
-          const candidates = attrName === "values" ? raw2.split(";") : [raw2];
-          if (candidates.some(hasUnsafeScheme)) {
+          const candidates2 = attrName === "values" ? raw2.split(";") : [raw2];
+          if (candidates2.some(hasUnsafeScheme)) {
             this.unsafeUrl(attrName, pos);
           }
         }
@@ -60703,25 +60703,25 @@ function transverseMercator() {
 var t02 = /* @__PURE__ */ new Date();
 var t12 = /* @__PURE__ */ new Date();
 function timeInterval(floori, offseti, count3, field2) {
-  function interval(date3) {
+  function interval2(date3) {
     return floori(date3 = arguments.length === 0 ? /* @__PURE__ */ new Date() : /* @__PURE__ */ new Date(+date3)), date3;
   }
-  interval.floor = (date3) => {
+  interval2.floor = (date3) => {
     return floori(date3 = /* @__PURE__ */ new Date(+date3)), date3;
   };
-  interval.ceil = (date3) => {
+  interval2.ceil = (date3) => {
     return floori(date3 = new Date(date3 - 1)), offseti(date3, 1), floori(date3), date3;
   };
-  interval.round = (date3) => {
-    const d0 = interval(date3), d1 = interval.ceil(date3);
+  interval2.round = (date3) => {
+    const d0 = interval2(date3), d1 = interval2.ceil(date3);
     return date3 - d0 < d1 - date3 ? d0 : d1;
   };
-  interval.offset = (date3, step3) => {
+  interval2.offset = (date3, step3) => {
     return offseti(date3 = /* @__PURE__ */ new Date(+date3), step3 == null ? 1 : Math.floor(step3)), date3;
   };
-  interval.range = (start, stop, step3) => {
+  interval2.range = (start, stop, step3) => {
     const range7 = [];
-    start = interval.ceil(start);
+    start = interval2.ceil(start);
     step3 = step3 == null ? 1 : Math.floor(step3);
     if (!(start < stop) || !(step3 > 0)) return range7;
     let previous;
@@ -60730,7 +60730,7 @@ function timeInterval(floori, offseti, count3, field2) {
     while (previous < start && start < stop);
     return range7;
   };
-  interval.filter = (test) => {
+  interval2.filter = (test) => {
     return timeInterval((date3) => {
       if (date3 >= date3) while (floori(date3), !test(date3)) date3.setTime(date3 - 1);
     }, (date3, step3) => {
@@ -60747,17 +60747,17 @@ function timeInterval(floori, offseti, count3, field2) {
     });
   };
   if (count3) {
-    interval.count = (start, end3) => {
+    interval2.count = (start, end3) => {
       t02.setTime(+start), t12.setTime(+end3);
       floori(t02), floori(t12);
       return Math.floor(count3(t02, t12));
     };
-    interval.every = (step3) => {
+    interval2.every = (step3) => {
       step3 = Math.floor(step3);
-      return !isFinite(step3) || !(step3 > 0) ? null : !(step3 > 1) ? interval : interval.filter(field2 ? (d) => field2(d) % step3 === 0 : (d) => interval.count(0, d) % step3 === 0);
+      return !isFinite(step3) || !(step3 > 0) ? null : !(step3 > 1) ? interval2 : interval2.filter(field2 ? (d) => field2(d) % step3 === 0 : (d) => interval2.count(0, d) % step3 === 0);
     };
   }
-  return interval;
+  return interval2;
 }
 var millisecond = timeInterval(() => {
 }, (date3, step3) => {
@@ -60996,8 +60996,8 @@ function ticker(year, month, week, day, hour, minute) {
   function ticks2(start, stop, count3) {
     const reverse3 = stop < start;
     if (reverse3) [start, stop] = [stop, start];
-    const interval = count3 && typeof count3.range === "function" ? count3 : tickInterval(start, stop, count3);
-    const ticks3 = interval ? interval.range(start, +stop + 1) : [];
+    const interval2 = count3 && typeof count3.range === "function" ? count3 : tickInterval(start, stop, count3);
+    const ticks3 = interval2 ? interval2.range(start, +stop + 1) : [];
     return reverse3 ? ticks3.reverse() : ticks3;
   }
   function tickInterval(start, stop, count3) {
@@ -61901,15 +61901,15 @@ function identity6(domain2) {
   domain2 = arguments.length ? Array.from(domain2, number$1) : [0, 1];
   return linearish(scale);
 }
-function nice(domain2, interval) {
+function nice(domain2, interval2) {
   domain2 = domain2.slice();
   var i0 = 0, i1 = domain2.length - 1, x02 = domain2[i0], x12 = domain2[i1], t;
   if (x12 < x02) {
     t = i0, i0 = i1, i1 = t;
     t = x02, x02 = x12, x12 = t;
   }
-  domain2[i0] = interval.floor(x02);
-  domain2[i1] = interval.ceil(x12);
+  domain2[i0] = interval2.floor(x02);
+  domain2[i1] = interval2.ceil(x12);
   return domain2;
 }
 function transformLog(x2) {
@@ -62156,17 +62156,17 @@ function calendar(ticks2, tickInterval, year, month, week, day, hour, minute, se
   scale.domain = function(_) {
     return arguments.length ? domain2(Array.from(_, number6)) : domain2().map(date2);
   };
-  scale.ticks = function(interval) {
+  scale.ticks = function(interval2) {
     var d = domain2();
-    return ticks2(d[0], d[d.length - 1], interval == null ? 10 : interval);
+    return ticks2(d[0], d[d.length - 1], interval2 == null ? 10 : interval2);
   };
   scale.tickFormat = function(count3, specifier) {
     return specifier == null ? tickFormat2 : format12(specifier);
   };
-  scale.nice = function(interval) {
+  scale.nice = function(interval2) {
     var d = domain2();
-    if (!interval || typeof interval.range !== "function") interval = tickInterval(d[0], d[d.length - 1], interval == null ? 10 : interval);
-    return interval ? domain2(nice(d, interval)) : scale;
+    if (!interval2 || typeof interval2.range !== "function") interval2 = tickInterval(d[0], d[d.length - 1], interval2 == null ? 10 : interval2);
+    return interval2 ? domain2(nice(d, interval2)) : scale;
   };
   scale.copy = function() {
     return copy$1(scale, calendar(ticks2, tickInterval, year, month, week, day, hour, minute, second3, format12));
@@ -63983,13 +63983,13 @@ var utcIntervals = /* @__PURE__ */ new Map([
 ]);
 var intervalDuration = /* @__PURE__ */ Symbol("intervalDuration");
 var intervalType = /* @__PURE__ */ Symbol("intervalType");
-for (const [name, interval] of timeIntervals) {
-  interval[intervalDuration] = durations.get(name);
-  interval[intervalType] = "time";
+for (const [name, interval2] of timeIntervals) {
+  interval2[intervalDuration] = durations.get(name);
+  interval2[intervalType] = "time";
 }
-for (const [name, interval] of utcIntervals) {
-  interval[intervalDuration] = durations.get(name);
-  interval[intervalType] = "utc";
+for (const [name, interval2] of utcIntervals) {
+  interval2[intervalDuration] = durations.get(name);
+  interval2[intervalType] = "utc";
 }
 var utcFormatIntervals = [
   ["year", utcYear, "utc"],
@@ -64038,9 +64038,9 @@ function parseTimeInterval(input) {
       period *= 6;
       break;
   }
-  let interval = utcIntervals.get(name);
-  if (!interval) throw new Error(`unknown interval: ${input}`);
-  if (period > 1 && !interval.every) throw new Error(`non-periodic interval: ${name}`);
+  let interval2 = utcIntervals.get(name);
+  if (!interval2) throw new Error(`unknown interval: ${input}`);
+  if (period > 1 && !interval2.every) throw new Error(`non-periodic interval: ${name}`);
   return [name, period];
 }
 function timeInterval2(input) {
@@ -64050,21 +64050,21 @@ function utcInterval(input) {
   return asInterval(parseTimeInterval(input), "utc");
 }
 function asInterval([name, period], type) {
-  let interval = (type === "time" ? timeIntervals : utcIntervals).get(name);
+  let interval2 = (type === "time" ? timeIntervals : utcIntervals).get(name);
   if (period > 1) {
-    interval = interval.every(period);
-    interval[intervalDuration] = durations.get(name) * period;
-    interval[intervalType] = type;
+    interval2 = interval2.every(period);
+    interval2[intervalDuration] = durations.get(name) * period;
+    interval2[intervalType] = type;
   }
-  return interval;
+  return interval2;
 }
-function generalizeTimeInterval(interval, n) {
+function generalizeTimeInterval(interval2, n) {
   if (!(n > 1)) return;
-  const duration2 = interval[intervalDuration];
+  const duration2 = interval2[intervalDuration];
   if (!tickIntervals.some(([, d]) => d === duration2)) return;
   if (duration2 % durationDay2 === 0 && durationDay2 < duration2 && duration2 < durationMonth2) return;
   const [i] = tickIntervals[bisector(([, step3]) => Math.log(step3)).center(tickIntervals, Math.log(duration2 * n))];
-  return (interval[intervalType] === "time" ? timeInterval2 : utcInterval)(i);
+  return (interval2[intervalType] === "time" ? timeInterval2 : utcInterval)(i);
 }
 function formatTimeInterval(name, type, anchor2) {
   const format12 = type === "time" ? timeFormat : utcFormat;
@@ -64105,10 +64105,10 @@ function getFormatIntervals(type) {
 function inferTimeFormat(type, dates, anchor2) {
   const step3 = max8(pairs(dates, (a2, b) => Math.abs(b - a2)));
   if (step3 < 1e3) return formatTimeInterval("millisecond", "utc", anchor2);
-  for (const [name, interval, intervalType2, maxStep] of getFormatIntervals(type)) {
+  for (const [name, interval2, intervalType2, maxStep] of getFormatIntervals(type)) {
     if (step3 > maxStep) break;
     if (name === "hour" && !step3) break;
-    if (dates.every((d) => interval.floor(d) >= d)) return formatTimeInterval(name, intervalType2, anchor2);
+    if (dates.every((d) => interval2.floor(d) >= d)) return formatTimeInterval(name, intervalType2, anchor2);
   }
 }
 function formatConditional(format1, format22, template3) {
@@ -64344,23 +64344,23 @@ function maybeApplyInterval(V, scale) {
   const t = maybeIntervalTransform(scale?.interval, scale?.type);
   return t ? map$1(V, t) : V;
 }
-function maybeIntervalTransform(interval, type) {
-  const i = maybeInterval(interval, type);
+function maybeIntervalTransform(interval2, type) {
+  const i = maybeInterval(interval2, type);
   return i && ((v) => defined(v) ? i.floor(v) : v);
 }
-function maybeInterval(interval, type) {
-  if (interval == null) return;
-  if (typeof interval === "number") return numberInterval(interval);
-  if (typeof interval === "string") return (type === "time" ? timeInterval2 : utcInterval)(interval);
-  if (typeof interval.floor !== "function") throw new Error("invalid interval; missing floor method");
-  if (typeof interval.offset !== "function") throw new Error("invalid interval; missing offset method");
-  return interval;
+function maybeInterval(interval2, type) {
+  if (interval2 == null) return;
+  if (typeof interval2 === "number") return numberInterval(interval2);
+  if (typeof interval2 === "string") return (type === "time" ? timeInterval2 : utcInterval)(interval2);
+  if (typeof interval2.floor !== "function") throw new Error("invalid interval; missing floor method");
+  if (typeof interval2.offset !== "function") throw new Error("invalid interval; missing offset method");
+  return interval2;
 }
-function numberInterval(interval) {
-  interval = +interval;
-  if (0 < interval && interval < 1 && Number.isInteger(1 / interval)) interval = -1 / interval;
-  const n = Math.abs(interval);
-  return interval < 0 ? {
+function numberInterval(interval2) {
+  interval2 = +interval2;
+  if (0 < interval2 && interval2 < 1 && Number.isInteger(1 / interval2)) interval2 = -1 / interval2;
+  const n = Math.abs(interval2);
+  return interval2 < 0 ? {
     floor: (d) => Math.floor(d * n) / n,
     offset: (d, s2 = 1) => (d * n + Math.floor(s2)) / n,
     range: (lo, hi) => range5(Math.ceil(lo * n), hi * n).map((x2) => x2 / n)
@@ -64370,15 +64370,15 @@ function numberInterval(interval) {
     range: (lo, hi) => range5(Math.ceil(lo / n), hi / n).map((x2) => x2 * n)
   };
 }
-function maybeRangeInterval(interval, type) {
-  interval = maybeInterval(interval, type);
-  if (interval && typeof interval.range !== "function") throw new Error("invalid interval: missing range method");
-  return interval;
+function maybeRangeInterval(interval2, type) {
+  interval2 = maybeInterval(interval2, type);
+  if (interval2 && typeof interval2.range !== "function") throw new Error("invalid interval: missing range method");
+  return interval2;
 }
-function maybeNiceInterval(interval, type) {
-  interval = maybeRangeInterval(interval, type);
-  if (interval && typeof interval.ceil !== "function") throw new Error("invalid interval: missing ceil method");
-  return interval;
+function maybeNiceInterval(interval2, type) {
+  interval2 = maybeRangeInterval(interval2, type);
+  if (interval2 && typeof interval2.ceil !== "function") throw new Error("invalid interval: missing ceil method");
+  return interval2;
 }
 function isTimeInterval(t) {
   return isInterval(t) && typeof t?.floor === "function" && t.floor() instanceof Date;
@@ -65713,13 +65713,13 @@ function createScaleQ(key6, scale, channels2, {
   unknown: unknown2,
   round: round4,
   scheme: scheme2,
-  interval,
+  interval: interval2,
   range: range7 = registry.get(key6) === radius ? inferRadialRange(channels2, domain2) : registry.get(key6) === length3 ? inferLengthRange(channels2, domain2) : registry.get(key6) === opacity ? unit2 : void 0,
   interpolate = registry.get(key6) === color2 ? scheme2 == null && range7 !== void 0 ? rgb2 : quantitativeScheme(scheme2 !== void 0 ? scheme2 : type === "cyclical" ? "rainbow" : "turbo") : round4 ? round2 : number5,
   reverse: reverse3
 }) {
   domain2 = maybeRepeat(domain2);
-  interval = maybeRangeInterval(interval, type);
+  interval2 = maybeRangeInterval(interval2, type);
   if (type === "cyclical" || type === "sequential") type = "linear";
   if (typeof interpolate !== "function") interpolate = maybeInterpolator(interpolate);
   reverse3 = !!reverse3;
@@ -65759,7 +65759,7 @@ function createScaleQ(key6, scale, channels2, {
   if (nice3) scale.nice(maybeNice(nice3, type)), domain2 = scale.domain();
   if (range7 !== void 0) scale.range(range7);
   if (clamp5) scale.clamp(clamp5);
-  return { type, domain: domain2, range: range7, scale, interpolate, interval };
+  return { type, domain: domain2, range: range7, scale, interpolate, interval: interval2 };
 }
 function maybeRepeat(values5) {
   values5 = arrayify2(values5);
@@ -66022,9 +66022,9 @@ function createScaleUtc(key6, channels2, options3) {
   return createScaleT(key6, utcTime(), channels2, options3);
 }
 var ordinalImplicit = /* @__PURE__ */ Symbol("ordinal");
-function createScaleO(key6, scale, channels2, { type, interval, domain: domain2, range: range7, reverse: reverse3, hint }) {
-  interval = maybeRangeInterval(interval, type);
-  if (domain2 === void 0) domain2 = inferDomain(channels2, interval, key6);
+function createScaleO(key6, scale, channels2, { type, interval: interval2, domain: domain2, range: range7, reverse: reverse3, hint }) {
+  interval2 = maybeRangeInterval(interval2, type);
+  if (domain2 === void 0) domain2 = inferDomain(channels2, interval2, key6);
   if (type === "categorical" || type === ordinalImplicit) type = "ordinal";
   if (reverse3) domain2 = reverse2(domain2);
   domain2 = scale.domain(domain2).domain();
@@ -66032,11 +66032,11 @@ function createScaleO(key6, scale, channels2, { type, interval, domain: domain2,
     if (typeof range7 === "function") range7 = range7(domain2);
     scale.range(range7);
   }
-  return { type, domain: domain2, range: range7, scale, hint, interval };
+  return { type, domain: domain2, range: range7, scale, hint, interval: interval2 };
 }
-function createScaleOrdinal(key6, channels2, { type, interval, domain: domain2, range: range7, scheme: scheme2, unknown: unknown2, ...options3 }) {
-  interval = maybeRangeInterval(interval, type);
-  if (domain2 === void 0) domain2 = inferDomain(channels2, interval, key6);
+function createScaleOrdinal(key6, channels2, { type, interval: interval2, domain: domain2, range: range7, scheme: scheme2, unknown: unknown2, ...options3 }) {
+  interval2 = maybeRangeInterval(interval2, type);
+  if (domain2 === void 0) domain2 = inferDomain(channels2, interval2, key6);
   let hint;
   if (registry.get(key6) === symbol4) {
     hint = inferSymbolHint(channels2);
@@ -66093,7 +66093,7 @@ function maybeRound$1(scale, channels2, options3, key6) {
   scale.round = round4;
   return scale;
 }
-function inferDomain(channels2, interval, key6) {
+function inferDomain(channels2, interval2, key6) {
   const values5 = new InternSet();
   for (const { value: value4, domain: domain2 } of channels2) {
     if (domain2 !== void 0) return domain2();
@@ -66101,9 +66101,9 @@ function inferDomain(channels2, interval, key6) {
     for (const v of value4) values5.add(v);
   }
   if (key6 === "opacity") values5.add(0);
-  if (interval !== void 0) {
-    const [min10, max9] = extent(values5).map(interval.floor, interval);
-    return interval.range(min10, interval.offset(max9));
+  if (interval2 !== void 0) {
+    const [min10, max9] = extent(values5).map(interval2.floor, interval2);
+    return interval2.range(min10, interval2.offset(max9));
   }
   if (values5.size > 1e4 && registry.get(key6) === position$1) {
     throw new Error(`implicit ordinal domain of ${key6} scale has more than 10,000 values`);
@@ -66196,11 +66196,11 @@ function createScaleFunctions(descriptors) {
   const scales = {};
   const scaleFunctions = { scales };
   for (const [key6, descriptor] of Object.entries(descriptors)) {
-    const { scale, type, interval, label } = descriptor;
+    const { scale, type, interval: interval2, label } = descriptor;
     scales[key6] = exposeScale(descriptor);
     scaleFunctions[key6] = scale;
     scale.type = type;
-    if (interval != null) scale.interval = interval;
+    if (interval2 != null) scale.interval = interval2;
     if (label != null) scale.label = label;
   }
   return scaleFunctions;
@@ -66511,7 +66511,7 @@ function exposeScales(scales, context3) {
     return (key6 === "projection" ? context3 : scales)[key6];
   };
 }
-function exposeScale({ scale, type, domain: domain2, range: range7, interpolate, interval, transform: transform7, percent, pivot }) {
+function exposeScale({ scale, type, domain: domain2, range: range7, interpolate, interval: interval2, transform: transform7, percent, pivot }) {
   if (type === "identity") return { type: "identity", apply: (d) => d, invert: (d) => d };
   const unknown2 = scale.unknown ? scale.unknown() : void 0;
   return {
@@ -66524,7 +66524,7 @@ function exposeScale({ scale, type, domain: domain2, range: range7, interpolate,
     ...percent && { percent },
     // only exposed if truthy
     ...unknown2 !== void 0 && { unknown: unknown2 },
-    ...interval !== void 0 && { interval },
+    ...interval2 !== void 0 && { interval: interval2 },
     // quantitative
     ...interpolate !== void 0 && { interpolate },
     ...scale.clamp && { clamp: scale.clamp() },
@@ -67677,17 +67677,17 @@ function maybeInsetY({ inset, insetTop, insetBottom, ...options3 } = {}) {
 function maybeInset(inset, inset1, inset2) {
   return inset === void 0 && inset1 === void 0 && inset2 === void 0 ? offset ? [1, 0] : [0.5, 0.5] : [inset1, inset2];
 }
-function maybeIntervalValue(value4, { interval }) {
+function maybeIntervalValue(value4, { interval: interval2 }) {
   value4 = { ...maybeValue(value4) };
-  value4.interval = maybeInterval(value4.interval === void 0 ? interval : value4.interval);
+  value4.interval = maybeInterval(value4.interval === void 0 ? interval2 : value4.interval);
   return value4;
 }
 function maybeIntervalK(k2, maybeInsetK, options3, trivial) {
   const { [k2]: v, [`${k2}1`]: v1, [`${k2}2`]: v2 } = options3;
-  const { value: value4, interval } = maybeIntervalValue(v, options3);
-  if (value4 == null || interval == null && !trivial) return options3;
+  const { value: value4, interval: interval2 } = maybeIntervalValue(v, options3);
+  if (value4 == null || interval2 == null && !trivial) return options3;
   const label = labelof(v);
-  if (interval == null) {
+  if (interval2 == null) {
     let V;
     const kv = { transform: (data) => V || (V = valueof(data, value4)), label };
     return {
@@ -67700,26 +67700,26 @@ function maybeIntervalK(k2, maybeInsetK, options3, trivial) {
   let D1, V1;
   function transform7(data) {
     if (V1 !== void 0 && data === D1) return V1;
-    return V1 = map$1(valueof(D1 = data, value4), (v3) => interval.floor(v3));
+    return V1 = map$1(valueof(D1 = data, value4), (v3) => interval2.floor(v3));
   }
   return maybeInsetK({
     ...options3,
     [k2]: void 0,
     [`${k2}1`]: v1 === void 0 ? { transform: transform7, label } : v1,
-    [`${k2}2`]: v2 === void 0 ? { transform: (data) => transform7(data).map((v3) => interval.offset(v3)), label } : v2
+    [`${k2}2`]: v2 === void 0 ? { transform: (data) => transform7(data).map((v3) => interval2.offset(v3)), label } : v2
   });
 }
 function maybeIntervalMidK(k2, maybeInsetK, options3) {
   const { [k2]: v } = options3;
-  const { value: value4, interval } = maybeIntervalValue(v, options3);
-  if (value4 == null || interval == null) return options3;
+  const { value: value4, interval: interval2 } = maybeIntervalValue(v, options3);
+  if (value4 == null || interval2 == null) return options3;
   return maybeInsetK({
     ...options3,
     [k2]: {
       label: labelof(v),
       transform: (data) => {
-        const V1 = map$1(valueof(data, value4), (v2) => interval.floor(v2));
-        const V2 = V1.map((v2) => interval.offset(v2));
+        const V1 = map$1(valueof(data, value4), (v2) => interval2.floor(v2));
+        const V2 = V1.map((v2) => interval2.offset(v2));
         return V1.map(
           isTemporal(V1) ? (v1, v2) => v1 == null || isNaN(v1 = +v1) || (v2 = V2[v2], v2 == null) || isNaN(v2 = +v2) ? void 0 : new Date((v1 + v2) / 2) : (v1, v2) => v1 == null || (v2 = V2[v2], v2 == null) ? NaN : (+v1 + +v2) / 2
         );
@@ -68811,28 +68811,28 @@ function axisMark(mark, k2, data, properties, options3, initialize) {
     const { [k2]: scale } = scales;
     if (!scale) throw new Error(`missing scale: ${k2}`);
     const domain2 = scale.domain();
-    let { interval, ticks: ticks2, tickFormat: tickFormat2, tickSpacing = k2 === "x" ? 80 : 35 } = options3;
-    if (typeof ticks2 === "string" && hasTemporalDomain(scale)) interval = ticks2, ticks2 = void 0;
-    if (ticks2 === void 0) ticks2 = maybeRangeInterval(interval, scale.type) ?? inferTickCount(scale, tickSpacing);
+    let { interval: interval2, ticks: ticks2, tickFormat: tickFormat2, tickSpacing = k2 === "x" ? 80 : 35 } = options3;
+    if (typeof ticks2 === "string" && hasTemporalDomain(scale)) interval2 = ticks2, ticks2 = void 0;
+    if (ticks2 === void 0) ticks2 = maybeRangeInterval(interval2, scale.type) ?? inferTickCount(scale, tickSpacing);
     if (data2 == null) {
       if (isIterable2(ticks2)) {
         data2 = arrayify2(ticks2);
       } else if (isInterval(ticks2)) {
         data2 = inclusiveRange(ticks2, ...extent(domain2));
       } else if (scale.interval) {
-        let interval2 = scale.interval;
+        let interval3 = scale.interval;
         if (scale.ticks) {
           const [min10, max9] = extent(domain2);
-          const n = (max9 - min10) / interval2[intervalDuration];
-          interval2 = generalizeTimeInterval(interval2, n / ticks2) ?? interval2;
-          data2 = inclusiveRange(interval2, min10, max9);
+          const n = (max9 - min10) / interval3[intervalDuration];
+          interval3 = generalizeTimeInterval(interval3, n / ticks2) ?? interval3;
+          data2 = inclusiveRange(interval3, min10, max9);
         } else {
           data2 = domain2;
           const n = data2.length;
-          interval2 = generalizeTimeInterval(interval2, n / ticks2) ?? interval2;
-          if (interval2 !== scale.interval) data2 = inclusiveRange(interval2, ...extent(data2));
+          interval3 = generalizeTimeInterval(interval3, n / ticks2) ?? interval3;
+          if (interval3 !== scale.interval) data2 = inclusiveRange(interval3, ...extent(data2));
         }
-        if (interval2 === scale.interval) {
+        if (interval3 === scale.interval) {
           const n = Math.round(data2.length / ticks2);
           if (n > 1) data2 = data2.filter((d, i) => i % n === 0);
         }
@@ -68883,8 +68883,8 @@ function inferTextChannel(scale, data, ticks2, tickFormat2, anchor2) {
 function inferTickFormat(scale, data, ticks2, tickFormat2, anchor2) {
   return typeof tickFormat2 === "function" && !(scale.type === "log" && scale.tickFormat) ? tickFormat2 : tickFormat2 === void 0 && data && isTemporal(data) ? inferTimeFormat(scale.type, data, anchor2) ?? formatDefault : tickFormat2 === void 0 && data && isYearIntegers(data) ? String : scale.tickFormat ? scale.tickFormat(typeof ticks2 === "number" ? ticks2 : null, tickFormat2) : typeof tickFormat2 === "string" && scale.domain().length > 0 ? (isTemporal(scale.domain()) ? utcFormat : format10)(tickFormat2) : tickFormat2 === void 0 ? formatDefault : constant5(tickFormat2);
 }
-function inclusiveRange(interval, min10, max9) {
-  return interval.range(min10, interval.offset(interval.floor(max9)));
+function inclusiveRange(interval2, min10, max9) {
+  return interval2.range(min10, interval2.offset(interval2.floor(max9)));
 }
 var shapeTickBottom = {
   draw(context3, l) {
@@ -69133,16 +69133,16 @@ function exclusiveFacets(data, facets) {
   if (facets.length === 1) return { data, facets };
   const n = lengthof(data);
   const O = new Uint8Array(n);
-  let overlaps = 0;
+  let overlaps2 = 0;
   for (const facet of facets) {
     for (const i of facet) {
-      if (O[i]) ++overlaps;
+      if (O[i]) ++overlaps2;
       O[i] = 1;
     }
   }
-  if (overlaps === 0) return { data, facets };
+  if (overlaps2 === 0) return { data, facets };
   data = slice4(data);
-  const R2 = data[reindex] = new Uint32Array(n + overlaps);
+  const R2 = data[reindex] = new Uint32Array(n + overlaps2);
   facets = facets.map((facet) => slice4(facet, Uint32Array));
   let j = n;
   O.fill(0);
@@ -70180,8 +70180,8 @@ function applyScaleTransform(channel, options3) {
   const {
     type,
     percent,
-    interval,
-    transform: transform7 = percent ? (x2) => x2 == null ? NaN : x2 * 100 : maybeIntervalTransform(interval, type)
+    interval: interval2,
+    transform: transform7 = percent ? (x2) => x2 == null ? NaN : x2 * 100 : maybeIntervalTransform(interval2, type)
   } = options3[scale] ?? {};
   if (transform7 == null) return;
   channel.value = map$1(channel.value, transform7);
@@ -70564,7 +70564,7 @@ function binn(bx, by, gx, gy, {
     domain: domain2,
     cumulative,
     thresholds,
-    interval,
+    interval: interval2,
     ...options3
   } = inputs;
   const [GZ, setGZ] = maybeColumn(z);
@@ -70631,15 +70631,15 @@ function binn(bx, by, gx, gy, {
     ...Object.fromEntries(outputs.map(({ name, output }) => [name, output]))
   };
 }
-function mergeOptions$1({ cumulative, domain: domain2, thresholds, interval, ...outputs }, options3) {
-  return [outputs, { cumulative, domain: domain2, thresholds, interval, ...options3 }];
+function mergeOptions$1({ cumulative, domain: domain2, thresholds, interval: interval2, ...outputs }, options3) {
+  return [outputs, { cumulative, domain: domain2, thresholds, interval: interval2, ...options3 }];
 }
-function maybeBinValue(value4, { cumulative, domain: domain2, thresholds, interval }, defaultValue) {
+function maybeBinValue(value4, { cumulative, domain: domain2, thresholds, interval: interval2 }, defaultValue) {
   value4 = { ...maybeValue(value4) };
   if (value4.domain === void 0) value4.domain = domain2;
   if (value4.cumulative === void 0) value4.cumulative = cumulative;
   if (value4.thresholds === void 0) value4.thresholds = thresholds;
-  if (value4.interval === void 0) value4.interval = interval;
+  if (value4.interval === void 0) value4.interval = interval2;
   if (value4.value === void 0) value4.value = defaultValue;
   value4.thresholds = maybeThresholds(value4.thresholds, value4.interval);
   return value4;
@@ -70722,9 +70722,9 @@ function maybeBin(options3) {
   bin2.label = labelof(value4);
   return bin2;
 }
-function maybeThresholds(thresholds, interval, defaultThresholds = thresholdAuto) {
+function maybeThresholds(thresholds, interval2, defaultThresholds = thresholdAuto) {
   if (thresholds === void 0) {
-    return interval === void 0 ? defaultThresholds : maybeRangeInterval(interval);
+    return interval2 === void 0 ? defaultThresholds : maybeRangeInterval(interval2);
   }
   if (typeof thresholds === "string") {
     switch (thresholds.toLowerCase()) {
@@ -71391,14 +71391,14 @@ function requireIntervalTree() {
     node.rightPoints = ntree.rightPoints;
     node.count = ntree.count;
   }
-  function rebuildWithInterval(node, interval) {
+  function rebuildWithInterval(node, interval2) {
     var intervals = node.intervals([]);
-    intervals.push(interval);
+    intervals.push(interval2);
     rebuild(node, intervals);
   }
-  function rebuildWithoutInterval(node, interval) {
+  function rebuildWithoutInterval(node, interval2) {
     var intervals = node.intervals([]);
-    var idx = intervals.indexOf(interval);
+    var idx = intervals.indexOf(interval2);
     if (idx < 0) {
       return NOT_FOUND2;
     }
@@ -71416,47 +71416,47 @@ function requireIntervalTree() {
     }
     return result4;
   };
-  proto2.insert = function(interval) {
+  proto2.insert = function(interval2) {
     var weight = this.count - this.leftPoints.length;
     this.count += 1;
-    if (interval[1] < this.mid) {
+    if (interval2[1] < this.mid) {
       if (this.left) {
         if (4 * (this.left.count + 1) > 3 * (weight + 1)) {
-          rebuildWithInterval(this, interval);
+          rebuildWithInterval(this, interval2);
         } else {
-          this.left.insert(interval);
+          this.left.insert(interval2);
         }
       } else {
-        this.left = createIntervalTree([interval]);
+        this.left = createIntervalTree([interval2]);
       }
-    } else if (interval[0] > this.mid) {
+    } else if (interval2[0] > this.mid) {
       if (this.right) {
         if (4 * (this.right.count + 1) > 3 * (weight + 1)) {
-          rebuildWithInterval(this, interval);
+          rebuildWithInterval(this, interval2);
         } else {
-          this.right.insert(interval);
+          this.right.insert(interval2);
         }
       } else {
-        this.right = createIntervalTree([interval]);
+        this.right = createIntervalTree([interval2]);
       }
     } else {
-      var l = bounds.ge(this.leftPoints, interval, compareBegin);
-      var r = bounds.ge(this.rightPoints, interval, compareEnd);
-      this.leftPoints.splice(l, 0, interval);
-      this.rightPoints.splice(r, 0, interval);
+      var l = bounds.ge(this.leftPoints, interval2, compareBegin);
+      var r = bounds.ge(this.rightPoints, interval2, compareEnd);
+      this.leftPoints.splice(l, 0, interval2);
+      this.rightPoints.splice(r, 0, interval2);
     }
   };
-  proto2.remove = function(interval) {
+  proto2.remove = function(interval2) {
     var weight = this.count - this.leftPoints;
-    if (interval[1] < this.mid) {
+    if (interval2[1] < this.mid) {
       if (!this.left) {
         return NOT_FOUND2;
       }
       var rw = this.right ? this.right.count : 0;
       if (4 * rw > 3 * (weight - 1)) {
-        return rebuildWithoutInterval(this, interval);
+        return rebuildWithoutInterval(this, interval2);
       }
-      var r = this.left.remove(interval);
+      var r = this.left.remove(interval2);
       if (r === EMPTY2) {
         this.left = null;
         this.count -= 1;
@@ -71465,15 +71465,15 @@ function requireIntervalTree() {
         this.count -= 1;
       }
       return r;
-    } else if (interval[0] > this.mid) {
+    } else if (interval2[0] > this.mid) {
       if (!this.right) {
         return NOT_FOUND2;
       }
       var lw = this.left ? this.left.count : 0;
       if (4 * lw > 3 * (weight - 1)) {
-        return rebuildWithoutInterval(this, interval);
+        return rebuildWithoutInterval(this, interval2);
       }
-      var r = this.right.remove(interval);
+      var r = this.right.remove(interval2);
       if (r === EMPTY2) {
         this.right = null;
         this.count -= 1;
@@ -71484,13 +71484,13 @@ function requireIntervalTree() {
       return r;
     } else {
       if (this.count === 1) {
-        if (this.leftPoints[0] === interval) {
+        if (this.leftPoints[0] === interval2) {
           return EMPTY2;
         } else {
           return NOT_FOUND2;
         }
       }
-      if (this.leftPoints.length === 1 && this.leftPoints[0] === interval) {
+      if (this.leftPoints.length === 1 && this.leftPoints[0] === interval2) {
         if (this.left && this.right) {
           var p = this;
           var n = this.left;
@@ -71517,17 +71517,17 @@ function requireIntervalTree() {
         }
         return SUCCESS;
       }
-      for (var l = bounds.ge(this.leftPoints, interval, compareBegin); l < this.leftPoints.length; ++l) {
-        if (this.leftPoints[l][0] !== interval[0]) {
+      for (var l = bounds.ge(this.leftPoints, interval2, compareBegin); l < this.leftPoints.length; ++l) {
+        if (this.leftPoints[l][0] !== interval2[0]) {
           break;
         }
-        if (this.leftPoints[l] === interval) {
+        if (this.leftPoints[l] === interval2) {
           this.count -= 1;
           this.leftPoints.splice(l, 1);
-          for (var r = bounds.ge(this.rightPoints, interval, compareEnd); r < this.rightPoints.length; ++r) {
-            if (this.rightPoints[r][1] !== interval[1]) {
+          for (var r = bounds.ge(this.rightPoints, interval2, compareEnd); r < this.rightPoints.length; ++r) {
+            if (this.rightPoints[r][1] !== interval2[1]) {
               break;
-            } else if (this.rightPoints[r] === interval) {
+            } else if (this.rightPoints[r] === interval2) {
               this.rightPoints.splice(r, 1);
               return SUCCESS;
             }
@@ -71659,16 +71659,16 @@ function requireIntervalTree() {
     this.root = root3;
   }
   var tproto = IntervalTree.prototype;
-  tproto.insert = function(interval) {
+  tproto.insert = function(interval2) {
     if (this.root) {
-      this.root.insert(interval);
+      this.root.insert(interval2);
     } else {
-      this.root = new IntervalTreeNode(interval[0], null, null, [interval], [interval]);
+      this.root = new IntervalTreeNode(interval2[0], null, null, [interval2], [interval2]);
     }
   };
-  tproto.remove = function(interval) {
+  tproto.remove = function(interval2) {
     if (this.root) {
-      var r = this.root.remove(interval);
+      var r = this.root.remove(interval2);
       if (r === EMPTY2) {
         this.root = null;
       }
@@ -71741,6 +71741,127 @@ var normalizeMean = normalizeAccessor(mean);
 var normalizeMedian = normalizeAccessor(median);
 var normalizeMin = normalizeAccessor(min8);
 var normalizeSum = normalizeAccessor(sum3);
+
+// packages/ui/src/viz/plot-labels.ts
+var textWidth = (text5) => Array.from(text5).reduce(
+  (width3, c3) => width3 + (/[MW@%]|[^ -~]/u.test(c3) ? 12 : /[A-Z]/u.test(c3) ? 9 : 8),
+  0
+);
+var overlaps = (a2, b) => a2.left < b.right && a2.right > b.left && a2.top < b.bottom && a2.bottom > b.top;
+var candidates = ({ side, radius: radius2 }, faceted) => {
+  const dx = Math.max(7, radius2 + 2), dy = radius2 + 11;
+  const top2 = [0, -dy, "middle"], bottom2 = [0, dy, "middle"];
+  const right2 = [dx, 0, "start"], left2 = [-dx, 0, "end"];
+  if (side === "point")
+    return [
+      top2,
+      right2,
+      bottom2,
+      left2,
+      [dx, -dy, "start"],
+      [dx, dy, "start"],
+      [-dx, -dy, "end"],
+      [-dx, dy, "end"]
+    ];
+  if (side === "ruleX" || side === "bandX") {
+    const y2 = side === "bandX" || faceted ? 12 : -13;
+    const alternate = faceted ? 32 : -y2;
+    return [
+      [0, y2, "middle"],
+      [4, y2, "start"],
+      [-4, y2, "end"],
+      [0, alternate, "middle"],
+      [4, alternate, "start"],
+      [-4, alternate, "end"]
+    ];
+  }
+  if (side === "ruleY" || side === "bandY")
+    return [
+      [-6, 0, "end"],
+      [-6, -11, "end"],
+      [-6, 11, "end"]
+    ];
+  if (side === "top") return [top2, [dx, -dy, "start"], [-dx, -dy, "end"], right2, left2];
+  if (side === "bottom") return [bottom2, [dx, dy, "start"], [-dx, dy, "end"], right2, left2];
+  const [x2, , anchor2] = side === "left" || side === "before" ? left2 : right2;
+  return [
+    [x2, 0, anchor2],
+    [x2, -20, anchor2],
+    [x2, 20, anchor2]
+  ];
+};
+var spread2 = (items, top2, bottom2) => {
+  items.sort((a2, b) => a2.y - b.y);
+  let floor = top2;
+  items.forEach((item, i) => {
+    const y2 = Math.max(floor, Math.min(item.y, bottom2 - 20 * (items.length - 1 - i)));
+    item.offset = y2 - item.y;
+    floor = y2 + 20;
+  });
+};
+var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(labels2, {
+  ...facet?.fx ? { fx: (l) => l.datum && Reflect.get(l.datum, facet.fx) } : {},
+  ...facet?.fy ? { fy: (l) => l.datum && Reflect.get(l.datum, facet.fy) } : {},
+  x: "x",
+  y: "y",
+  text: "text",
+  fill: "var(--foreground)",
+  stroke: "var(--background)",
+  strokeWidth: 3,
+  fontWeight: 600,
+  render(index3, scales, channels2, dims, context3, next2) {
+    const group5 = next2?.(index3, scales, channels2, dims, context3);
+    if (!group5) return null;
+    const items = [...group5.querySelectorAll("text")].map((el, i) => {
+      const k2 = index3[i];
+      return {
+        el,
+        label: labels2[k2],
+        x: Number(channels2.x?.[k2]),
+        y: Number(channels2.y?.[k2]),
+        offset: 0
+      };
+    });
+    const top2 = dims.marginTop, bottom2 = dims.height - dims.marginBottom;
+    const faceted = Boolean(facet?.fx || facet?.fy);
+    for (const side of ["before", "after"])
+      spread2(
+        items.filter((item) => item.label.side === side),
+        faceted ? top2 + 9 : top2,
+        faceted ? bottom2 - 9 : bottom2
+      );
+    const occupied = markers3(items[0]?.label.datum).map((point3) => {
+      const x2 = scales.x(point3.x), y2 = scales.y(point3.y), r = point3.radius;
+      return { left: x2 - r, right: x2 + r, top: y2 - r, bottom: y2 + r };
+    });
+    for (const { el, label, x: x2, y: y2, offset: offset2 } of items) {
+      const width3 = textWidth(label.text);
+      const annotation2 = label.side.startsWith("rule") || label.side.startsWith("band");
+      let placed = false;
+      for (const [dx, dy, anchor2] of candidates(label, faceted)) {
+        const left2 = x2 + dx - (anchor2 === "end" ? width3 : anchor2 === "middle" ? width3 / 2 : 0);
+        const center2 = y2 + dy + offset2;
+        const box = {
+          left: left2 - 2,
+          right: left2 + width3 + 2,
+          top: center2 - 9,
+          bottom: center2 + 9
+        };
+        if (box.left < dims.marginLeft - (faceted ? 0 : leftSpace) || box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) || box.top < (faceted ? top2 : top2 - 26) || box.bottom > (faceted ? bottom2 : bottom2 + (label.side === "bottom" ? 26 : 9)) || occupied.some((other) => overlaps(box, other)))
+          continue;
+        occupied.push(box);
+        el.setAttribute("text-anchor", anchor2);
+        el.setAttribute("dx", String(dx));
+        el.setAttribute("dy", String(dy + offset2));
+        el.setAttribute(annotation2 ? "data-viz-annotation" : "data-viz-value", "");
+        placed = true;
+        break;
+      }
+      if (!placed) el.remove();
+    }
+    return group5;
+  }
+});
 
 // node_modules/.pnpm/linkedom@0.18.15/node_modules/linkedom/worker.js
 var CHANGED = /* @__PURE__ */ Symbol("changed");
@@ -89205,6 +89326,16 @@ var PLOT_MARK_TYPES = [
   "step",
   "area",
   "barX",
+  "dotX",
+  "lollipop",
+  "lollipopX",
+  "dumbbell",
+  "dumbbellX",
+  "range",
+  "rangeX",
+  "stackedBar",
+  "stackedBarX",
+  "slope",
   "ruleY",
   "ruleX",
   "bandY",
@@ -89215,11 +89346,17 @@ var safeLink = /^(?:https?:\/\/|#|\/[^/])[^\s<>"]+$/iu;
 var href = Schema_exports.String.check(Schema_exports.isPattern(safeLink));
 var domain = Schema_exports.Tuple([Schema_exports.Finite, Schema_exports.Finite]);
 var text3 = Schema_exports.optionalKey(Schema_exports.String);
+var bounded3 = (minimum, maximum) => Schema_exports.optionalKey(Schema_exports.Finite.check(Schema_exports.isBetween({ minimum, maximum })));
+var scaleType = Schema_exports.optionalKey(Schema_exports.Literals(["linear", "log"]));
 var PlotDatumSchema = Schema_exports.Struct({
   id: Schema_exports.String,
   label: Schema_exports.String,
   x: Schema_exports.optionalKey(Schema_exports.Union([Schema_exports.String, Schema_exports.Finite])),
   y: Schema_exports.Finite,
+  y2: Schema_exports.optionalKey(Schema_exports.Finite),
+  size: Schema_exports.optionalKey(Schema_exports.Finite.check(Schema_exports.isGreaterThan(0))),
+  valueLabel: text3,
+  note: text3,
   href: Schema_exports.optionalKey(href),
   fx: text3,
   fy: text3,
@@ -89233,10 +89370,15 @@ var PlotMarkSchema = Schema_exports.Struct({
   curve: Schema_exports.optionalKey(Schema_exports.Literals(["step-before", "step-after"])),
   value: Schema_exports.optionalKey(Schema_exports.Finite),
   range: Schema_exports.optionalKey(domain),
+  radius: Schema_exports.optionalKey(
+    Schema_exports.Finite.check(Schema_exports.isGreaterThan(0), Schema_exports.isLessThanOrEqualTo(24))
+  ),
+  opacity: bounded3(0, 1),
+  startLabel: text3,
+  endLabel: text3,
+  annotate: Schema_exports.optionalKey(Schema_exports.Boolean),
   dither: Schema_exports.optionalKey(DitherStyleSchema),
-  ditherDensity: Schema_exports.optionalKey(
-    Schema_exports.Finite.check(Schema_exports.isGreaterThanOrEqualTo(0), Schema_exports.isLessThanOrEqualTo(1))
-  )
+  ditherDensity: bounded3(0, 1)
 });
 var PlotSpecSchema = Schema_exports.Struct({
   id: Schema_exports.String,
@@ -89249,8 +89391,15 @@ var PlotSpecSchema = Schema_exports.Struct({
   yUnit: text3,
   xDomain: Schema_exports.optionalKey(domain),
   yDomain: Schema_exports.optionalKey(domain),
+  xScale: scaleType,
+  yScale: scaleType,
+  width: bounded3(280, 1200),
+  height: bounded3(160, 1200),
+  compactTicks: Schema_exports.optionalKey(Schema_exports.Boolean),
   facet: Schema_exports.optionalKey(Schema_exports.Struct({ fx: text3, fy: text3 })),
-  directLabels: Schema_exports.optionalKey(Schema_exports.Union([Schema_exports.Boolean, Schema_exports.Literal("auto")])),
+  directLabels: Schema_exports.optionalKey(
+    Schema_exports.Union([Schema_exports.Boolean, Schema_exports.Literals(["auto", "value", "label", "both"])])
+  ),
   source: Schema_exports.optionalKey(Schema_exports.Struct({ label: Schema_exports.String, href })),
   data: Schema_exports.Array(PlotDatumSchema),
   marks: Schema_exports.Array(PlotMarkSchema)
@@ -89259,7 +89408,10 @@ var PlotSpecJson = Schema_exports.fromJsonString(PlotSpecSchema);
 var decodePlotSpec = Schema_exports.decodeUnknownOption(PlotSpecJson);
 var validatePlotSpecJson = (raw2) => {
   const decoded2 = decodePlotSpec(raw2);
-  if (Option_exports.isSome(decoded2)) return { ok: true, spec: decoded2.value };
+  if (Option_exports.isSome(decoded2)) {
+    const error2 = invalidSpec(decoded2.value);
+    return error2 ? { ok: false, error: error2 } : { ok: true, spec: decoded2.value };
+  }
   return { ok: false, error: "Invalid plot spec JSON: expected a JSON-only plot specification." };
 };
 var jsonForTemplate = (value4) => JSON.stringify(value4).replace(
@@ -89303,10 +89455,23 @@ var invalidSpec = (spec2) => {
   if (!spec2.marks.length) return "Specify at least one mark.";
   for (const bounds of [spec2.xDomain, spec2.yDomain])
     if (bounds && bounds[0] >= bounds[1]) return "Axis domains must increase.";
-  const horizontal = spec2.marks.some((m) => m.type === "barX");
+  const horizontal = spec2.marks.some(horizontalMark);
+  const ordinalX = !horizontal && (spec2.marks.some((m) => m.type === "slope") || spec2.data.some((d) => typeof d.x !== "number"));
   const limits = horizontal ? spec2.xDomain : spec2.yDomain;
-  if (limits && spec2.data.some((d) => d.y < limits[0] || d.y > limits[1]))
+  const logValues = (horizontal ? spec2.xScale : spec2.yScale) === "log";
+  const values5 = spec2.data.flatMap((d) => d.y2 === void 0 ? [d.y] : [d.y, d.y2]);
+  if (limits && values5.some((n) => n < limits[0] || n > limits[1]))
     return "Value domain excludes data.";
+  if (logValues && (values5.some((n) => n <= 0) || spec2.marks.some(zeroBased)))
+    return "Log scales require positive values and cannot start at zero.";
+  if (horizontal && spec2.yScale === "log" || !horizontal && spec2.xScale === "log" && (spec2.data.some((d) => typeof d.x !== "number" || d.x <= 0) || spec2.marks.some((m) => m.type === "slope")))
+    return "Log scales require positive numeric coordinates.";
+  for (const [scale, bounds, axis2] of [
+    [spec2.xScale, spec2.xDomain, "X"],
+    [spec2.yScale, spec2.yDomain, "Y"]
+  ])
+    if (scale === "log" && (bounds && bounds[0] <= 0 || refs2(spec2, axis2).some((n) => n <= 0)))
+      return "Log scales require positive domains and references.";
   if (!horizontal && spec2.xDomain && spec2.data.some(
     (d) => typeof d.x === "number" && spec2.xDomain && (d.x < spec2.xDomain[0] || d.x > spec2.xDomain[1])
   ))
@@ -89318,13 +89483,20 @@ var invalidSpec = (spec2) => {
     if (m.color && !validColor.test(m.color)) return "Invalid mark color.";
     if (reference(m)) {
       const x2 = m.type.endsWith("X");
+      if (x2 ? ordinalX : horizontal) return m.type + " requires a numeric axis.";
       const bounds = x2 ? spec2.xDomain : spec2.yDomain;
-      const coords = m.range ?? (m.value === void 0 ? [] : [m.value]);
+      const coords = referenceValues(m);
       if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
         return m.type + " is outside the domain.";
     }
-    if (horizontal && !reference(m) && m.type !== "barX")
-      return "Use barX with horizontal scales only.";
+    if (horizontal && !reference(m) && !horizontalMark(m))
+      return "Do not mix horizontal and vertical marks.";
+    if (stacked(m) && seriesFor(spec2, m).some(
+      (group5) => group5.data.some(
+        (d) => !Number.isFinite(d.end) || limits && (d.end < limits[0] || d.end > limits[1])
+      )
+    ))
+      return "Stack total exceeds the value domain.";
     if (m.series !== void 0 && !spec2.data.some((row) => row.series === m.series))
       return "Unknown series: " + m.series;
   }
@@ -89334,35 +89506,65 @@ var invalidSpec = (spec2) => {
   return void 0;
 };
 var reference = (m) => m.type.startsWith("rule") || m.type.startsWith("band");
-var bar = (m) => m.type === "bar" || m.type === "barX";
+var horizontalMark = (m) => !reference(m) && m.type.endsWith("X");
+var stacked = (m) => m.type === "stackedBar" || m.type === "stackedBarX";
+var bar = (m) => m.type === "bar" || m.type === "barX" || stacked(m);
+var zeroBased = (m) => bar(m) || m.type === "area" || m.type.startsWith("lollipop");
+var interval = (m) => m.type.startsWith("dumbbell") || m.type.startsWith("range");
+var dot2 = (m) => m.type === "dot" || m.type === "scatter" || m.type === "dotX";
 var dimension = (label, unit3) => [label, unit3].filter(Boolean).join(" \xB7 ");
 var link5 = (label, url) => url && safeLink.test(url) ? `<a href="${htmlEscape(url)}" target="_blank" rel="noopener noreferrer">${htmlEscape(label)}</a>` : htmlEscape(label);
 var tableMarkup = (spec2) => {
-  const columns = ["x", "y", "series", "fx", "fy"].filter(
+  const columns = ["x", "y2", "y", "size", "series", "fx", "fy", "note"].filter(
     (k2) => k2 === "y" || spec2.data.some((d) => d[k2] !== void 0)
   );
-  const horizontal = spec2.marks.some((mark) => mark.type === "barX");
+  const horizontal = spec2.marks.some(horizontalMark);
+  const pair2 = spec2.marks.find(interval);
+  const unit3 = (horizontal ? spec2.xUnit : spec2.yUnit) ?? spec2.unit;
   const headings = {
     x: horizontal ? dimension(spec2.yLabel, spec2.yUnit) || "Category" : dimension(spec2.xLabel, spec2.xUnit) || "X",
-    y: horizontal ? dimension(spec2.xLabel, spec2.xUnit ?? spec2.unit) || "Value" : dimension(spec2.yLabel, spec2.yUnit ?? spec2.unit) || "Y",
+    y2: dimension(pair2?.startLabel ?? "Start", unit3),
+    y: dimension(pair2?.endLabel ?? (horizontal ? spec2.xLabel : spec2.yLabel), unit3) || (horizontal ? "Value" : "Y"),
+    size: "Size",
+    note: "Note",
     series: "Series",
     fx: "Column",
     fy: "Row"
   };
-  const align = (numeric) => numeric ? ' data-align="end"' : "";
-  const head6 = columns.map(
-    (k2) => `<th scope="col"${align(k2 === "y" || k2 === "x" && spec2.data.every((d) => typeof d.x === "number"))}>${htmlEscape(headings[k2])}</th>`
-  ).join("");
+  const align = (numeric2) => numeric2 ? ' data-align="end"' : "";
+  const numeric = (k2) => k2 === "y" || k2 === "y2" || k2 === "size" || k2 === "x" && spec2.data.every((d) => typeof d.x === "number");
+  const head6 = columns.map((k2) => `<th scope="col"${align(numeric(k2))}>${htmlEscape(headings[k2])}</th>`).join("");
   const body = spec2.data.map(
     (d) => `<tr data-viz-id="${htmlEscape(d.id)}"><th scope="row">${link5(d.label, d.href)}</th>${columns.map((k2) => `<td${align(typeof d[k2] === "number")}>${htmlEscape(String(d[k2] ?? ""))}</td>`).join("")}</tr>`
   ).join("");
   return `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Chart data"><table data-viz-companion><caption>${htmlEscape(spec2.title)}</caption><thead><tr><th scope="col">Label</th>${head6}</tr></thead><tbody>${body}</tbody></table></div></details>`;
 };
-var numericAxis = (values5, bounds, zero6, label) => {
+var compactTick = (n) => {
+  for (const [divisor, suffix] of [
+    [1e12, "T"],
+    [1e9, "B"],
+    [1e6, "M"],
+    [1e3, "k"]
+  ])
+    if (Math.abs(n) >= divisor) return Number((n / divisor).toPrecision(4)) + suffix;
+  return tickText(n);
+};
+var logTicks = (low, high) => {
+  const first2 = Math.ceil(Math.log10(low));
+  const last2 = Math.floor(Math.log10(high));
+  const ticks2 = [];
+  const step3 = Math.max(1, Math.ceil((last2 - first2) / 5));
+  for (let e = first2; e <= last2; e += step3) ticks2.push(Number("1e" + e));
+  if (ticks2.length >= 2) return ticks2;
+  const center2 = Number((Math.sqrt(low) * Math.sqrt(high)).toPrecision(6));
+  return center2 > low && center2 < high ? [low, center2, high] : [low, high];
+};
+var numericAxis = (values5, bounds, zero6, label, scale, compact3) => {
+  const log5 = scale === "log";
   let low = bounds?.[0] ?? values5.reduce((a2, b) => Math.min(a2, b), Infinity);
   let high = bounds?.[1] ?? values5.reduce((a2, b) => Math.max(a2, b), -Infinity);
-  if (!Number.isFinite(low)) low = 0;
-  if (!Number.isFinite(high)) high = 1;
+  if (!Number.isFinite(low)) low = log5 ? 1 : 0;
+  if (!Number.isFinite(high)) high = log5 ? 10 : 1;
   if (zero6) {
     low = Math.min(low, 0);
     high = Math.max(high, 0);
@@ -89372,25 +89574,25 @@ var numericAxis = (values5, bounds, zero6, label) => {
     if (!zero6) low -= pad5;
     high += pad5;
   }
-  const scale = niceScale(low, high);
-  const ticks2 = bounds ? [
+  const nice3 = log5 ? void 0 : niceScale(low, high);
+  const ticks2 = !nice3 ? logTicks(low, high) : bounds ? [
     low,
-    ...scale.ticks.filter(
+    ...nice3.ticks.filter(
       (t) => t - low >= (high - low) * 0.18 && high - t >= (high - low) * 0.18
     ),
     high
-  ] : scale.ticks;
-  const { title: title2, labels: labels2 } = axisTicks(ticks2, label);
+  ] : nice3.ticks;
+  const short = compact3 ?? log5 ? ticks2.map(compactTick) : [];
+  const { title: title2, labels: labels2 } = new Set(short).size === ticks2.length ? { title: label, labels: short } : axisTicks(ticks2, label);
   return {
-    domain: bounds ? [low, high] : [scale.min, scale.max],
+    domain: bounds || !nice3 ? [low, high] : [nice3.min, nice3.max],
     ticks: ticks2,
     tickFormat: (v) => labels2[ticks2.indexOf(v)] ?? "",
     label: title2 || null
   };
 };
-var refs2 = (spec2, axis2) => spec2.marks.flatMap(
-  (m) => reference(m) && m.type.endsWith(axis2) ? m.range ?? (m.value === void 0 ? [] : [m.value]) : []
-);
+var referenceValues = (m) => m.type.startsWith("band") ? m.range ?? [] : m.value === void 0 ? [] : [m.value];
+var refs2 = (spec2, axis2) => spec2.marks.flatMap((m) => reference(m) && m.type.endsWith(axis2) ? referenceValues(m) : []);
 var dashPatterns = ["none", "6 3", "2 3", "8 3 2 3", "1 4", "10 4", "5 2 1 2", "2 5"];
 var pointSymbols = [
   "circle",
@@ -89402,40 +89604,103 @@ var pointSymbols = [
   "wye",
   "hexagon"
 ];
+var facetKey = (spec2, d) => [spec2.facet?.fx, spec2.facet?.fy].map((k2) => k2 && Reflect.get(d, k2));
+var categoryKey = (spec2, d) => JSON.stringify([d.x ?? d.label, ...facetKey(spec2, d)]);
+var seriesFor = (spec2, mark) => {
+  if (reference(mark)) return [{ series: void 0, data: [] }];
+  const groups = /* @__PURE__ */ new Map();
+  const ranges = /* @__PURE__ */ new Map();
+  for (const d of spec2.data) {
+    if (mark.series !== void 0 && d.series !== mark.series) continue;
+    if (interval(mark) && d.y2 === void 0) {
+      const key7 = categoryKey(spec2, d);
+      const span3 = ranges.get(key7);
+      if (!span3) ranges.set(key7, { datum: d, start: d.y, end: d.y });
+      else {
+        span3.start = Math.min(span3.start, d.y);
+        if (d.y > span3.end) {
+          span3.end = d.y;
+          span3.datum = d;
+        }
+      }
+      continue;
+    }
+    const key6 = mark.type === "slope" ? d.series ?? d.label : d.series;
+    const rows = groups.get(key6) ?? [];
+    rows.push({ datum: d, start: interval(mark) ? d.y2 ?? d.y : 0, end: d.y });
+    groups.set(key6, rows);
+  }
+  if (ranges.size)
+    groups.set(mark.series, [...groups.get(mark.series) ?? [], ...ranges.values()]);
+  if (stacked(mark)) {
+    const totals = /* @__PURE__ */ new Map();
+    for (const rows of groups.values()) {
+      for (const row of rows) {
+        const key6 = categoryKey(spec2, row.datum) + (row.datum.y < 0 ? "-" : "+");
+        const prior = totals.get(key6);
+        if (prior) prior.interior = true;
+        row.start = prior?.end ?? 0;
+        row.end = row.start + row.datum.y;
+        totals.set(key6, row);
+      }
+    }
+  }
+  return [...groups].map(([series, data]) => ({ series, data }));
+};
 var layersFor = (spec2, id3) => {
-  const groups = [...new Set(spec2.data.map((d) => d.series))];
   const defs = [];
-  let bars = 0, seriesIndex = 0;
-  const layers = spec2.marks.flatMap(
-    (mark) => (reference(mark) || mark.series !== void 0 ? [mark.series] : groups).map((series) => ({
-      mark,
-      series
-    }))
-  ).map(({ mark, series }, index3) => {
+  let bars = 0, seriesIndex = 0, barIndex = 0, pointIndex = 0;
+  const layers = spec2.marks.flatMap((mark) => {
+    const order = bars;
+    const groups = seriesFor(spec2, mark);
+    if (bar(mark)) bars += stacked(mark) ? 1 : groups.length;
+    return groups.map((group5, i) => ({ ...group5, mark, order: order + (stacked(mark) ? 0 : i) }));
+  }).map(({ mark, series, data, order }, index3) => {
     const slot = reference(mark) ? 0 : seriesIndex++;
     const color3 = mark.color && validColor.test(mark.color) ? mark.color : reference(mark) ? "var(--primary)" : `var(--viz-${slot % 8 + 1})`;
-    const order = bar(mark) ? bars++ : 0;
-    const texture = mark.dither ?? (order > 0 ? ["lattice", "bayer4", "halftone", "bayer8"][(order - 1) % 4] : void 0);
+    const style = bar(mark) ? barIndex++ : 0;
+    const texture = mark.dither ?? (style > 0 ? ["lattice", "bayer4", "halftone", "bayer8"][(style - 1) % 4] : void 0);
     const pattern2 = `${id3}-dither-${defs.length + 1}`;
-    const density2 = mark.ditherDensity ?? 0.5;
+    const density2 = mark.ditherDensity ?? (style > 4 ? 0.28 : texture === "bayer8" && !mark.dither ? 0.7 : 0.5);
     if (texture)
       defs.push(svgDitherPattern({ style: texture, id: pattern2, density: density2, ink: color3 }));
     const fill = texture ? `url(#${pattern2})` : color3;
     const dash = mark.type.startsWith("rule") ? "4 3" : dashPatterns[slot % 8] ?? "none";
-    const line4 = mark.type === "line" || mark.type === "step";
-    const name = [mark.label ?? (!series || spec2.marks.length > 1 ? mark.type : ""), series].filter(Boolean).join(" \xB7 ");
+    const line4 = mark.type === "line" || mark.type === "step" || mark.type === "slope";
+    const name = [mark.label ?? (series ? "" : mark.type), series].filter(Boolean).join(" \xB7 ");
     const className = `layer-${index3}`;
-    const point3 = mark.type === "dot" || mark.type === "scatter";
-    const symbol5 = point3 ? pointSymbols[slot % pointSymbols.length] ?? "circle" : "circle";
-    const radius2 = line4 ? 3 : mark.type === "dot" ? 4 : 5;
-    const key6 = (svg2) => {
-      const path2 = point3 ? svg2.querySelector(`.${className} path`)?.getAttribute("d") : void 0;
-      const swatch = point3 ? path2 ? `<path transform="translate(12,10)" d="${path2}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${radius2}" fill="${htmlEscape(fill)}"/>` : line4 || mark.type.startsWith("rule") ? `<line x2="24" y1="6" y2="6" stroke="${htmlEscape(color3)}" stroke-width="2" stroke-dasharray="${dash}"/>` : `<rect x="3" y="1" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
-      return `<span><svg width="24" height="${point3 ? 20 : 12}" aria-hidden="true">${swatch}</svg>${htmlEscape(name)}</span>`;
+    const point3 = dot2(mark) || mark.type.startsWith("lollipop");
+    const symbol5 = point3 ? pointSymbols[pointIndex++ % pointSymbols.length] ?? "circle" : "circle";
+    const radius2 = mark.radius ?? (line4 ? 3 : mark.type === "dot" || mark.type === "dotX" ? 4 : 5);
+    let sample;
+    const sampleSymbol = (index4, scales, channels2, dims, context3, next2) => {
+      const group5 = next2?.(index4, scales, channels2, dims, context3) ?? null;
+      const first2 = index4[0];
+      if (!sample && first2 !== void 0) {
+        const path2 = group5?.querySelector("path")?.getAttribute("d");
+        if (path2) sample = { path: path2, radius: Number(channels2.r?.[first2] ?? radius2) };
+      }
+      return group5;
+    };
+    const key6 = () => {
+      const swatch = (shape2, label) => `<span><svg width="24" height="20" aria-hidden="true">${shape2}</svg>${htmlEscape(label)}</span>`;
+      if (mark.type.startsWith("dumbbell")) {
+        const paired = data.some((row) => row.datum.y2 !== void 0);
+        const endpoint = (open3, label) => swatch(
+          `<circle cx="12" cy="10" r="4" stroke="${htmlEscape(color3)}" stroke-width="2" fill="${open3 ? "var(--background)" : htmlEscape(color3)}"/>`,
+          [mark.label, series, label].filter(Boolean).join(" \xB7 ")
+        );
+        return endpoint(true, mark.startLabel ?? (paired ? "Before" : "Minimum")) + endpoint(false, mark.endLabel ?? (paired ? "After" : "Maximum"));
+      }
+      const weighted = dot2(mark) && data.some((row) => row.datum.size !== void 0);
+      const scale = sample && (weighted || sample.radius > 5) ? ` scale(${5 / sample.radius})` : "";
+      const shape = point3 ? sample ? `<path transform="translate(12,10)${scale}" d="${sample.path}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${weighted ? 5 : Math.min(6, radius2)}" fill="${htmlEscape(fill)}"/>` : line4 || mark.type.startsWith("rule") || mark.type.startsWith("range") ? `<line x2="24" y1="10" y2="10" stroke="${htmlEscape(color3)}" stroke-width="${mark.type.startsWith("range") ? 6 : 2}" stroke-dasharray="${dash}"/>` : `<rect x="3" y="5" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
+      return swatch(shape, name);
     };
     return {
       mark,
       series,
+      data,
       order,
       color: color3,
       fill,
@@ -89446,6 +89711,7 @@ var layersFor = (spec2, id3) => {
       density: density2,
       className,
       symbol: symbol5,
+      sampleSymbol,
       radius: radius2
     };
   });
@@ -89453,39 +89719,53 @@ var layersFor = (spec2, id3) => {
 };
 var annotation = (mark, color3, fill, className) => {
   const { type, value: value4 = 0, range: [lo, hi] = [0, 0] } = mark;
-  const rule2 = { className, stroke: color3, strokeDasharray: "4 3", strokeWidth: 1.5 };
-  const band2 = { className, fill, fillOpacity: mark.dither ? 0.48 : 0.12 };
+  const rule2 = {
+    className,
+    stroke: color3,
+    strokeDasharray: "4 3",
+    strokeWidth: 1.5,
+    opacity: mark.opacity ?? 1
+  };
+  const band2 = { className, fill, fillOpacity: mark.opacity ?? (mark.dither ? 0.48 : 0.12) };
   if (type === "ruleX") return ruleX([value4], rule2);
   if (type === "ruleY") return ruleY([value4], rule2);
   if (type === "bandX") return rect([null], { ...band2, x1: lo, x2: hi });
   return rect([null], { ...band2, y1: lo, y2: hi });
 };
-var chartScales = (spec2, bars) => {
-  const horizontal = spec2.marks.some((m) => m.type === "barX");
-  const zero6 = bars > 0 || spec2.marks.some((m) => m.type === "area");
+var chartScales = (spec2, { bars, layers }) => {
+  const horizontal = spec2.marks.some(horizontalMark);
+  const zero6 = spec2.marks.some(zeroBased);
+  const slope = spec2.marks.some((m) => m.type === "slope");
+  const logPosition = !horizontal && spec2.xScale === "log";
   const categories = [...new Set(spec2.data.map((d) => d.x ?? d.label))];
-  const singletonBand = bars > 0 && categories.length === 1 && !spec2.xDomain && !refs2(spec2, "X").length;
-  const ordinal2 = horizontal || singletonBand || categories.some((c3) => typeof c3 === "string");
-  if (categories.every((c3) => typeof c3 === "number"))
+  const singletonBand = bars > 0 && categories.length === 1 && !spec2.xDomain && !refs2(spec2, "X").length && !logPosition;
+  const ordinal2 = horizontal || slope || singletonBand || categories.some((c3) => typeof c3 === "string");
+  if (!slope && categories.every((c3) => typeof c3 === "number"))
     categories.sort((a2, b) => Number(a2) - Number(b));
+  const coord = logPosition ? Math.log10 : Number;
+  const invert = logPosition ? (n) => 10 ** n : Number;
   let gap = bars && !ordinal2 && categories.length > 1 ? categories.slice(1).reduce(
-    (smallest, c3, i) => Math.min(smallest, Number(c3) - Number(categories[i])),
+    (smallest, c3, i) => Math.min(smallest, coord(Number(c3)) - coord(Number(categories[i]))),
     Infinity
   ) : 1;
   const positions = new Map(categories.map((key6, i) => [key6, i]));
-  const rows = spec2.data.map((d) => ({
-    ...d,
-    pos: ordinal2 ? positions.get(d.x ?? d.label) ?? 0 : Number(d.x),
-    title: `${d.label}: ${d.y}`
-  }));
+  const pos = (d) => ordinal2 ? positions.get(d.x ?? d.label) ?? 0 : Number(d.x);
   const value4 = numericAxis(
-    [...rows.map((d) => d.y), ...refs2(spec2, horizontal ? "X" : "Y")],
+    [
+      ...spec2.data.map((d) => d.y),
+      ...refs2(spec2, horizontal ? "X" : "Y"),
+      ...layers.flatMap(
+        (l) => interval(l.mark) ? l.data.map((row) => row.start) : stacked(l.mark) ? l.data.map((row) => row.end) : []
+      )
+    ],
     horizontal ? spec2.xDomain : spec2.yDomain,
     zero6,
     dimension(
       horizontal ? spec2.xLabel : spec2.yLabel,
       (horizontal ? spec2.xUnit : spec2.yUnit) ?? spec2.unit
-    )
+    ),
+    horizontal ? spec2.xScale : spec2.yScale,
+    spec2.compactTicks
   );
   const categoryLabel = dimension(
     horizontal ? spec2.yLabel : spec2.xLabel,
@@ -89493,83 +89773,92 @@ var chartScales = (spec2, bars) => {
   );
   const stride = horizontal ? 1 : Math.max(1, Math.ceil(categories.length / 6));
   const position = ordinal2 ? {
-    domain: [-0.5, Math.max(0.5, categories.length - 0.5)],
+    domain: slope && categories.length > 1 ? [0, categories.length - 1] : [-0.5, Math.max(0.5, categories.length - 0.5)],
     ticks: categories.map((_, i) => i).filter((i) => i % stride === 0),
     tickFormat: (i) => String(categories[i]),
     label: categoryLabel || null
   } : numericAxis(
-    [...rows.map((d) => d.pos), ...refs2(spec2, "X")],
+    [...spec2.data.map(pos), ...refs2(spec2, "X")],
     spec2.xDomain,
     false,
-    categoryLabel
+    categoryLabel,
+    spec2.xScale,
+    spec2.compactTicks
   );
   if (bars && !ordinal2 && categories.length) {
-    if (categories.length === 1) gap = (position.domain[1] ?? 1) - (position.domain[0] ?? 0);
+    if (categories.length === 1)
+      gap = coord(position.domain[1] ?? 1) - coord(position.domain[0] ?? 0);
     position.domain = [
-      Math.min(position.domain[0] ?? 0, Number(categories[0]) - gap / 2),
-      Math.max(position.domain[1] ?? 0, Number(categories.at(-1)) + gap / 2)
+      Math.min(position.domain[0] ?? 0, invert(coord(Number(categories[0])) - gap / 2)),
+      Math.max(position.domain[1] ?? 0, invert(coord(Number(categories.at(-1))) + gap / 2))
     ];
     if (!spec2.xDomain && categories.length <= 6 && gap * 7 >= Number(categories.at(-1)) - Number(categories[0])) {
       position.ticks = categories.map(Number);
       const { title: title2, labels: labels2 } = axisTicks(position.ticks, categoryLabel);
-      position.tickFormat = (v) => labels2[position.ticks.indexOf(v)] ?? "";
-      position.label = title2 || null;
+      position.tickFormat = spec2.compactTicks ?? logPosition ? compactTick : (v) => labels2[position.ticks.indexOf(v)] ?? "";
+      position.label = (spec2.compactTicks ?? logPosition ? categoryLabel : title2) || null;
     }
   }
   const x2 = horizontal ? value4 : position;
   const y2 = horizontal ? position : value4;
-  return { x: x2, y: y2, rows, ordinal: ordinal2, horizontal, zero: zero6, value: value4, gap, categoryCount: categories.length };
-};
-var renderPlotFigure = (spec2) => {
-  const id3 = safeId(spec2.id, "plot");
-  const { layers, bars, defs } = layersFor(spec2, id3);
-  const { x: x2, y: y2, rows, ordinal: ordinal2, horizontal, zero: zero6, value: value4, gap, categoryCount } = chartScales(
-    spec2,
-    bars
-  );
-  const truncated = !horizontal && ((y2.domain[0] ?? 0) > 0 || (y2.domain[1] ?? 0) < 0);
-  const facets = spec2.facet ?? {};
-  const count3 = (field2) => field2 ? new Set(rows.map((d) => Reflect.get(d, field2))).size : 1;
-  const nx = Math.max(1, count3(facets.fx)), ny = Math.max(1, count3(facets.fy));
-  const left2 = y2.ticks.reduce(
-    (size9, t) => Math.max(size9, y2.tickFormat(t).length * 7 + (y2.label ? 27 : 12)),
-    40
-  );
-  const tickWidth = x2.ticks.reduce((w, t) => Math.max(w, x2.tickFormat(t).length * 8 + 8), 0);
-  const right2 = Math.max(facets.fy ? 60 : 22, Math.ceil(tickWidth / 2));
-  const width3 = left2 + Math.max(
-    220,
-    tickWidth * (ordinal2 && !horizontal ? x2.ticks.length : x2.ticks.length - 1),
-    (x2.label?.length ?? 0) * 8
-  ) * nx + right2;
-  const top2 = facets.fx ? 54 : 30;
-  const bottom2 = x2.label ? 54 : 32;
-  const height = top2 + Math.max(174, (y2.label?.length ?? 0) * 8, horizontal ? categoryCount * 34 : 0) * ny + bottom2;
-  const axis2 = {
-    tickSize: 0,
-    tickPadding: 9,
-    labelAnchor: "center",
-    labelArrow: false,
-    fill: "var(--viz-label)"
+  const offset2 = (p, delta) => invert(coord(p) + delta * gap);
+  return {
+    x: x2,
+    y: y2,
+    pos,
+    offset: offset2,
+    ordinal: ordinal2,
+    horizontal,
+    slope,
+    zero: zero6,
+    value: value4,
+    categoryCount: categories.length
   };
-  const grid2 = { stroke: "var(--viz-grid)", strokeOpacity: 1, ticks: value4.ticks };
-  const frame2 = { stroke: "var(--viz-axis)" };
-  const marks2 = [
-    horizontal ? gridX(grid2) : gridY(grid2),
-    frame({ ...frame2, anchor: "left" }),
-    frame({ ...frame2, anchor: "bottom" }),
-    axisX({ ...axis2, ...x2, labelOffset: 38 }),
-    axisY({ ...axis2, ...y2, labelOffset: left2 - 9 }),
-    ...facets.fx ? [axisFx({ ...axis2, label: null })] : [],
-    ...facets.fy ? [axisFy({ ...axis2, label: null })] : []
-  ];
-  if (zero6 && (value4.domain[0] ?? 0) < 0) {
-    marks2.push(horizontal ? ruleX([0], frame2) : ruleY([0], frame2));
+};
+var directText = (spec2, mark, d) => {
+  if (d.valueLabel !== void 0) return d.valueLabel;
+  const mode2 = spec2.directLabels;
+  const value4 = tickText(d.y);
+  if (mode2 === "label" || mode2 === true && mark.type === "scatter") return d.label;
+  if (mode2 === "both") return `${d.label} (${value4})`;
+  if (mark.type === "slope" && (mode2 === void 0 || mode2 === "auto"))
+    return `${d.series ?? d.label} (${value4})`;
+  return value4;
+};
+var referenceLabels = (spec2, { x: x2, y: y2, horizontal }) => {
+  const panels = new Map(spec2.data.map((d) => [JSON.stringify(facetKey(spec2, d)), d]));
+  const labels2 = [];
+  for (const { type, label, annotate: annotate9, value: value4, range: range7 } of spec2.marks) {
+    if (!label || annotate9 === false || !(type === "ruleX" || type === "ruleY" || type === "bandX" || type === "bandY"))
+      continue;
+    const vertical = type.endsWith("X");
+    const log5 = (vertical ? spec2.xScale : spec2.yScale) === "log";
+    const coord = type.startsWith("band") && range7 ? log5 ? Math.sqrt(range7[0]) * Math.sqrt(range7[1]) : (range7[0] + range7[1]) / 2 : value4 ?? 0;
+    for (const datum2 of panels.size ? panels.values() : [void 0])
+      labels2.push({
+        datum: datum2,
+        side: type,
+        text: label,
+        radius: 0,
+        x: vertical ? coord : x2.domain[1],
+        y: vertical ? y2.domain[horizontal ? 0 : 1] : coord
+      });
   }
-  const points = /* @__PURE__ */ new Set();
+  return labels2;
+};
+var plotLayers = (spec2, { layers, bars }, scales) => {
+  const { horizontal, pos, offset: offset2, categoryCount } = scales;
+  const facets = spec2.facet ?? {};
+  const marks2 = [];
+  const points = /* @__PURE__ */ new Map();
+  const markers3 = /* @__PURE__ */ new Map();
+  let maxRadius = 0;
+  const panel = (datum2) => JSON.stringify(facetKey(spec2, datum2));
+  const weights = spec2.data.flatMap((d) => d.size === void 0 ? [] : [Math.sqrt(d.size)]);
+  const min10 = weights.reduce((a2, b) => Math.min(a2, b), Infinity);
+  const max9 = weights.reduce((a2, b) => Math.max(a2, b), 0);
   for (const {
     mark,
-    series,
     color: color3,
     fill,
     dash,
@@ -89577,30 +89866,43 @@ var renderPlotFigure = (spec2) => {
     line: line4,
     className,
     symbol: symbol5,
-    radius: radius2
+    sampleSymbol,
+    radius: radius2,
+    data: spans
   } of layers) {
     if (reference(mark)) {
       marks2.push(annotation(mark, color3, fill, className));
       continue;
     }
-    const data = rows.filter((d) => d.series === series).sort((a2, b) => a2.pos - b.pos);
-    const common = { ...facets, className };
-    const xy = { ...common, x: "pos", y: "y" };
+    const span3 = bar(mark) ? 0.76 / bars : 0;
+    const data = spans.map(({ datum: datum2, start, end: end3, interior }) => {
+      const p = pos(datum2);
+      const lo = -0.38 + span3 * order;
+      const r = dot2(mark) && datum2.size !== void 0 ? max9 === min10 ? 9 : 4 + 10 * (Math.sqrt(datum2.size) - min10) / (max9 - min10) : radius2;
+      return {
+        ...datum2,
+        datum: datum2,
+        start,
+        end: end3,
+        interior,
+        r,
+        pos: span3 ? offset2(p, lo + span3 / 2) : p,
+        lo: offset2(p, lo),
+        hi: offset2(p, lo + span3),
+        title: `${datum2.label}: ${interval(mark) ? start + " \u2192 " : ""}${datum2.y}`
+      };
+    }).sort((a2, b) => a2.pos - b.pos);
+    const common = { ...facets, className, opacity: mark.opacity ?? 1 };
+    const xy = { ...common, x: horizontal ? "end" : "pos", y: horizontal ? "pos" : "end" };
     if (bar(mark)) {
-      const span3 = 0.76 * gap / bars;
-      const grouped2 = data.map((d) => ({
-        ...d,
-        lo: d.pos - 0.38 * gap + span3 * order,
-        hi: d.pos - 0.38 * gap + span3 * (order + 1)
-      }));
       const options3 = { ...common, fill, title: "title" };
       marks2.push(
-        horizontal ? rect(grouped2, { ...options3, x1: 0, x2: "y", y1: "lo", y2: "hi", insetTop: 1 }) : rect(grouped2, {
+        horizontal ? rect(data, { ...options3, x1: "start", x2: "end", y1: "lo", y2: "hi", insetTop: 1 }) : rect(data, {
           ...options3,
           x1: "lo",
           x2: "hi",
-          y1: 0,
-          y2: "y",
+          y1: "start",
+          y2: "end",
           insetLeft: 1
         })
       );
@@ -89619,45 +89921,152 @@ var renderPlotFigure = (spec2) => {
             curve: mark.type === "step" ? mark.curve ?? "step-after" : "linear"
           })
         );
+      if (interval(mark) || mark.type.startsWith("lollipop")) {
+        const range7 = mark.type.startsWith("range");
+        const options3 = { ...common, stroke: color3, strokeWidth: range7 ? 7 : 2, title: "title" };
+        marks2.push(
+          horizontal ? ruleY(data, { ...options3, y: "pos", x1: "start", x2: "end" }) : ruleX(data, { ...options3, x: "pos", y1: "start", y2: "end" })
+        );
+        if (range7) continue;
+        if (interval(mark))
+          marks2.push(
+            dot(data, {
+              ...common,
+              x: horizontal ? "start" : "pos",
+              y: horizontal ? "pos" : "start",
+              r: radius2,
+              stroke: color3,
+              strokeWidth: 2,
+              fill: "var(--background)",
+              title: "title"
+            })
+          );
+      }
       marks2.push(
         dot(data, {
           ...xy,
-          r: radius2,
+          r: dot2(mark) && weights.length ? "r" : radius2,
           symbol: symbol5,
+          ...symbol5 === "circle" ? {} : { render: sampleSymbol },
           fill: line4 ? color3 : fill,
           title: "title"
         })
       );
     }
-    if (mark.type === "step" && !facets.fx && !facets.fy) {
-      const before2 = mark.curve === "step-before";
-      data.forEach((d, i) => {
-        if (data[i + (before2 ? -1 : 1)]?.y !== d.y) points.add(d);
+    for (const [i, d] of data.entries()) {
+      const extent3 = symbol5 === "circle" || symbol5 === "square" ? d.r : Math.ceil(1.75 * d.r);
+      const point3 = {
+        radius: bar(mark) || mark.type === "area" ? 0 : extent3,
+        x: horizontal ? d.end : d.pos,
+        y: horizontal ? d.pos : d.end
+      };
+      if (point3.radius > 0) {
+        maxRadius = Math.max(maxRadius, point3.radius);
+        const key6 = panel(d.datum);
+        const group5 = markers3.get(key6) ?? [];
+        group5.push(point3);
+        if (interval(mark))
+          group5.push({ radius: radius2, x: horizontal ? d.start : d.pos, y: horizontal ? d.pos : d.start });
+        markers3.set(key6, group5);
+      }
+      if (spec2.directLabels === false || d.interior) continue;
+      if (mark.type === "step" && !facets.fx && !facets.fy && data[i + (mark.curve === "step-before" ? -1 : 1)]?.y === d.y)
+        continue;
+      if (mark.type === "slope" && d.pos !== 0 && d.pos !== categoryCount - 1) continue;
+      const negative2 = interval(mark) ? d.end < d.start : d.y < 0;
+      const side = mark.type === "slope" ? d.pos === 0 ? "before" : "after" : horizontal ? negative2 ? "left" : "right" : dot2(mark) ? "point" : negative2 && (bar(mark) || interval(mark) || mark.type === "lollipop") ? "bottom" : "top";
+      points.set(d.datum, {
+        datum: d.datum,
+        side,
+        text: stacked(mark) && d.start !== 0 ? tickText(d.end) : directText(spec2, mark, d),
+        ...point3
       });
-    } else for (const d of data) points.add(d);
+    }
   }
-  if (!rows.length) marks2.push(text2(["No data"], { frameAnchor: "middle" }));
-  if (spec2.directLabels !== false && (spec2.directLabels === true || points.size <= 8) && bars < 2) {
-    marks2.push(
-      text2(
-        [...points].filter((d) => tickText(d.y).length <= 6),
-        {
-          ...facets,
-          x: horizontal ? "y" : "pos",
-          y: horizontal ? "pos" : "y",
-          text: (d) => tickText(d.y),
-          dy: horizontal ? 0 : -13,
-          dx: horizontal ? -6 : 0,
-          textAnchor: horizontal ? "end" : "middle",
-          fill: "var(--foreground)",
-          stroke: "var(--background)",
-          strokeWidth: 3,
-          fontWeight: 600,
-          className: "values"
-        }
-      )
-    );
+  const labels2 = referenceLabels(spec2, scales);
+  const auto = spec2.directLabels === void 0 || spec2.directLabels === "auto";
+  for (const point3 of points.values()) {
+    if (point3.text && (!auto || points.size <= 12 || point3.side === "before" || point3.side === "after"))
+      labels2.push(point3);
   }
+  return {
+    marks: marks2,
+    labels: labels2,
+    maxRadius,
+    markers: (datum2) => datum2 ? markers3.get(panel(datum2)) ?? [] : []
+  };
+};
+var renderPlotFigure = (spec2) => {
+  const id3 = safeId(spec2.id, "plot");
+  const prepared = layersFor(spec2, id3);
+  const { layers, bars, defs } = prepared;
+  const scales = chartScales(spec2, prepared);
+  const { x: x2, y: y2, ordinal: ordinal2, horizontal, zero: zero6, value: value4, categoryCount, slope } = scales;
+  const { marks: content, labels: labels2, markers: markers3, maxRadius: radius2 } = plotLayers(spec2, prepared, scales);
+  const truncated = (value4.domain[0] ?? 0) > 0 || (value4.domain[1] ?? 0) < 0;
+  const facets = spec2.facet ?? {};
+  const count3 = (field2) => field2 ? new Set(spec2.data.map((d) => Reflect.get(d, field2))).size : 1;
+  const nx = Math.max(1, count3(facets.fx)), ny = Math.max(1, count3(facets.fy));
+  const room = (side) => labels2.reduce(
+    (w, l) => l.side === side ? Math.max(w, textWidth(l.text) + Math.max(12, l.radius + 7)) : w,
+    0
+  );
+  const faceted = Boolean(facets.fx || facets.fy);
+  const leftSpace = Math.max(faceted ? 0 : room("left"), radius2 - 5), rightSpace = faceted ? 0 : room("right");
+  const tickWidth = x2.ticks.reduce((w, t) => Math.max(w, textWidth(x2.tickFormat(t)) + 8), 0);
+  const axisWidth = y2.ticks.reduce(
+    (size9, t) => Math.max(size9, textWidth(y2.tickFormat(t)) + (y2.label ? 31 : 14)),
+    Math.max(40, Math.ceil(tickWidth / 2))
+  );
+  const left2 = axisWidth + leftSpace;
+  const right2 = Math.max(facets.fy ? 60 : 22, Math.ceil(tickWidth / 2), rightSpace, radius2 + 4);
+  const insetLeft = slope ? room("before") : Math.max(faceted ? room("left") : 0, truncated && !ordinal2 ? 20 : 0);
+  const insetRight = slope ? room("after") : faceted ? room("right") : 0;
+  const minPanel = Math.max(
+    80,
+    tickWidth * (ordinal2 && !horizontal && !slope ? x2.ticks.length : x2.ticks.length - 1),
+    textWidth(x2.label ?? "")
+  );
+  const preferred = slope ? 135 : horizontal ? Math.max(190, 350 - left2 - right2) : 250;
+  const panelWidth = Math.max(spec2.width ? 0 : preferred, minPanel) + insetLeft + insetRight;
+  const width3 = Math.max(spec2.width ?? 0, left2 + panelWidth * nx + right2);
+  const top2 = Math.max(facets.fx ? 54 : 30, radius2 + 4);
+  const extra = room("bottom") ? Math.max(24, radius2 + 12) : radius2 > 0 && !horizontal ? Math.max(6, radius2 - 4) : 0;
+  const bottom2 = (x2.label ? 54 : 32) + extra;
+  const verticalInset = (side) => faceted && !horizontal && labels2.some((l) => l.side === side || l.side === "point") ? radius2 + 22 : 0;
+  const insetTop = verticalInset("top");
+  const insetBottom = verticalInset("bottom");
+  const minPlotHeight = Math.max(
+    174,
+    (y2.label?.length ?? 0) * 8,
+    horizontal ? categoryCount * Math.max(labels2.length > categoryCount ? 40 : 34, bars * 25) : 0,
+    slope ? labels2.filter((l) => l.side === "before").length * 20 : 0
+  ) + insetTop + insetBottom;
+  const height = Math.max(spec2.height ?? 0, top2 + minPlotHeight * ny + bottom2);
+  const axis2 = {
+    tickSize: 0,
+    tickPadding: 9,
+    labelAnchor: "center",
+    labelArrow: false,
+    fill: "var(--viz-label)"
+  };
+  const grid2 = { stroke: "var(--viz-grid)", strokeOpacity: 1, ticks: value4.ticks };
+  const frame2 = { stroke: "var(--viz-axis)" };
+  const marks2 = [
+    horizontal ? gridX(grid2) : gridY(grid2),
+    frame({ ...frame2, anchor: "left" }),
+    frame({ ...frame2, anchor: "bottom" }),
+    axisX({ ...axis2, ...x2, tickPadding: 9 + extra, labelOffset: 38 + extra }),
+    axisY({ ...axis2, ...y2, tickPadding: 9 + leftSpace, labelOffset: left2 - 9 }),
+    ...facets.fx ? [axisFx({ ...axis2, label: null })] : [],
+    ...facets.fy ? [axisFy({ ...axis2, label: null })] : []
+  ];
+  if (zero6 && (value4.domain[0] ?? 0) < 0) {
+    marks2.push(horizontal ? ruleX([0], frame2) : ruleY([0], frame2));
+  }
+  marks2.push(...content);
+  if (!spec2.data.length) marks2.push(text2(["No data"], { frameAnchor: "middle" }));
+  if (labels2.length) marks2.push(labelMark(labels2, facets, leftSpace, right2 - 2, markers3));
   const svg2 = plot({
     document: parseHTML("<html></html>").document,
     className: "pb-plot",
@@ -89668,8 +90077,15 @@ var renderPlotFigure = (spec2) => {
     marginRight: right2,
     marginTop: top2,
     marginBottom: bottom2,
-    x: { domain: x2.domain, insetLeft: truncated && !ordinal2 ? 20 : 0 },
-    y: { domain: y2.domain, reverse: horizontal },
+    x: { domain: x2.domain, type: spec2.xScale ?? "linear", insetLeft, insetRight },
+    y: {
+      domain: y2.domain,
+      type: spec2.yScale ?? "linear",
+      reverse: horizontal,
+      insetTop,
+      insetBottom
+    },
+    r: { type: "identity" },
     marks: marks2
   });
   svg2.querySelector("style")?.remove();
@@ -89677,15 +90093,15 @@ var renderPlotFigure = (spec2) => {
   svg2.setAttribute("font-family", "inherit");
   svg2.setAttribute("role", "img");
   svg2.setAttribute("aria-labelledby", id3 + "-caption");
+  if (spec2.width) svg2.setAttribute("width", String(spec2.width));
   svg2.setAttribute(
     "style",
-    `display:block;width:100%;height:auto;min-width:${width3}px;max-width:${width3 * 1.45}px;margin:auto`
+    `display:block;width:100%;height:auto;${nx > 1 && width3 > 760 ? "min-width:" + width3 + "px;" : ""}max-width:${Math.round((spec2.width ?? width3) * 1.35)}px;margin:auto`
   );
   for (const [selector2, hook] of [
     ["[aria-label$='-grid']", "grid"],
     ["[aria-label='frame']", "axis"],
-    ["[aria-label$='tick label'] text", "tick"],
-    [".values text", "value"]
+    ["[aria-label$='tick label'] text", "tick"]
   ]) {
     for (const el of svg2.querySelectorAll(selector2)) el.setAttribute("data-viz-" + hook, "");
   }
@@ -89699,20 +90115,9 @@ var renderPlotFigure = (spec2) => {
     }
   }
   const notch = truncated ? `<path data-viz-break d="M${left2 - 4} ${height - bottom2 - 6}l8 -5" stroke="var(--viz-axis)" stroke-width="2"/>` : "";
-  for (const group5 of svg2.querySelectorAll(".values")) {
-    const labels2 = [...group5.querySelectorAll("text")].map((el) => {
-      const [x3, y3] = (el.getAttribute("transform") ?? "").slice(10, -1).split(",").map(Number);
-      return { el, x: x3 ?? 0, y: y3 ?? 0, width: (el.textContent?.length ?? 0) * 7 + 6 };
-    });
-    for (const a2 of labels2)
-      if (horizontal && a2.x - a2.width < left2 || labels2.some(
-        (b) => a2 !== b && Math.abs(a2.x - b.x) < (a2.width + b.width) / 2 && Math.abs(a2.y - b.y) < 30
-      ))
-        a2.el.remove();
-  }
   const poster = svg2.outerHTML.replace("</svg>", () => defs + notch + "</svg>");
-  const legend = layers.length > 1 || spec2.marks.some(reference) ? `<div data-viz-legend>${layers.map((l) => l.key(svg2)).join("")}</div>` : "";
-  const note = truncated ? `<p data-viz-baseline-note>Scale starts at ${y2.domain[0]}, not 0.</p>` : "";
+  const legend = layers.length > 1 || spec2.marks.some((m) => reference(m) || m.type.startsWith("dumbbell")) ? `<div data-viz-legend>${layers.map((l) => l.key()).join("")}</div>` : "";
+  const note = truncated ? `<p data-viz-baseline-note>Scale starts at ${value4.domain[0]}, not 0.</p>` : "";
   const source = spec2.source ? `<p data-slot="chart-source">${link5(spec2.source.label, spec2.source.href)}</p>` : "";
   return `<figure data-slot="viz" data-viz-tier="2" id="${id3}"><figcaption id="${id3}-caption">${htmlEscape(spec2.title)}${spec2.caption ? ` <span>${htmlEscape(spec2.caption)}</span>` : ""}</figcaption>${legend}<div data-plot-scroll>${poster}</div>${note}${source}<template id="${id3}-data" data-viz-data>${jsonForTemplate(spec2)}</template>${tableMarkup(spec2)}</figure>`;
 };
@@ -91357,8 +91762,8 @@ var LEADING_DOTS = /^\.+/;
 var pathStem = (path2) => {
   const parts2 = path2.split("/").filter((part) => part !== "" && part !== ".");
   const name = parts2[parts2.length - 1] ?? "";
-  const dot2 = name.lastIndexOf(".");
-  return name.replace(LEADING_DOTS, "").includes(".") ? name.slice(0, dot2) : name;
+  const dot3 = name.lastIndexOf(".");
+  return name.replace(LEADING_DOTS, "").includes(".") ? name.slice(0, dot3) : name;
 };
 var isCased = (char) => char.toLowerCase() !== char || char.toUpperCase() !== char;
 var title = (text5) => {
@@ -92479,8 +92884,8 @@ ${layoutCss}`;
 // packages/public-share/src/html-prep.ts
 var prepFail = (message2) => new PrepError({ message: message2 });
 var extensionOf = (path2) => {
-  const dot2 = path2.lastIndexOf(".");
-  return dot2 === -1 ? "" : path2.slice(dot2).toLowerCase();
+  const dot3 = path2.lastIndexOf(".");
+  return dot3 === -1 ? "" : path2.slice(dot3).toLowerCase();
 };
 var htmlPathOf = (path2) => `${path2.slice(0, path2.length - extensionOf(path2).length)}.html`;
 var SOURCE_FORMATS = /* @__PURE__ */ new Map([
@@ -96304,8 +96709,8 @@ var MAX_DEPTH2 = 6;
 var SKIPPED_FOLDERS = /* @__PURE__ */ new Set(["node_modules"]);
 var DRAFT_REF_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
 var extensionOf3 = (name) => {
-  const dot2 = name.lastIndexOf(".");
-  return dot2 <= 0 ? "" : name.slice(dot2).toLowerCase();
+  const dot3 = name.lastIndexOf(".");
+  return dot3 <= 0 ? "" : name.slice(dot3).toLowerCase();
 };
 var tryFs = (run10, error2) => Effect_exports.tryPromise({ try: run10, catch: error2 });
 var readPage = (path2, relative3) => {
@@ -103425,8 +103830,8 @@ var levenshtein = (a2, b) => {
   }
   return dp[m][n];
 };
-var suggest = (input, candidates) => {
-  const distances = candidates.map((c3) => [levenshtein(input, c3), c3]).filter(([d]) => d <= 2).sort(([a2], [b]) => a2 - b);
+var suggest = (input, candidates2) => {
+  const distances = candidates2.map((c3) => [levenshtein(input, c3), c3]).filter(([d]) => d <= 2).sort(([a2], [b]) => a2 - b);
   if (distances.length === 0) return [];
   const minDistance = distances[0][0];
   return distances.filter(([d]) => d === minDistance).map(([, c3]) => c3);
@@ -104769,6 +105174,35 @@ var printDesignCatalog = Effect_exports.fn("printDesignCatalog")(function* () {
   const defaultPairing = SELECTION_POLICY_V2.defaultPairing;
   yield* line3(`Default pairing: ${defaultPairing.pack} / ${defaultPairing.archetype}`);
 });
+var chartCatalog = {
+  marks: PLOT_MARK_TYPES,
+  options: Object.keys(PlotSpecSchema.fields),
+  datum: Object.keys(PlotDatumSchema.fields),
+  mark: Object.keys(PlotMarkSchema.fields),
+  guide: [
+    "Compare categories with bar, dot or lollipop. Use stackedBar for parts of a total. Positive and negative values stack separately.",
+    "Compare before (y2) and after (y) with dumbbell. Set startLabel and endLabel for the key. Use range for an interval.",
+    "Omit y2 to connect the minimum and maximum across series in each category. Overlay dots to show the distribution.",
+    "Layer barX, stackedBarX, dotX, lollipopX, rangeX and dumbbellX horizontally. Put the category in x (or label) and the value in y.",
+    "Use slope for ordered stages in x. Match observations by series or label. Use line, step or area for trends.",
+    "Use scatter for tradeoffs. Set size to a positive weight for bubbles, or radius (0 to 24, excluding zero) for fixed dots.",
+    "Filter a mark by series. Set opacity from 0 to 1. Use facet with fx or fy to split panels by a field.",
+    "Use ruleX or ruleY with value for a target. Use bandX or bandY with range [low, high]. Set annotate to false to hide the callout.",
+    "Choose linear or log for xScale and yScale. Log axes need positive data and domains. Bars, areas and lollipops start at zero.",
+    "Set directLabels to auto, true, false, value, label or both. Use valueLabel for formatted text and note for table details.",
+    "Use compactTicks for k and M. Set width from 280 to 1200 and height from 160 to 1200."
+  ],
+  example: {
+    id: "delivery",
+    title: "Delivery time",
+    unit: "days",
+    data: [
+      { id: "a", label: "Local", y2: 4, y: 2 },
+      { id: "b", label: "Regional", y2: 6, y: 5 }
+    ],
+    marks: [{ type: "dumbbellX", startLabel: "Before", endLabel: "After" }]
+  }
+};
 var catalogCommand = Command_exports.make(
   "catalog",
   {
@@ -104778,9 +105212,18 @@ var catalogCommand = Command_exports.make(
     ),
     slot: optional6("slot", "Show one slot with copyable markup"),
     designs: toggle("designs", "List packs, archetypes, curated pairings, and intent routing"),
+    charts: toggle("charts", "List chart marks, spec options and selection guidance"),
     json: toggle("json", "Print the catalog as JSON")
   },
-  Effect_exports.fn("catalog")(function* ({ category, slot, designs, json: json2 }) {
+  Effect_exports.fn("catalog")(function* ({ category, slot, designs, charts, json: json2 }) {
+    if (charts) {
+      if (json2) return yield* printJson(chartCatalog);
+      yield* line3("Chart guide for pressbed ui chart spec.json");
+      for (const key6 of ["marks", "options", "datum", "mark"])
+        yield* line3(`${key6.padEnd(8)} ${chartCatalog[key6].join(", ")}`);
+      for (const tip2 of chartCatalog.guide) yield* line3("\u2022 " + tip2);
+      return yield* printJson(chartCatalog.example);
+    }
     if (designs) {
       if (json2) {
         return yield* printJson({
@@ -108723,9 +109166,9 @@ var validateUploadResult = (result4, base, allowInsecureHttp) => Effect_exports.
   const actual = parseHttpUrl(publicUrl, "Public URL", false);
   if (isStr(actual)) return yield* protocolFailure(actual);
   const normalizedBase = yield* validateBaseUrl(base, allowInsecureHttp);
-  const candidates = [`${normalizedBase}/d/${draftId}`];
-  if (isStr(slug) && slug !== "") candidates.push(`${normalizedBase}/d/${slug}`);
-  const matches2 = candidates.some((candidate) => {
+  const candidates2 = [`${normalizedBase}/d/${draftId}`];
+  if (isStr(slug) && slug !== "") candidates2.push(`${normalizedBase}/d/${slug}`);
+  const matches2 = candidates2.some((candidate) => {
     if (actual.url === candidate) return true;
     const expected = parseHttpUrl(candidate, "Public URL", false);
     return !isStr(expected) && loopbackEquivalent(actual, expected);
@@ -108838,8 +109281,8 @@ var bundledIndexDigest = (expected, result4, hasDesignOverride) => {
 };
 var safeStem = (source) => {
   const name = basename3(source);
-  const dot2 = name.lastIndexOf(".");
-  const stem = dot2 > 0 ? name.slice(0, dot2) : name;
+  const dot3 = name.lastIndexOf(".");
+  const stem = dot3 > 0 ? name.slice(0, dot3) : name;
   return stem.replace(/[^A-Za-z0-9_.-]+/gu, "-").replace(/^-+|-+$/gu, "") || "draft";
 };
 var readSource = (input, isHtml) => Effect_exports.gen(function* () {
@@ -109230,10 +109673,10 @@ var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(f
 `);
   ctx2.err(`Check that the page shows code ${userCode}, then approve.
 `);
-  let interval = Math.max(1, Math.trunc(Number(started["interval"] || 5)));
+  let interval2 = Math.max(1, Math.trunc(Number(started["interval"] || 5)));
   const deadline = Date.now() + Math.trunc(Number(started["expiresIn"] || 600)) * 1e3;
   while (Date.now() < deadline) {
-    yield* Effect_exports.sleep(Duration_exports.millis(interval * 1e3));
+    yield* Effect_exports.sleep(Duration_exports.millis(interval2 * 1e3));
     const result4 = yield* request3("/api/auth/cli/poll", "POST", { deviceCode }).pipe(
       Effect_exports.mapError((problem) => {
         const lowered = problem.message.toLowerCase();
@@ -109249,7 +109692,7 @@ var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(f
       if (!keyIsSafe(key6)) return yield* onBadKey();
       return key6;
     }
-    if (result4["status"] === "slow_down") interval += 5;
+    if (result4["status"] === "slow_down") interval2 += 5;
   }
   return yield* configFailure("The sign-in code expired. Start again.");
 });
@@ -111004,8 +111447,8 @@ var inside2 = (root3, target) => {
 var badPath = (rel) => Buffer.byteLength(rel) > MAX_PATH_BYTES2 || [...rel].some((char) => char < " " || char === "\\");
 var extensionOf4 = (name) => {
   const base = name.slice(name.lastIndexOf("/") + 1);
-  const dot2 = base.lastIndexOf(".");
-  return dot2 <= 0 ? "" : base.slice(dot2).toLowerCase();
+  const dot3 = base.lastIndexOf(".");
+  return dot3 <= 0 ? "" : base.slice(dot3).toLowerCase();
 };
 var secretRules = (rel, abs4, targetRel) => {
   const textLike = TEXT_EXTENSIONS.has(extensionOf4(rel)) || targetRel !== void 0 && TEXT_EXTENSIONS.has(extensionOf4(targetRel));
@@ -117701,12 +118144,12 @@ var StateNode = class _StateNode {
     if (this.type === "final") {
       return void 0;
     }
-    let candidates = this._candidateCache?.get(event.type);
-    if (!candidates) {
-      candidates = getCandidates(this, event);
-      (this._candidateCache ??= /* @__PURE__ */ new Map()).set(event.type, candidates);
+    let candidates2 = this._candidateCache?.get(event.type);
+    if (!candidates2) {
+      candidates2 = getCandidates(this, event);
+      (this._candidateCache ??= /* @__PURE__ */ new Map()).set(event.type, candidates2);
     }
-    for (const candidate of candidates) {
+    for (const candidate of candidates2) {
       const guardPassed = evaluateCandidate(candidate, event, snapshot2, this, actorScope, selectionResults);
       if (guardPassed) {
         return [candidate];
@@ -122177,22 +122620,22 @@ var writeTokenFile2 = (stateDir2, token2) => {
   atomicPrivateWrite(tokenPath(stateDir2), JSON.stringify(token2));
 };
 var parseRpc = (contentType, text5, id3) => {
-  const candidates = [];
+  const candidates2 = [];
   if (contentType.includes("text/event-stream")) {
     for (const line4 of text5.split(/\r?\n/u)) {
       if (!line4.startsWith("data:")) continue;
       try {
-        candidates.push(JSON.parse(line4.slice(5).trim()));
+        candidates2.push(JSON.parse(line4.slice(5).trim()));
       } catch {
       }
     }
   } else {
     try {
-      candidates.push(JSON.parse(text5));
+      candidates2.push(JSON.parse(text5));
     } catch {
     }
   }
-  const found = candidates.find((item) => isRecord3(item) && item["id"] === id3);
+  const found = candidates2.find((item) => isRecord3(item) && item["id"] === id3);
   if (!isRecord3(found)) throw new T3Error({ kind: "http", message: "T3 sent no usable answer" });
   return found;
 };
@@ -122675,8 +123118,8 @@ var ZIP_MIME_TYPES = /* @__PURE__ */ new Set([
 ]);
 var extensionOf5 = (filename) => {
   const name = filename ?? "";
-  const dot2 = name.lastIndexOf(".");
-  return dot2 <= 0 ? "" : name.slice(dot2 + 1).toLowerCase();
+  const dot3 = name.lastIndexOf(".");
+  return dot3 <= 0 ? "" : name.slice(dot3 + 1).toLowerCase();
 };
 var isZipFile = (filename, mimeType) => extensionOf5(filename) === "zip" || ZIP_MIME_TYPES.has((mimeType ?? "").toLowerCase());
 
@@ -122923,8 +123366,8 @@ var TEXT_EXTENSIONS2 = new Set(
 );
 var extensionOf6 = (filename) => {
   const name = filename ?? "";
-  const dot2 = name.lastIndexOf(".");
-  return dot2 <= 0 ? "" : name.slice(dot2 + 1).toLowerCase();
+  const dot3 = name.lastIndexOf(".");
+  return dot3 <= 0 ? "" : name.slice(dot3 + 1).toLowerCase();
 };
 var safeExtension = (filename) => {
   const extension = extensionOf6(filename);

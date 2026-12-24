@@ -1954,6 +1954,77 @@ describe("pb-chart deck runtime", () => {
         assert.isAbove(initialY, 0);
         stopHa();
         rootHa.remove();
+
+        const groupedBarsSpec: PlotSpec = {
+          id: "grouped-bar-redraw",
+          title: "Grouped bars redraw",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "bar" }],
+          data: [
+            { id: "a0", label: "Jan", x: "2026-01-01", y: 100, series: "Actual" },
+            { id: "b0", label: "Jan", x: "2026-01-01", y: 120, series: "Plan" },
+            { id: "a1", label: "Feb", x: "2026-02-01", y: 140, series: "Actual" },
+            { id: "b1", label: "Feb", x: "2026-02-01", y: 130, series: "Plan" },
+            { id: "a2", label: "Mar", x: "2026-03-01", y: 160, series: "Actual" },
+            { id: "b2", label: "Mar", x: "2026-03-01", y: 150, series: "Plan" },
+          ],
+        };
+        const rootGb = mount(renderPlotFigure(groupedBarsSpec));
+        const stopGb = initPbCharts(rootGb);
+        buttonByText(q(rootGb, "[data-pb-toolbar]"), "1M").click();
+        const gbRects = qAll<SVGRectElement>(rootGb, '[data-mark="bar"] rect');
+        assert.isAtLeast(gbRects.length, 2);
+        const xs = new Set(gbRects.map((r) => r.getAttribute("x")));
+        assert.isAbove(xs.size, 1);
+        stopGb();
+        rootGb.remove();
+
+        const lineFanSpec: PlotSpec = {
+          id: "line-fan-redraw",
+          title: "Line plus forecast fan",
+          interactive: true,
+          xScale: "time",
+          marks: [
+            { type: "line", series: "History" },
+            { type: "fan", series: "Forecast" },
+          ],
+          data: [
+            { id: "h0", label: "Jan", x: "2026-01-01", y: 100, series: "History" },
+            { id: "h1", label: "Feb", x: "2026-02-01", y: 112, series: "History" },
+            {
+              id: "f1",
+              label: "Mar",
+              x: "2026-03-01",
+              y: 120,
+              p10: 105,
+              p25: 112,
+              p50: 120,
+              p75: 128,
+              p90: 138,
+              series: "Forecast",
+            },
+            {
+              id: "f2",
+              label: "Apr",
+              x: "2026-04-01",
+              y: 132,
+              p10: 110,
+              p25: 120,
+              p50: 132,
+              p75: 145,
+              p90: 160,
+              series: "Forecast",
+            },
+          ],
+        };
+        const rootLf = mount(renderPlotFigure(lineFanSpec));
+        const stopLf = initPbCharts(rootLf);
+        buttonByText(q(rootLf, "[data-pb-toolbar]"), "Log").click();
+        const fanPaths = qAll(rootLf, '[data-mark="fan"] path');
+        assert.isAtLeast(fanPaths.length, 3);
+        stopLf();
+        rootLf.remove();
       }),
   );
 });

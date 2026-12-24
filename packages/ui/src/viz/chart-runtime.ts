@@ -644,9 +644,47 @@ const draw = (parent: SVGElement, tag: string, attrs: Attributes) => {
   return node;
 };
 
-const drawBand = (parent: SVGElement, data: Point[], y: (v: number) => number, color: string) => {
+const fanBands = [
+  ["p5", "p95", 0.1],
+  ["p10", "p90", 0.16],
+  ["p25", "p75", 0.28],
+] as const;
+
+const isGroupedBar = (type: string) =>
+  type === "bar" || type === "barX" || type.startsWith("bullet") || type.startsWith("variance");
+const isBarMark = (type: string) => isGroupedBar(type) || type.startsWith("waterfall");
+
+const pushFanDomain = (d: PlotDatum, domain: number[]) => {
+  for (const [loKey, hiKey] of fanBands) {
+    if (d[loKey] !== undefined) domain.push(d[loKey]!);
+    if (d[hiKey] !== undefined) domain.push(d[hiKey]!);
+  }
+};
+
+const drawFan = (group: SVGElement, data: Point[], y: (v: number) => number, color: string) => {
+  for (const [loKey, hiKey, opacity] of fanBands)
+    drawBand(
+      group,
+      data,
+      y,
+      color,
+      (d) => d[hiKey],
+      (d) => d[loKey],
+      opacity,
+    );
+};
+
+const drawBand = (
+  parent: SVGElement,
+  data: Point[],
+  y: (v: number) => number,
+  color: string,
+  hi: (d: PlotDatum) => number | undefined = (d) => directPrice(d),
+  lo: (d: PlotDatum) => number | undefined = (d) => d.y2,
+  opacity = 0.18,
+) => {
   let up: string[] = [];
-  let lo: string[] = [];
+  let loPts: string[] = [];
   let step = 0;
   let prev: Point | undefined;
   let prevUp = "";
@@ -654,19 +692,21 @@ const drawBand = (parent: SVGElement, data: Point[], y: (v: number) => number, c
   const flush = () => {
     if (up.length)
       draw(parent, "path", {
-        d: "M" + up.join("L") + "L" + lo.reverse().join("L") + "Z",
+        d: "M" + up.join("L") + "L" + loPts.reverse().join("L") + "Z",
         "data-pb-step": step || undefined,
         fill: color,
-        "fill-opacity": 0.18,
+        "fill-opacity": opacity,
         stroke: "none",
       });
     up = [];
-    lo = [];
+    loPts = [];
   };
   for (const p of data) {
-    if (p.d.y2 === undefined) continue;
-    const a = y(directPrice(p.d));
-    const b = y(p.d.y2);
+    const hv = hi(p.d);
+    const lv = lo(p.d);
+    if (hv === undefined || lv === undefined) continue;
+    const a = y(hv);
+    const b = y(lv);
     if (!finite(a) || !finite(b)) continue;
     const next = max(p.step, prev?.step ?? 0);
     if (!prev || step !== next) {
@@ -674,13 +714,13 @@ const drawBand = (parent: SVGElement, data: Point[], y: (v: number) => number, c
       step = next;
       if (prevUp) {
         up.push(prevUp);
-        lo.push(prevLo);
+        loPts.push(prevLo);
       }
     }
     prevUp = p.x + "," + a;
     prevLo = p.x + "," + b;
     up.push(prevUp);
-    lo.push(prevLo);
+    loPts.push(prevLo);
     prev = p;
   }
   flush();
@@ -788,8 +828,12 @@ const renderInteractiveView = (
   const series = groupSeries(points);
   const { marks, yRight } = spec;
   const normalized = spec.normalize !== "none";
-  const flipped = marks.some((m) => financialBar.test(m.type) && m.type.endsWith("X"));
-  const bars = marks.filter((m) => financialBar.test(m.type) || m.type === "bar");
+  const flipped = marks.some(
+    (m) => (financialBar.test(m.type) || m.type === "barX") && m.type.endsWith("X"),
+  );
+  const bars = marks.filter(
+    (m) => financialBar.test(m.type) || m.type === "bar" || m.type === "barX",
+  );
   const dual = yRight || marks.some(isRight);
   const span = flipped ? bottom - top : right - left;
   const width = span / max(1, keys.length);
@@ -860,6 +904,7 @@ const renderInteractiveView = (
         const yVal = directPrice(d);
         domain.push(span?.start ?? yVal, span?.end ?? yVal);
         if (d.y2 !== undefined) domain.push(d.y2);
+        pushFanDomain(d, domain);
         if (!span && d.target !== undefined) domain.push(d.target, ...(d.ranges ?? []));
       }
       for (const a of overlays)
@@ -1047,11 +1092,17 @@ const renderInteractiveView = (
     if (derived.test(type)) continue;
     const flagged =
       type === "event" && spec.data.some((d) => matches(m, d) && (d.badge || d.eventKind));
-    for (const data of series) {
-      if (!matches(m, data[0]!.d)) continue;
+    const matched = series.filter((data) => matches(m, data[0]!.d));
+    const grouped = isGroupedBar(type);
+    const slotSpan = (width * 0.76) / (grouped ? max(1, matched.length) : 1);
+    for (const [order, data] of matched.entries()) {
       const { group, color } = layer(m, data[0]!.seriesIndex);
       if (lines.test(type)) path(group, data, (p) => y(directPrice(p.d)), color, m);
       if (type.endsWith("Band")) drawBand(group, data, y, color);
+      if (type === "fan") {
+        drawFan(group, data, y, color);
+        path(group, data, (p) => y(p.d.p50 ?? p.d.y), color, m);
+      }
       for (const [j, p] of data.entries()) {
         const { d, x: cx, span } = p;
         const val = directPrice(d, isCandle(m));
@@ -1075,9 +1126,9 @@ const renderInteractiveView = (
           });
           text(g, center, top - 6, label);
         }
-        if (type === "bar" || financialBar.test(type)) {
-          const pos = x(p.key);
-          const half = min(flipped ? 16 : 36, width * 0.35);
+        if (isBarMark(type)) {
+          const pos = x(p.key) + (grouped ? (order - (matched.length - 1) / 2) * slotSpan : 0);
+          const half = min(flipped ? 16 : 36, (slotSpan * 0.88) / 2);
           const g = draw(group, "g", id);
           const start = log ? bottom : y(span?.start ?? 0);
           const end = y(span?.end ?? val);
@@ -1486,14 +1537,23 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     if (full) {
       if (dynamic) restore();
     } else if (
-      line ||
-      extras.length ||
-      spec.marks.some(
+      spec.marks.every(
         (m) =>
+          isRef(m) ||
+          derived.test(m.type) ||
+          lines.test(m.type) ||
           isCandle(m) ||
           financialBar.test(m.type) ||
-          /^(bar|dot|scatter|areaBand|confidenceBand)$/u.test(m.type),
-      )
+          /^(bar|barX|dot|scatter|event|areaBand|confidenceBand|fan)$/u.test(m.type),
+      ) &&
+      (line ||
+        extras.length ||
+        spec.marks.some(
+          (m) =>
+            isCandle(m) ||
+            financialBar.test(m.type) ||
+            /^(bar|barX|dot|scatter|areaBand|confidenceBand|fan)$/u.test(m.type),
+        ))
     ) {
       renderInteractiveView(
         svg,

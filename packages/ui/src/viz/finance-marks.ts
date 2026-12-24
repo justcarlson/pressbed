@@ -1002,9 +1002,11 @@ const layout = (spec: PlotSpec, pos: Positions, layers: Layer[]) => {
   const right = width - marginRight;
   const mapX = (v: number) => left + position.ratio(v) * (right - left);
   const events = width === requestedWidth ? packed : placeEvents(right);
+  const matrixCap = matrix ? rowNames.length * (font + 44) + top + bottomSpace : Infinity;
   const height = Math.ceil(
     Math.max(
-      spec.height ?? (ratio ? width / ratio : spark ? 140 : matrix ? 0 : 360 + paneHeight),
+      spec.height ??
+        (ratio ? Math.min(width / ratio, matrixCap) : spark ? 140 : matrix ? 0 : 360 + paneHeight),
       minHeight,
     ),
   );

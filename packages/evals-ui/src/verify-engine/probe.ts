@@ -118,8 +118,11 @@ export const probePageInBrowser = (): PageProbeResult => {
     }
     return true;
   };
-  const inViewport = (b: Box): boolean =>
-    b.x + b.width > 0 && b.y + b.height > 0 && b.x < vw && b.y < vh;
+  const chromeBar = document.querySelector<HTMLElement>("tailplan-bar, pressbed-bar");
+  const chromeBottom =
+    chromeBar && isVisible(chromeBar) ? chromeBar.getBoundingClientRect().bottom + 2 : 0;
+  const fullyInScrollBand = (b: Box): boolean =>
+    b.x >= 0 && b.x + b.width <= vw && b.y >= chromeBottom && b.y + b.height <= vh;
   const overlapArea = (a: Box, b: Box): number => {
     const ox = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
     const oy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
@@ -163,7 +166,7 @@ export const probePageInBrowser = (): PageProbeResult => {
         if (count >= 40) break;
         if (!isVisible(shape)) continue;
         const box = toBox(shape.getBoundingClientRect());
-        if ((box.width < 2 && box.height < 2) || !inViewport(box)) continue;
+        if ((box.width < 2 && box.height < 2) || !fullyInScrollBand(box)) continue;
         if (
           clipRects.some(
             (r) =>
@@ -177,16 +180,22 @@ export const probePageInBrowser = (): PageProbeResult => {
         }
         const cs = getComputedStyle(shape);
         const tag = shape.tagName.toLowerCase();
+        const fillAttr = shape.getAttribute("fill") ?? "";
+        const isBackdropBand = fillAttr.includes("--viz-track") || fillAttr.includes("--viz-grid");
         out.push({
           markType,
           tag,
-          fillAttr: shape.getAttribute("fill") ?? "",
+          fillAttr,
           computedFill: cs.fill ?? "",
           strokeAttr: shape.getAttribute("stroke") ?? "",
           computedStroke: cs.stroke ?? "",
           box,
           isFilledCell:
-            tag === "rect" && filledTypes.has(markType) && box.width >= 10 && box.height >= 8,
+            tag === "rect" &&
+            !isBackdropBand &&
+            filledTypes.has(markType) &&
+            box.width >= 10 &&
+            box.height >= 8,
         });
         count++;
       }
@@ -210,7 +219,7 @@ export const probePageInBrowser = (): PageProbeResult => {
         const content = (t.textContent ?? "").trim();
         if (!content) continue;
         const box = toBox(t.getBoundingClientRect());
-        if (!inViewport(box)) continue;
+        if (!fullyInScrollBand(box)) continue;
         const cs = getComputedStyle(t);
         const ctm = t.getScreenCTM();
         const svgScale = ctm ? Math.min(Math.hypot(ctm.a, ctm.b), Math.hypot(ctm.c, ctm.d)) : 1;
@@ -242,7 +251,11 @@ export const probePageInBrowser = (): PageProbeResult => {
     const out: LegendProbe[] = [];
     for (const item of scope.querySelectorAll<HTMLElement>("[data-viz-legend] > *")) {
       if (!isVisible(item)) continue;
+      const box = toBox(item.getBoundingClientRect());
+      if (!fullyInScrollBand(box)) continue;
       const svg = item.querySelector<SVGSVGElement>("svg");
+      const rawSvgBox = svg ? toBox(svg.getBoundingClientRect()) : null;
+      const svgBox = rawSvgBox && fullyInScrollBand(rawSvgBox) ? rawSvgBox : null;
       const layer = item.getAttribute("data-pb-layer") ?? "";
       const fig = item.closest("figure");
       const markType =
@@ -254,8 +267,8 @@ export const probePageInBrowser = (): PageProbeResult => {
       const cs = getComputedStyle(item);
       out.push({
         text: (item.textContent ?? "").replace(/\s+/g, " ").trim(),
-        box: toBox(item.getBoundingClientRect()),
-        svgBox: svg ? toBox(svg.getBoundingClientRect()) : null,
+        box,
+        svgBox,
         hasCircle: Boolean(svg?.querySelector("circle")),
         hasLine: Boolean(svg?.querySelector("line")),
         hasRect: Boolean(svg?.querySelector("rect")),
@@ -324,7 +337,7 @@ export const probePageInBrowser = (): PageProbeResult => {
     const ctrlBox =
       deckControls && isVisible(deckControls) ? toBox(deckControls.getBoundingClientRect()) : null;
 
-    if (barBox && headerBox && overlapArea(barBox, headerBox) > 40) {
+    if (barBox && headerBox && activeSlide.scrollTop === 0 && overlapArea(barBox, headerBox) > 40) {
       out.push({
         kind: "chrome-header-overlap",
         a: "tailplan-bar",

@@ -92,6 +92,59 @@ const testThemeToggle = async (page: Page): Promise<boolean> =>
     return afterMode === expected;
   });
 
+const captureOneView = async (
+  page: Page,
+  viewId: string,
+  engine: EngineName,
+  mode: ColorMode,
+  isMobile: boolean,
+  outDir: string | undefined,
+  screenshots: Array<string>,
+  toggleTheme: boolean,
+): Promise<ViewObservation> => {
+  const buf = await page.screenshot({ type: "png" });
+  const png = decodePng(buf);
+  if (outDir) {
+    const shotPath = join(outDir, `${viewId}.png`);
+    writeFileSync(shotPath, buf);
+    screenshots.push(shotPath);
+  }
+  const probe = await page.evaluate(probePageInBrowser);
+  const themeToggleOk = toggleTheme ? await testThemeToggle(page) : null;
+  return { viewId, engine, mode, isMobile, probe, png, themeToggleOk };
+};
+
+const scrollStopsForActive = async (page: Page): Promise<ReadonlyArray<number>> =>
+  await page.evaluate(() => {
+    const slide = document.querySelector<HTMLElement>(
+      '[data-slot="deck"][data-deck-ready="true"] [data-slot="slide"][data-slide-active="true"]',
+    );
+    const target =
+      slide && getComputedStyle(slide).overflowY !== "visible"
+        ? slide
+        : (document.scrollingElement as HTMLElement | null);
+    if (!target) return [];
+    const maxScroll = Math.floor(target.scrollHeight - target.clientHeight);
+    if (maxScroll <= 60) return [];
+    const stops: Array<number> = [];
+    if (maxScroll > target.clientHeight * 1.1) stops.push(Math.round(maxScroll / 2));
+    stops.push(maxScroll);
+    return stops;
+  });
+
+const setActiveScrollTop = async (page: Page, top: number): Promise<void> => {
+  await page.evaluate((y) => {
+    const slide = document.querySelector<HTMLElement>(
+      '[data-slot="deck"][data-deck-ready="true"] [data-slot="slide"][data-slide-active="true"]',
+    );
+    const target =
+      slide && getComputedStyle(slide).overflowY !== "visible"
+        ? slide
+        : (document.scrollingElement as HTMLElement | null);
+    if (target) target.scrollTop = y;
+  }, top);
+};
+
 const captureStep = async (
   page: Page,
   spec: VerificationSpecimen,
@@ -101,24 +154,45 @@ const captureStep = async (
   vp: ViewportSpec,
   outDir: string | undefined,
   screenshots: Array<string>,
-): Promise<ViewObservation> => {
+): Promise<ReadonlyArray<ViewObservation>> => {
   if (step.slideIndex !== undefined) {
     await page.evaluate((n) => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: String(n) }));
     }, step.slideIndex);
     await page.waitForTimeout(180);
   }
-  const viewId = `${spec.id}__${step.id}__${engine}__${mode}__${vp.id}`;
-  const buf = await page.screenshot({ type: "png" });
-  const png = decodePng(buf);
-  if (outDir) {
-    const shotPath = join(outDir, `${viewId}.png`);
-    writeFileSync(shotPath, buf);
-    screenshots.push(shotPath);
+  const baseId = `${spec.id}__${step.id}__${engine}__${mode}__${vp.id}`;
+  const out: Array<ViewObservation> = [
+    await captureOneView(
+      page,
+      baseId,
+      engine,
+      mode,
+      vp.isMobile,
+      outDir,
+      screenshots,
+      Boolean(step.toggleTheme),
+    ),
+  ];
+  const stops = await scrollStopsForActive(page);
+  for (const [idx, y] of stops.entries()) {
+    await setActiveScrollTop(page, y);
+    await page.waitForTimeout(80);
+    out.push(
+      await captureOneView(
+        page,
+        `${baseId}__scroll${idx + 1}`,
+        engine,
+        mode,
+        vp.isMobile,
+        outDir,
+        screenshots,
+        false,
+      ),
+    );
   }
-  const probe = await page.evaluate(probePageInBrowser);
-  const themeToggleOk = step.toggleTheme ? await testThemeToggle(page) : null;
-  return { viewId, engine, mode, isMobile: vp.isMobile, probe, png, themeToggleOk };
+  if (stops.length > 0) await setActiveScrollTop(page, 0);
+  return out;
 };
 
 const captureSpecimenContext = async (
@@ -143,7 +217,7 @@ const captureSpecimenContext = async (
     await page.goto(`${baseUrl}/${spec.id}`, { waitUntil: "load" });
     await page.waitForTimeout(160);
     for (const step of spec.steps ?? [{ id: "main" }]) {
-      out.push(await captureStep(page, spec, step, engine, mode, vp, outDir, screenshots));
+      out.push(...(await captureStep(page, spec, step, engine, mode, vp, outDir, screenshots)));
     }
   } finally {
     await context.close();

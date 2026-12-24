@@ -90930,7 +90930,7 @@ var bareUrlAt = (text5, start) => {
     if (ALNUM.test(before2) || before2 === "_" || before2 === "@") return Option_exports.none();
   }
   let end3 = start;
-  while (end3 < text5.length && !isSpaceChar(text5.charAt(end3)) && !"<>\"'`".includes(text5.charAt(end3)))
+  while (end3 < text5.length && !isSpaceChar(text5.charAt(end3)) && !text5.startsWith("\\\n", end3) && !"<>\"'`".includes(text5.charAt(end3)))
     end3++;
   const candidate = text5.slice(start, end3);
   let urlEnd = candidate.length;
@@ -90963,7 +90963,7 @@ var renderInline = (text5, allowLinks) => {
       const closer = text5.indexOf(delimiter, runEnd);
       if (closer >= 0) {
         rendered.push(
-          `<code>${htmlEscape(text5.slice(runEnd, closer).replaceAll("\n", " "))}</code>`
+          `<code>${htmlEscape(text5.slice(runEnd, closer).replaceAll(/(?:  )?\n/gu, " "))}</code>`
         );
         cursor = closer + delimiter.length;
         continue;
@@ -91138,31 +91138,39 @@ var isHorizontalRule = (line4) => {
   const first2 = compact3.charAt(0);
   return compact3.length >= 3 && "*_-".includes(first2) && [...compact3].every((char) => char === first2);
 };
-var LIST_ITEM = pyRegex("^([ \\t]*)([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
+var LIST_ITEM = pyRegex("^[ \\t]*([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
 var TASK = /^\[([ xX])\][ \t]+(.+)$/su;
+var indentation = (line4) => {
+  let column2 = 0;
+  for (const char of line4) {
+    if (char === " ") column2++;
+    else if (char === "	") column2 += 4 - column2 % 4;
+    else return column2;
+  }
+  return -1;
+};
 var listItem = (line4, nested2 = false) => {
   const match10 = LIST_ITEM.exec(line4);
   if (!match10 || isHorizontalRule(line4)) return Option_exports.none();
-  const indent = (match10[1] ?? "").replaceAll("	", "    ").length;
+  const indent = indentation(line4);
   if (!nested2 && indent > 3) return Option_exports.none();
   return Option_exports.some({
-    type: match10[2]?.length === 1 ? "ul" : "ol",
+    type: match10[1]?.length === 1 ? "ul" : "ol",
     indent,
-    text: match10[3] ?? ""
+    text: match10[2] ?? ""
   });
 };
 var paragraphHtml = (lines2) => {
   const text5 = lines2.map((line4, i) => {
-    if (i === lines2.length - 1) return pyStrip(line4);
-    let end3 = line4.length;
-    while (end3 > 0 && line4[end3 - 1] === "\\") end3--;
-    const slashes = line4.length - end3;
-    if (slashes > 0) {
-      return pyStrip(line4.slice(0, end3)) + "\\".repeat(Math.floor(slashes / 2)) + (slashes % 2 ? "\n" : " ");
-    }
-    return pyStrip(line4) + (line4.endsWith("  ") ? "\n" : " ");
+    const content = pyStrip(line4);
+    if (i === lines2.length - 1) return content;
+    if (line4.endsWith("  ")) return content + "  \n";
+    return content + (line4.endsWith("\\") ? "\n" : " ");
   });
-  return inline(text5.join("")).replaceAll("\n", "<br>");
+  return inline(text5.join("")).replaceAll("  \n", "<br>").replaceAll(/(?<!\\)\\+\n/gu, (run10) => {
+    const slashes = run10.length - 1;
+    return "\\".repeat(Math.floor(slashes / 2)) + (slashes % 2 ? "<br>" : " ");
+  });
 };
 var openItem = (lines2) => {
   const task = TASK.exec(lines2[0] ?? "");
@@ -91237,7 +91245,7 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
     while (Option_exports.isSome(item) && item.value.indent >= indent && item.value.type === type) {
       const content = [item.value.text];
       index3++;
-      while (at2(index3).search(/\S/u) > item.value.indent && !startsBlock(index3, true)) {
+      while (indentation(at2(index3)) > item.value.indent && !startsBlock(index3, true)) {
         content.push(at2(index3++));
       }
       while (index3 < lines2.length && pyStrip(at2(index3)) === "") index3++;
@@ -98387,21 +98395,21 @@ ${mode2 === "quoted" ? next2 : this.stripComment(next2, mode2 === "plain")}`;
   }
 };
 var makeLine = (raw2, number7) => {
-  let indentation = 0;
-  while (raw2.charCodeAt(indentation) === 32) indentation++;
+  let indentation2 = 0;
+  while (raw2.charCodeAt(indentation2) === 32) indentation2++;
   const found = {
     separator: -1
   };
   const comment = findIndicator(raw2, "#", 0, found);
   return {
     raw: raw2,
-    text: comment === -1 ? raw2.slice(indentation) : raw2.slice(indentation, Math.max(indentation, whiteEnd(raw2, comment))),
-    indent: indentation,
+    text: comment === -1 ? raw2.slice(indentation2) : raw2.slice(indentation2, Math.max(indentation2, whiteEnd(raw2, comment))),
+    indent: indentation2,
     number: number7,
     // Rejected where the line is read as structure; block scalar content may hold tabs.
-    tabIndent: raw2.charCodeAt(indentation) === 9,
+    tabIndent: raw2.charCodeAt(indentation2) === 9,
     comment: comment !== -1,
-    separator: found.separator === -1 ? -1 : found.separator - indentation
+    separator: found.separator === -1 ? -1 : found.separator - indentation2
   };
 };
 var boundaryContent = (raw2) => {

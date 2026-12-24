@@ -136,6 +136,7 @@ const bareUrlAt = (text: string, start: number): Option.Option<BareUrl> => {
   while (
     end < text.length &&
     !isSpaceChar(text.charAt(end)) &&
+    !text.startsWith("\\\n", end) &&
     !"<>\"'`".includes(text.charAt(end))
   )
     end++;
@@ -173,7 +174,7 @@ const renderInline = (text: string, allowLinks: boolean): string => {
       const closer = text.indexOf(delimiter, runEnd);
       if (closer >= 0) {
         rendered.push(
-          `<code>${htmlEscape(text.slice(runEnd, closer).replaceAll("\n", " "))}</code>`,
+          `<code>${htmlEscape(text.slice(runEnd, closer).replaceAll(/(?:  )?\n/gu, " "))}</code>`,
         );
         cursor = closer + delimiter.length;
         continue;
@@ -393,7 +394,7 @@ const isHorizontalRule = (line: string): boolean => {
   );
 };
 
-const LIST_ITEM = pyRegex("^([ \\t]*)([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
+const LIST_ITEM = pyRegex("^[ \\t]*([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
 const TASK = /^\[([ xX])\][ \t]+(.+)$/su;
 
 interface ListItem {
@@ -402,35 +403,43 @@ interface ListItem {
   readonly text: string;
 }
 
+// Count columns to the first nonblank character, with tab stops every four columns.
+const indentation = (line: string): number => {
+  let column = 0;
+  for (const char of line) {
+    if (char === " ") column++;
+    else if (char === "\t") column += 4 - (column % 4);
+    else return column;
+  }
+  return -1;
+};
+
 const listItem = (line: string, nested = false): Option.Option<ListItem> => {
   const match = LIST_ITEM.exec(line);
   if (!match || isHorizontalRule(line)) return Option.none();
-  const indent = (match[1] ?? "").replaceAll("\t", "    ").length;
+  const indent = indentation(line);
   if (!nested && indent > 3) return Option.none();
   return Option.some({
-    type: match[2]?.length === 1 ? "ul" : "ol",
+    type: match[1]?.length === 1 ? "ul" : "ol",
     indent,
-    text: match[3] ?? "",
+    text: match[2] ?? "",
   });
 };
 
 // Keep hard breaks distinct from soft spaces until the inline scanner has matched spans.
 const paragraphHtml = (lines: ReadonlyArray<string>): string => {
   const text = lines.map((line, i) => {
-    if (i === lines.length - 1) return pyStrip(line);
-    let end = line.length;
-    while (end > 0 && line[end - 1] === "\\") end--;
-    const slashes = line.length - end;
-    if (slashes > 0) {
-      return (
-        pyStrip(line.slice(0, end)) +
-        "\\".repeat(Math.floor(slashes / 2)) +
-        (slashes % 2 ? "\n" : " ")
-      );
-    }
-    return pyStrip(line) + (line.endsWith("  ") ? "\n" : " ");
+    const content = pyStrip(line);
+    if (i === lines.length - 1) return content;
+    if (line.endsWith("  ")) return content + "  \n";
+    return content + (line.endsWith("\\") ? "\n" : " ");
   });
-  return inline(text.join("")).replaceAll("\n", "<br>");
+  return inline(text.join(""))
+    .replaceAll("  \n", "<br>")
+    .replaceAll(/(?<!\\)\\+\n/gu, (run) => {
+      const slashes = run.length - 1;
+      return "\\".repeat(Math.floor(slashes / 2)) + (slashes % 2 ? "<br>" : " ");
+    });
 };
 
 const openItem = (lines: ReadonlyArray<string>): string => {
@@ -551,7 +560,7 @@ export const markdownToBody = (
     while (Option.isSome(item) && item.value.indent >= indent && item.value.type === type) {
       const content = [item.value.text];
       index++;
-      while (at(index).search(/\S/u) > item.value.indent && !startsBlock(index, true)) {
+      while (indentation(at(index)) > item.value.indent && !startsBlock(index, true)) {
         content.push(at(index++));
       }
       while (index < lines.length && pyStrip(at(index)) === "") index++;

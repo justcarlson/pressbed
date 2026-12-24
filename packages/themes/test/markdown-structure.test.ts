@@ -46,6 +46,9 @@ it("keeps wrapped text and nested tasks in their item and stops at a new block",
   );
   assert.isNotNull(root.querySelector("ol > li > ul > li input:checked"));
   assert.strictEqual(root.lastElementChild?.textContent, "Notes");
+
+  const tabbed = parse("- Beds\n\t- Herbs\n\t  by hand\n\t\tin spring");
+  assert.strictEqual(tabbed.querySelector("li > ul > li")?.textContent, "Herbs by hand in spring");
 });
 
 it("preserves hard breaks inside paragraphs while folding soft wraps and escaping HTML", () => {
@@ -59,6 +62,10 @@ it("keeps inline formatting across breaks and folds newlines inside code spans",
   assert.strictEqual(
     markdownToBody("**first  \nsecond**\n`one  \ntwo`\\\\\nnext"),
     "<p><strong>first<br>second</strong> <code>one two</code>\\ next</p>",
+  );
+  assert.strictEqual(
+    markdownToBody("one \\\\\ntwo `three\\\nfour`"),
+    "<p>one \\ two <code>three\\ four</code></p>",
   );
 });
 

@@ -520,30 +520,64 @@ const tableMarkup = (spec: PlotSpec) => {
     spec.marks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
   );
   const allRight = spec.marks.length > 0 && spec.marks.every((m) => m.axis === "right");
-  const exactDigits = (n: number, shift = 0) => {
-    const match = /^[-+]?(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/u.exec(String(n));
-    if (!match) return 0;
-    const fracLen = match[2]?.length ?? 0;
-    const exp = (match[3] ? Number(match[3]) : 0) + shift;
-    return Math.max(0, fracLen - exp);
+  const currencyPrefixes: Record<string, string> = {
+    USD: "$",
+    EUR: "€",
+    GBP: "£",
+    JPY: "¥",
+    CAD: "CA$",
+    AUD: "A$",
+    CHF: "CHF ",
+  };
+  const exactDecimal = (n: number, minDecimals: number, shift = 0): string => {
+    if (!Number.isFinite(n)) return "—";
+    const match = /^[-+]?(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/u.exec(String(Math.abs(n)));
+    if (!match) return String(Math.abs(n));
+    const digits = (match[1] ?? "0") + (match[2] ?? "");
+    const exp = (match[3] ? Number(match[3]) : 0) + shift - (match[2]?.length ?? 0);
+    let whole: string;
+    let frac: string;
+    if (exp >= 0) {
+      whole = (digits + "0".repeat(exp)).replace(/^0+(?=\d)/u, "");
+      frac = "";
+    } else {
+      const split = digits.length + exp;
+      if (split > 0) {
+        whole = digits.slice(0, split).replace(/^0+(?=\d)/u, "");
+        frac = digits.slice(split);
+      } else {
+        whole = "0";
+        frac = "0".repeat(-split) + digits;
+      }
+    }
+    frac = frac.replace(/0+$/u, "");
+    if (frac.length < minDecimals) frac = frac.padEnd(minDecimals, "0");
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
+    return frac.length > 0 ? `${grouped}.${frac}` : grouped;
   };
   const exactFormat = (n: number, cfg: NumberFormatConfig | undefined) => {
     if (!cfg) return String(n);
-    const exact: NumberFormatConfig =
-      cfg.kind === "compact"
-        ? { ...cfg, kind: cfg.currencyCode !== undefined ? "currency" : "number", compact: false }
-        : { ...cfg, compact: false };
-    const isPct = exact.kind === "percent" || exact.kind === "percentChange";
-    const digits = exactDigits(n, isPct && exact.scale === "ratio" ? 2 : 0);
+    if (!Number.isFinite(n)) return "—";
+    const kind =
+      cfg.kind === "compact" ? (cfg.currencyCode !== undefined ? "currency" : "number") : cfg.kind;
+    const isPct = kind === "percent" || kind === "percentChange";
+    const shift = isPct && cfg.scale === "ratio" ? 2 : 0;
     const minDecimals =
-      exact.decimals !== undefined
-        ? Math.max(0, Math.floor(exact.decimals))
-        : exact.kind === "currency" || exact.kind === "percentChange"
+      cfg.decimals !== undefined
+        ? Math.max(0, Math.floor(cfg.decimals))
+        : kind === "currency" || kind === "percentChange"
           ? 2
-          : exact.kind === "multiple"
+          : kind === "multiple"
             ? 1
             : 0;
-    return formatFinanceValue(n, { ...exact, decimals: Math.max(minDecimals, digits) });
+    const text = exactDecimal(n, minDecimals, shift);
+    const signWanted = cfg.signed === true || kind === "percentChange";
+    const sign = n < 0 ? "\u2212" : signWanted && n > 0 ? "+" : "";
+    const code = (cfg.currencyCode ?? "USD").toUpperCase();
+    const prefix =
+      kind === "currency" ? (currencyPrefixes[code] ?? `${cfg.currencyCode ?? "USD"} `) : "";
+    const suffix = isPct ? "%" : kind === "bps" ? " bps" : kind === "multiple" ? "x" : "";
+    return `${sign}${prefix}${text}${suffix}`;
   };
   const cell = (d: PlotDatum, k: Column) => {
     const value = d[k];
@@ -1387,13 +1421,11 @@ const hudMarkup = (spec: PlotSpec) => {
   const activeMarks = visibleMarks.length ? visibleMarks : spec.marks;
   const allMarksScoped = activeMarks.length > 0 && activeMarks.every((m) => m.series !== undefined);
   const visibleSeries = allMarksScoped ? new Set(activeMarks.map((m) => m.series!)) : undefined;
-  const seriesFiltered = visibleSeries
-    ? spec.data.filter((d) => d.series !== undefined && visibleSeries.has(d.series))
-    : spec.data;
-  const pool =
-    step0?.datumCount !== undefined
-      ? seriesFiltered.slice(0, Math.max(0, step0.datumCount))
-      : seriesFiltered;
+  const stepSlice =
+    step0?.datumCount !== undefined ? spec.data.slice(0, Math.max(0, step0.datumCount)) : spec.data;
+  const pool = visibleSeries
+    ? stepSlice.filter((d) => d.series !== undefined && visibleSeries.has(d.series))
+    : stepSlice;
   const last = timed
     ? pool.reduce<PlotDatum | undefined>(
         (latest, d) =>
@@ -1404,6 +1436,29 @@ const hudMarkup = (spec: PlotSpec) => {
       )
     : pool.at(-1);
   if (!last) return "<div data-pb-hud></div>";
+  const normalizeMode = spec.normalize ?? "none";
+  const seriesBase = (() => {
+    if (normalizeMode === "none") return undefined;
+    const sameSeries = spec.data.filter((d) => d.series === last.series);
+    const ordered = timed
+      ? [...sameSeries].sort(
+          (a, b) => (parseTimeValue(a.x ?? "") ?? 0) - (parseTimeValue(b.x ?? "") ?? 0),
+        )
+      : sameSeries.every((d) => typeof d.x === "number")
+        ? [...sameSeries].sort((a, b) => Number(a.x) - Number(b.x))
+        : sameSeries;
+    for (const d of ordered) {
+      const v = d.close ?? d.y;
+      if (Number.isFinite(v) && v !== 0) return v;
+    }
+    return undefined;
+  })();
+  const normVal = (n: number) =>
+    seriesBase === undefined || normalizeMode === "none"
+      ? n
+      : normalizeMode === "base100"
+        ? (n / seriesBase) * 100
+        : ((n - seriesBase) / Math.abs(seriesBase)) * 100;
   const leftSeries = new Set(
     activeMarks.filter((m) => m.axis !== "right" && m.series !== undefined).map((m) => m.series!),
   );
@@ -1443,7 +1498,10 @@ const hudMarkup = (spec: PlotSpec) => {
         return [
           item(
             k === "volume" ? "Volume" : k.charAt(0).toUpperCase(),
-            formatFinanceValue(v, k === "volume" ? { kind: "compact" } : valueFormat),
+            formatFinanceValue(
+              k === "volume" ? v : normVal(v),
+              k === "volume" ? { kind: "compact" } : valueFormat,
+            ),
           ),
         ];
       })
@@ -1452,7 +1510,7 @@ const hudMarkup = (spec: PlotSpec) => {
     values.unshift(
       item(
         (isRightRow ? spec.yRight?.label : spec.yLabel) ?? "Value",
-        formatFinanceValue(last.y, valueFormat),
+        formatFinanceValue(normVal(last.y), valueFormat),
       ),
     );
   return `<div data-pb-hud>${item(last.series ?? "", name)}${values.join("")}</div>`;

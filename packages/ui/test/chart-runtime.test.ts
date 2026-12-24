@@ -1112,6 +1112,46 @@ describe("pb-chart deck runtime", () => {
         stopSvDeck();
         stopSvCharts();
         rootSv.remove();
+
+        const horizWf: PlotSpec = {
+          id: "horiz-wf-order",
+          title: "Horizontal waterfall order",
+          interactive: true,
+          data: [
+            { id: "b", label: "Base", x: 2, y: 100, role: "start" },
+            { id: "a", label: "Gain", x: 1, y: 20, role: "delta" },
+            { id: "c", label: "Costs", x: 3, y: -10, role: "delta" },
+          ],
+          marks: [{ type: "waterfallX" }],
+        };
+        const rootHw = mount(renderPlotFigure(horizWf));
+        const stopHw = initPbCharts(rootHw);
+        assert.include(q<HTMLElement>(rootHw, "[data-pb-hud]").textContent ?? "", "Cum 110");
+        stopHw();
+        rootHw.remove();
+
+        const normDomain: PlotSpec = {
+          id: "norm-domain-zoom",
+          title: "Normalized explicit domain",
+          interactive: true,
+          xScale: "time",
+          normalize: "percentChange",
+          yDomain: [0, 30],
+          data: [
+            { id: "n0", label: "M0", x: "2026-01-01", y: 100 },
+            { id: "n1", label: "M1", x: "2026-02-01", y: 110 },
+            { id: "n2", label: "M2", x: "2026-03-01", y: 120 },
+            { id: "n3", label: "M3", x: "2026-04-01", y: 108 },
+          ],
+          marks: [{ type: "line" }, { type: "ruleY", value: 25, label: "Target" }],
+        };
+        const rootNd = mount(renderPlotFigure(normDomain));
+        const stopNd = initPbCharts(rootNd);
+        buttonByText(q(rootNd, "[data-pb-toolbar]"), "1M").click();
+        assert.include(q<SVGSVGElement>(rootNd, "svg.pb-plot").textContent ?? "", "Target");
+        assert.strictEqual(qAll(rootNd, '[data-mark="ruleY"] line').length, 1);
+        stopNd();
+        rootNd.remove();
       }),
   );
 });

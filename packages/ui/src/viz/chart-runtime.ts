@@ -373,7 +373,8 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
       layer: hit?.closest<SVGElement>("[data-pb-layer]")?.dataset.pbLayer ?? d.series ?? "",
     };
   });
-  return data.every((p) => typeof p.key === "number")
+  const flipped = spec.marks.some((m) => !reference.test(m.type) && m.type.endsWith("X"));
+  return !flipped && data.every((p) => typeof p.key === "number")
     ? data.sort((a, b) => Number(a.key) - Number(b.key))
     : data;
 };
@@ -600,6 +601,7 @@ const renderInteractiveView = (
   extras: Indicator[],
   log: boolean,
   axisFormat: AxisFormat,
+  sameNorm = true,
 ) => {
   const { left, right, top, bottom, height } = box;
   const series = groupSeries(points);
@@ -706,7 +708,7 @@ const renderInteractiveView = (
     const limits = secondary ? yRight?.domain : spec.yDomain;
     const numbers = domain.filter((n) => !logarithmic || n > 0).map(scale);
     const [low, high] =
-      !normalized && limits && (!logarithmic || limits[0] > 0)
+      sameNorm && limits && (!logarithmic || limits[0] > 0)
         ? [scale(limits[0]), scale(limits[1])]
         : numbers.length
           ? [min(...numbers), max(...numbers)]
@@ -1303,7 +1305,17 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
           candles.test(m.type) || financialBar.test(m.type) || /^(bar|dot|scatter)$/u.test(m.type),
       )
     ) {
-      renderInteractiveView(svg, view, points, windowKeys, box, extras, log, axisFormat);
+      renderInteractiveView(
+        svg,
+        view,
+        points,
+        windowKeys,
+        box,
+        extras,
+        log,
+        axisFormat,
+        initialMode === normalize,
+      );
     } else {
       // Keep specialized poster shapes and their labels together when brushing.
       restore();

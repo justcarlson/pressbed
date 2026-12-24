@@ -1582,6 +1582,7 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
         const rebasedDualHtml = yield* renderFinanceFigure({
           id: "rebased-dual",
           title: "Rebased Price vs Yield",
+          interactive: true,
           xScale: "time",
           normalize: "percentChange",
           format: { kind: "currency", currencyCode: "USD" },
@@ -1599,6 +1600,68 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
         });
         assert.include(rebasedDualHtml, "+100.00%");
         assert.notInclude(rebasedDualHtml, "10,000%");
+        const rebasedDualHud =
+          parseHTML(rebasedDualHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.include(rebasedDualHud, "+100.00%");
+        assert.notInclude(rebasedDualHud, "+0.04%");
+
+        const extremeAuditHtml = yield* renderFinanceFigure({
+          id: "audit-extreme",
+          title: "Extreme precision",
+          format: { kind: "currency", currencyCode: "USD", compact: true, decimals: 1 },
+          data: [
+            { id: "big", label: "Global", x: 1, y: Number("123456789012345.62") },
+            { id: "tiny", label: "Tiny", x: 2, y: 1.2e-101 },
+          ],
+          marks: [{ type: "line" }],
+        });
+        const extremeAuditText =
+          parseHTML(extremeAuditHtml).document.querySelector("[data-viz-companion]")?.textContent ??
+          "";
+        assert.include(extremeAuditText, "$123,456,789,012,345.62");
+        assert.include(extremeAuditText, `$0.${"0".repeat(100)}12`);
+
+        const prefixStepHtml = yield* renderFinanceFigure({
+          id: "prefix-step",
+          title: "Prefix then series",
+          interactive: true,
+          xScale: "time",
+          marks: [
+            { type: "line", series: "Actual" },
+            { type: "line", series: "Forecast" },
+          ],
+          data: [
+            { id: "a1", label: "Jan", x: "2026-01-01", y: 10, series: "Actual" },
+            { id: "f1", label: "Jan", x: "2026-01-01", y: 100, series: "Forecast" },
+            { id: "a2", label: "Feb", x: "2026-02-01", y: 20, series: "Actual" },
+            { id: "f2", label: "Feb", x: "2026-02-01", y: 200, series: "Forecast" },
+          ],
+          steps: [
+            { marks: [0], datumCount: 2 },
+            { marks: [0, 1], datumCount: 4 },
+          ],
+        });
+        const prefixHud =
+          parseHTML(prefixStepHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.include(prefixHud, "2026-01-01");
+        assert.notInclude(prefixHud, "2026-02-01");
+
+        for (const unsupported of ["event", "heikinAshi", "ohlc"] as const) {
+          const bad = validatePlotSpecJson(
+            JSON.stringify({
+              id: `bad-frame-${unsupported}`,
+              title: "Unsupported frame mark",
+              interactive: true,
+              data: [],
+              marks: [{ type: unsupported }],
+              frames: [
+                { id: "f1", label: "F1", data: makeBars(2) },
+                { id: "f2", label: "F2", data: makeBars(2) },
+              ],
+            }),
+          );
+          assert.isFalse(bad.ok, unsupported);
+        }
       }),
   );
 });

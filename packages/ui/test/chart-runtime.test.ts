@@ -1658,6 +1658,158 @@ describe("pb-chart deck runtime", () => {
         assert.strictEqual(sbAfter, sbBefore);
         stopSb();
         rootSb.remove();
+
+        const reversedDual: PlotSpec = {
+          id: "reversed-dual-focus",
+          title: "Right line before candle",
+          interactive: true,
+          format: { kind: "currency" },
+          yRight: { label: "Yield", format: { kind: "percent" } },
+          marks: [{ type: "line", axis: "right" }, { type: "candlestick" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                {
+                  id: "a",
+                  label: "Q1",
+                  x: 10,
+                  y: 1,
+                  open: 1000,
+                  high: 1010,
+                  low: 990,
+                  close: 1000,
+                },
+                {
+                  id: "b",
+                  label: "Q2",
+                  x: 20,
+                  y: 2,
+                  open: 1000,
+                  high: 2010,
+                  low: 990,
+                  close: 2000,
+                },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                {
+                  id: "a",
+                  label: "Q1",
+                  x: 10,
+                  y: 1,
+                  open: 1000,
+                  high: 1010,
+                  low: 990,
+                  close: 1000,
+                },
+                {
+                  id: "b",
+                  label: "Q2",
+                  x: 20,
+                  y: 2,
+                  open: 1000,
+                  high: 2010,
+                  low: 990,
+                  close: 2000,
+                },
+              ],
+            },
+          ],
+        };
+        const rootRev = mount(renderPlotFigure(reversedDual));
+        const stopRev = initPbCharts(rootRev);
+        const scrubRev = q<HTMLInputElement>(rootRev, "input[data-pb-scrubber]");
+        scrubRev.value = "1";
+        scrubRev.dispatchEvent(new Event("input", { bubbles: true }));
+        dispatchKey(q(rootRev, "[data-pb-stage]"), "End");
+        const focusCy = Number(q(rootRev, "[data-pb-focus-dot]").getAttribute("cy"));
+        assert.isAtLeast(focusCy, 0);
+        assert.isAtMost(focusCy, 360);
+        stopRev();
+        rootRev.remove();
+
+        const weekendTrading: PlotSpec = {
+          id: "weekend-trading-band",
+          title: "Weekend tradingTime band",
+          interactive: true,
+          xScale: "tradingTime",
+          marks: [
+            { type: "candlestick" },
+            { type: "bandX", range: [1767398400, 1767484800], label: "Weekend" },
+          ],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                {
+                  id: "a",
+                  label: "Fri",
+                  x: "2026-01-02",
+                  y: 100,
+                  open: 100,
+                  high: 110,
+                  low: 95,
+                  close: 105,
+                },
+                {
+                  id: "b",
+                  label: "Mon",
+                  x: "2026-01-05",
+                  y: 110,
+                  open: 105,
+                  high: 115,
+                  low: 100,
+                  close: 110,
+                },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                {
+                  id: "a",
+                  label: "Fri",
+                  x: "2026-01-02",
+                  y: 100,
+                  open: 100,
+                  high: 110,
+                  low: 95,
+                  close: 105,
+                },
+                {
+                  id: "b",
+                  label: "Mon",
+                  x: "2026-01-05",
+                  y: 110,
+                  open: 105,
+                  high: 115,
+                  low: 100,
+                  close: 110,
+                },
+              ],
+            },
+          ],
+        };
+        const rootWt = mount(renderPlotFigure(weekendTrading));
+        const stopWt = initPbCharts(rootWt);
+        const scrubWt = q<HTMLInputElement>(rootWt, "input[data-pb-scrubber]");
+        scrubWt.value = "1";
+        scrubWt.dispatchEvent(new Event("input", { bubbles: true }));
+        assert.strictEqual(
+          Number(q<SVGRectElement>(rootWt, '[data-mark="bandX"] rect').getAttribute("width")),
+          0,
+        );
+        stopWt();
+        rootWt.remove();
       }),
   );
 });

@@ -21,6 +21,9 @@ import {
   type NumberFormatConfig,
 } from "./finance-format.ts";
 
+const num = Number;
+const finite = num.isFinite;
+const isNum = (v: unknown): v is number => typeof v === "number";
 const { min, max, abs, round } = Math;
 
 type Root = Document | HTMLElement;
@@ -78,13 +81,13 @@ const buildSteps = (figure: Figure, count: number, update: (step: number) => voi
   figure.stepCount = max(
     1,
     count,
-    ...all(figure, "[data-pb-step]").map((node) => Number(hooks(node).pbStep) || 0),
+    ...all(figure, "[data-pb-step]").map((node) => num(hooks(node).pbStep) || 0),
   );
   const apply = () => {
     const step = hooks(figure).pbStepsActive ? current : Infinity;
     if (step !== Infinity)
       for (const mark of all(figure, "[data-pb-step]")) {
-        const hide = Number(hooks(mark).pbStep) > step;
+        const hide = num(hooks(mark).pbStep) > step;
         if (!hide && hooks(mark).pbStepHidden) {
           const display = mark.style.display;
           mark.style.display = "none";
@@ -317,6 +320,7 @@ const derived = /^(sma|ema|vwap|bollinger|volume|drawdown|rsi|macd)$/u;
 const isCandle = (m: PlotMark) => candles.test(m.type);
 const isRef = (m: PlotMark) => reference.test(m.type);
 const hasBar = (d: PlotDatum) => [d.open, d.high, d.low, d.close].every((v) => v !== undefined);
+const eligible = (m: PlotMark, d: PlotDatum) => !isCandle(m) || hasBar(d);
 const directPrice = (d: PlotDatum, candle = false) =>
   (candle && hasBar(d) ? d.close : undefined) ?? d.p50 ?? d.median ?? d.y;
 const price = (d: PlotDatum) => d.close ?? d.p50 ?? d.median ?? d.y;
@@ -337,7 +341,7 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
   if (svg) {
     for (const node of all<SVGElement>(svg, "[data-viz-id],[data-pb-pt]")) {
       const { pbIndex, vizId } = hooks(node);
-      hits.set(pbIndex === undefined ? vizId! : Number(pbIndex), node);
+      hits.set(pbIndex === undefined ? vizId! : num(pbIndex), node);
     }
   }
   const steps = spec.steps ?? [];
@@ -351,15 +355,15 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
       group = { marks: direct.filter((m) => matches(m, d)), seriesIndex: series.size };
       series.set(d.series, group);
     }
-    const pointMarks = group.marks.filter((m) => !isCandle(m) || hasBar(d));
+    const pointMarks = group.marks.filter((m) => eligible(m, d));
     const hit = hits.get(index) ?? hits.get(d.id);
     const get = (name: string) => hit?.getAttribute(name);
     const at = (axis: string, size: string) =>
-      Number(
+      num(
         get("data-pb-" + axis) ??
           get("c" + axis) ??
           get(axis + "1") ??
-          Number(get(axis) ?? NaN) + Number(get(size)) / 2,
+          num(get(axis) ?? NaN) + num(get(size)) / 2,
       );
     const ts = timed(spec) ? parseTimeValue(d.x ?? d.label) : undefined;
     return {
@@ -379,8 +383,8 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
     };
   });
   const flipped = spec.marks.some((m) => !isRef(m) && m.type.endsWith("X"));
-  if (!flipped && data.every((p) => typeof p.key === "number"))
-    return data.sort((a, b) => Number(a.key) - Number(b.key));
+  if (!flipped && data.every((p) => isNum(p.key)))
+    return data.sort((a, b) => num(a.key) - num(b.key));
   const order = new Map<Point["key"], number>();
   for (const p of data) {
     if (!order.has(p.key)) order.set(p.key, order.size);
@@ -412,10 +416,11 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
   for (const group of groupSeries(points)) {
     const rawRows = group.map((p) => p.d);
     const raw = rawRows.map((d) => price(d));
-    const hasCandleGroup = group[0]!.marks.some(isCandle);
     const yRaw = rawRows.map((d) => directPrice(d));
-    const rawBase = raw.find((v) => Number.isFinite(v) && v !== 0);
-    const yBase = yRaw.find((v) => Number.isFinite(v) && v !== 0);
+    const base = (a: (number | undefined)[]) => a.find((v) => v && finite(v));
+    const rawBase = base(raw);
+    const candleBase = base(rawRows.map((d) => (hasBar(d) ? d.close : 0))) ?? rawBase;
+    const yBase = base(yRaw);
     const norm = (v: number, base: number | undefined) =>
       base && normalize !== "none"
         ? normalize === "base100"
@@ -426,18 +431,21 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
       ? computeWaterfallSpans(rawRows)
       : undefined;
     const values = raw.map((v) => norm(v, rawBase));
+    let prevClose: number | undefined;
     group.forEach((p, i) => {
+      const bar = hasBar(p.d);
       if (normalize !== "none") {
         const d = { ...p.d };
         for (const k of ["open", "high", "low", "close"] as const) {
           const v = d[k];
-          if (v !== undefined) d[k] = norm(v, rawBase);
+          if (v !== undefined) d[k] = norm(v, bar ? candleBase : rawBase);
         }
         d.y = norm(d.y, yBase);
         p.d = d;
       }
-      p.value = hasCandleGroup ? values[i]! : norm(yRaw[i]!, yBase);
-      p.prev = group[i - 1]?.d.close;
+      p.value = p.marks.some(isCandle) ? norm(raw[i]!, candleBase) : norm(yRaw[i]!, yBase);
+      p.prev = bar ? prevClose : group[i - 1]?.d.close;
+      if (bar) prevClose = p.d.close;
       p.span = spans?.[i];
     });
     for (const mark of [...spec.marks, ...panes]) {
@@ -471,7 +479,7 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
               close: raw[i]!,
               volume: d.volume,
             })),
-          ).map((v) => (typeof v === "number" ? norm(v, rawBase) : null)),
+          ).map((v) => (isNum(v) ? norm(v, rawBase) : null)),
         );
       if (type === "bollinger") {
         const bands = computeBollinger(values, period, mark.stdDev);
@@ -621,7 +629,7 @@ const xBounds = (spec: PlotSpec, keys: Point["key"][], zoomed: boolean, numericX
           ? (m.range ?? (m.value !== undefined ? [m.value] : [])).map(toX)
           : [],
       );
-  return [min(Number(keys[0]), ...refs), max(Number(keys.at(-1)), ...refs)] as const;
+  return [min(num(keys[0]), ...refs), max(num(keys.at(-1)), ...refs)] as const;
 };
 
 type Box = { left: number; right: number; top: number; bottom: number; height: number };
@@ -648,36 +656,31 @@ const renderInteractiveView = (
   const dual = yRight || marks.some(isRight);
   const span = flipped ? bottom - top : right - left;
   const width = span / max(1, keys.length);
-  const numericX =
-    !flipped && spec.xScale !== "tradingTime" && keys.every((k) => typeof k === "number");
+  const trading = spec.xScale === "tradingTime";
+  const numericX = !flipped && !trading && keys.every(isNum);
   const [xMin, xMax] = xBounds(spec, keys, zoomed, numericX);
   const padded =
-    bars.length || extras.some((a) => a.macd.length || a.label === "Vol") || marks.some(isCandle);
-  const gap =
-    numericX && xMax > xMin
-      ? padded
-        ? min(width / 2, span / 4)
-        : 0
-      : padded || keys.length === 1
-        ? width / 2
-        : 0;
+    trading ||
+    bars.length ||
+    extras.some((a) => a.macd.length || a.label === "Vol") ||
+    marks.some(isCandle);
+  const spacing =
+    keys.length > 1 ? min(...keys.slice(1).map((k, i) => num(k) - num(keys[i]))) : xMax - xMin;
+  const pad = padded ? spacing / 2 : 0;
   const x = (key: Point["key"]) => {
-    if (numericX && typeof key === "number") {
-      const ratio = (key - xMin) / (xMax - xMin || 1);
-      return left + gap + ratio * (span - 2 * gap);
+    if (numericX && isNum(key)) {
+      const ratio = xMax > xMin ? (key - xMin + pad) / (xMax - xMin + 2 * pad) : 0.5;
+      return left + ratio * span;
     }
-    const start = Number(keys[0]);
     let slot = slots.get(key);
-    // A rule or band can fall between two observed trading dates.
     if (slot === undefined) {
-      if (Number(key) < start) return left - 1;
-      const next = keys.findIndex((k) => k > key);
-      if (next < 1) return right + 1;
-      const prev = Number(keys[next - 1]);
-      slot = next - 1 + (Number(key) - prev) / (Number(keys[next]) - prev);
+      const n = num(key);
+      if ((!trading || zoomed) && n < num(keys[0])) return left - 1;
+      if (zoomed && n > num(keys.at(-1))) return right + 1;
+      slot = trading ? keys.filter((k) => num(k) < n).length : keys.findIndex((k) => k > key);
+      if (slot < 1 && !trading) return right + 1;
     }
-    const ratio = slot / (keys.length - 1 || 1);
-    return (flipped ? top : left) + gap + ratio * (span - 2 * gap);
+    return (flipped ? top : left) + ((slot + 0.5) / max(1, keys.length)) * span;
   };
   const panes = extras.filter((a) => a.pane >= 0);
   const overlays = extras.filter((a) => a.pane < 0);
@@ -743,7 +746,7 @@ const renderInteractiveView = (
         if (isRight(a.mark) === secondary) {
           const v = a.values[index];
           const macd = a.macd[index];
-          if (typeof v === "number") domain.push(v);
+          if (isNum(v)) domain.push(v);
           if (macd) domain.push(0, macd.signal ?? 0, macd.histogram ?? 0);
         }
     }
@@ -789,11 +792,11 @@ const renderInteractiveView = (
   };
   const yLeft = axis(false);
   const yRightScale = dual ? axis(true) : yLeft;
-  const days = (Number(keys.at(-1)) - Number(keys[0])) / 86400000;
+  const days = (num(keys.at(-1)) - num(keys[0])) / 86400000;
   const count = min(keys.length - 1, max(1, Math.floor((right - left) / 90)));
   for (let i = 0; i <= count; i++) {
     const key = keys[round(((keys.length - 1) * i) / (count || 1))]!;
-    const label = timed(spec) ? formatTimeFull(Number(key), true) : "";
+    const label = timed(spec) ? formatTimeFull(num(key), true) : "";
     if (flipped) text(svg, left - 6, x(key) + 4, String(key), "end");
     else
       text(
@@ -811,7 +814,10 @@ const renderInteractiveView = (
   }
   for (const p of points) {
     const position = x(p.key);
-    const value = (isRight(p.marks[0]) ? yRightScale : yLeft)(p.span?.end ?? p.value);
+    const m0 = p.marks[0];
+    const value = (isRight(m0) ? yRightScale : yLeft)(
+      p.span?.end ?? directPrice(p.d, Boolean(m0 && isCandle(m0))),
+    );
     p.x = flipped ? value : position;
     p.y = flipped ? position : value;
   }
@@ -844,7 +850,7 @@ const renderInteractiveView = (
     };
     for (const p of data) {
       const n = value(p);
-      if (!Number.isFinite(n)) continue;
+      if (!finite(n)) continue;
       // Share the boundary vertex, but reveal an edge only once both ends are visible.
       const next = max(p.step, previous?.step ?? 0);
       if (!previous || step !== next) {
@@ -1043,7 +1049,7 @@ const renderInteractiveView = (
       if (volume || macd.length)
         for (const { index, x, step } of data) {
           const v = volume ? values[index] : macd[index]?.histogram;
-          if (typeof v === "number")
+          if (isNum(v))
             attr(
               rect(
                 group,
@@ -1342,8 +1348,8 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
       initialMode === normalize &&
       rows === spec.data;
     points.forEach((p, i) => {
-      if (!Number.isFinite(p.x)) p.x = left + ((right - left) * i) / (points.length - 1 || 1);
-      if (!Number.isFinite(p.y)) p.y = (top + bottom) / 2;
+      if (!finite(p.x)) p.x = left + ((right - left) * i) / (points.length - 1 || 1);
+      if (!finite(p.y)) p.y = (top + bottom) / 2;
     });
     if (full) {
       if (dynamic) restore();
@@ -1398,7 +1404,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     end = clamp(to, keys.length - 1, start);
     render();
   };
-  const last = Number(keys.at(-1));
+  const last = num(keys.at(-1));
   const periods = options.timeframes;
   if (time && periods !== false) {
     const date = new Date(last);
@@ -1413,7 +1419,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
       const since = months
         ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - months, date.getUTCDate())
         : Date.UTC(date.getUTCFullYear(), 0);
-      const i = months === -1 ? 0 : keys.findIndex((k) => Number(k) >= since);
+      const i = months === -1 ? 0 : keys.findIndex((k) => num(k) >= since);
       if (
         months === -1
           ? !rangeButtons.size
@@ -1573,12 +1579,14 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   const applySteps = buildSteps(figure, spec.steps?.length ?? 0, (step) => {
     currentStep = step;
     visible = points.filter(
-      (p) => p.step <= step && spec.marks.some((m) => !isRef(m) && matches(m, p.d) && shown(m, p)),
+      (p) =>
+        p.step <= step &&
+        spec.marks.some((m) => !isRef(m) && eligible(m, p.d) && matches(m, p.d) && shown(m, p)),
     );
     ordered = groupSeries(visible).flat();
     focus(undefined, false);
   });
-  on<CustomEvent>(figure, "pb:step", (e) => figure.setStep?.(Number(e.detail?.step ?? e.detail)));
+  on<CustomEvent>(figure, "pb:step", (e) => figure.setStep?.(num(e.detail?.step ?? e.detail)));
   for (const target of [figure, slide, window]) {
     if (target)
       on(target, "pb:replay", (event) => {

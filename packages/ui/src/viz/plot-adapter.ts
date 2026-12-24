@@ -1431,16 +1431,21 @@ const hudMarkup = (spec: PlotSpec) => {
     const step = m.step ?? (stepFromList >= 0 ? stepFromList + 1 : 0);
     return step <= 1;
   };
+  const hasOhlc = (d: PlotDatum) =>
+    d.open !== undefined && d.high !== undefined && d.low !== undefined && d.close !== undefined;
+  const isCandleMark = (m: PlotMark) =>
+    m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi";
+  const eligibleMark = (m: PlotMark, d: PlotDatum) =>
+    (m.series === undefined || m.series === d.series) && (!isCandleMark(m) || hasOhlc(d));
   const activeMarks = spec.marks.filter(markVisibleAtStep1);
   const dataMarks = activeMarks.filter((m) => !reference(m) && m.type !== "event");
   if (hasSteps && dataMarks.length === 0) return "<div data-pb-hud></div>";
-  const allMarksScoped = dataMarks.length > 0 && dataMarks.every((m) => m.series !== undefined);
-  const visibleSeries = allMarksScoped ? new Set(dataMarks.map((m) => m.series!)) : undefined;
   const staged = steps.some((s) => s.datumCount !== undefined);
   const stepSlice = staged ? spec.data.slice(0, Math.max(0, step0?.datumCount ?? 0)) : spec.data;
-  const pool = visibleSeries
-    ? stepSlice.filter((d) => d.series !== undefined && visibleSeries.has(d.series))
-    : stepSlice;
+  const pool =
+    dataMarks.length > 0
+      ? stepSlice.filter((d) => dataMarks.some((m) => eligibleMark(m, d)))
+      : stepSlice;
   const last = timed
     ? pool.reduce<PlotDatum | undefined>(
         (latest, d) =>
@@ -1451,13 +1456,11 @@ const hudMarkup = (spec: PlotSpec) => {
       )
     : pool.at(-1);
   if (!last) return "<div data-pb-hud></div>";
-  const hasOhlc = (d: PlotDatum) =>
-    d.open !== undefined && d.high !== undefined && d.low !== undefined && d.close !== undefined;
   const matchesSeries = (m: PlotMark) => m.series === undefined || m.series === last.series;
-  const lastMarks = activeMarks.filter(matchesSeries);
-  const hasCandles =
-    hasOhlc(last) &&
-    lastMarks.some((m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi");
+  const lastMarks = activeMarks.filter((m) => eligibleMark(m, last));
+  const lastDataMarks = dataMarks.filter((m) => eligibleMark(m, last));
+  const candleMark = lastDataMarks.find(isCandleMark);
+  const hasCandles = candleMark !== undefined;
   const normalizeMode = spec.normalize ?? "none";
   const seriesBase = (() => {
     if (normalizeMode === "none") return undefined;
@@ -1480,6 +1483,7 @@ const hudMarkup = (spec: PlotSpec) => {
       );
     }
     for (const d of ordered) {
+      if (hasCandles && !hasOhlc(d)) continue;
       const v = hasCandles ? (d.close ?? d.y) : d.y;
       if (Number.isFinite(v) && v !== 0) return v;
     }
@@ -1491,16 +1495,9 @@ const hudMarkup = (spec: PlotSpec) => {
       : normalizeMode === "base100"
         ? (n / seriesBase) * 100
         : ((n - seriesBase) / Math.abs(seriesBase)) * 100;
-  const leftSeries = new Set(
-    activeMarks.filter((m) => m.axis !== "right" && m.series !== undefined).map((m) => m.series!),
-  );
-  const rightSeries = new Set(
-    activeMarks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
-  );
-  const allRight = activeMarks.length > 0 && activeMarks.every((m) => m.axis === "right");
-  const isRightRow =
-    allRight ||
-    (last.series !== undefined && rightSeries.has(last.series) && !leftSeries.has(last.series));
+  const isRightRow = candleMark
+    ? candleMark.axis === "right"
+    : lastDataMarks.length > 0 && lastDataMarks.every((m) => m.axis === "right");
   const valueFormat =
     spec.normalize === "percentChange"
       ? ({ kind: "percentChange" } as const)

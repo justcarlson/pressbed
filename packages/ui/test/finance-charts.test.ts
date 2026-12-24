@@ -2044,6 +2044,49 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
         });
         const bandRect = parseHTML(annualBand).document.querySelector('[data-mark="bandX"] rect');
         assert.isAbove(Number(bandRect?.getAttribute("width") ?? 0), 100);
+
+        const incompleteCandleBase = yield* renderFinanceFigure({
+          id: "incomplete-candle-base",
+          title: "Complete OHLC base",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [{ type: "candlestick" }],
+          data: [
+            { id: "q0", label: "Q0", x: 0, y: 90, close: 90 },
+            { id: "q1", label: "Q1", x: 10, y: 100, open: 100, high: 115, low: 95, close: 100 },
+            { id: "q2", label: "Q2", x: 20, y: 110, open: 100, high: 115, low: 95, close: 110 },
+          ],
+        });
+        const icHud =
+          parseHTML(incompleteCandleBase).document.querySelector("[data-pb-hud]")?.textContent ??
+          "";
+        assert.include(icHud, "+10.00%");
+        assert.notInclude(icHud, "+22.22%");
+
+        const unscopedCandleStep = yield* renderFinanceFigure({
+          id: "unscoped-candle-step",
+          title: "Unscoped candle step filter",
+          interactive: true,
+          marks: [{ type: "candlestick" }, { type: "line", series: "Bench", step: 2 }],
+          data: [
+            {
+              id: "o1",
+              label: "Q1",
+              x: 10,
+              y: 10,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 30,
+              series: "OHLC",
+            },
+            { id: "b1", label: "Q3 forecast", x: 30, y: 71, series: "Bench" },
+          ],
+        });
+        const ucHud =
+          parseHTML(unscopedCandleStep).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.include(ucHud, "Q1");
+        assert.notInclude(ucHud, "Q3 forecast");
       }),
   );
 });

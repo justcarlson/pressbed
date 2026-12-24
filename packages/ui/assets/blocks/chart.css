@@ -331,7 +331,7 @@
       position: static;
       opacity: 1;
       pointer-events: auto;
-      margin-block: 0.25rem 0.35rem;
+      margin-block: 0.1rem 0.15rem;
       padding: 0;
       background: transparent;
     }

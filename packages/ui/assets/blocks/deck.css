@@ -237,7 +237,6 @@
   @media (max-width: 700px) {
     [data-slide-header] { gap: 0.1rem 0.75rem; }
     [data-slide-kicker] { font-size: 0.7rem; line-height: 1.2; }
-    [data-slide-header] :is(h1, h2) { font-size: 1rem; line-height: 1.15; }
     [data-slide-footer] { flex-wrap: nowrap; align-items: baseline; gap: 0.5rem; font-size: 0.75rem; line-height: 1.25; }
     [data-slide-footer] > :last-child { flex: none; white-space: nowrap; }
     [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
@@ -349,6 +348,11 @@
       padding-block-start: 2rem;
       border-block-start: 1px solid var(--border-subtle);
     }
+  }
+}
+@layer tp.layouts {
+  @media (max-width: 700px) {
+    [data-slide-header] :is(h1, h2) { font-size: 1.0625rem; line-height: 1.15; }
   }
 }
 @page { size: landscape; }

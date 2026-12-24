@@ -7,13 +7,14 @@
  * decodes real rendered PNG pixels, and aggregates product-level craft scores + screenshots.
  */
 import { createServer } from "node:http";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, webkit } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 import { uiBundlePages } from "@pressbed/core/html-validator";
 import { UI_VERSION } from "@pressbed/ui/bundler";
 import { lint } from "@pressbed/ui/lint";
+import { findChromium } from "../artifacts-v1/audit.ts";
 import { decodePng } from "./png.ts";
 import { probePageInBrowser } from "./probe.ts";
 import { scoreObservations } from "./score.ts";
@@ -31,6 +32,7 @@ export interface RunVerifyOptions {
   readonly specimens: ReadonlyArray<VerificationSpecimen>;
   readonly outDir?: string | undefined;
   readonly engines?: ReadonlyArray<EngineName> | undefined;
+  readonly requireWebKit?: boolean | undefined;
 }
 
 export interface RunVerifyResult {
@@ -39,8 +41,6 @@ export interface RunVerifyResult {
   readonly screenshots: ReadonlyArray<string>;
   readonly runtimeMs: number;
 }
-
-const CHROMIUM_PATH = process.env["PRESSBED_CHROMIUM"] ?? "/usr/bin/chromium";
 
 const checkServerPreservesNewerStamp = (): boolean => {
   const sentinelCss = "/*future-v99-sentinel*/:root{--viz-future:1}";
@@ -61,11 +61,13 @@ const checkLintCatchesRawBackticks = (): boolean => {
   return lint(sample).some((issue) => issue.code === "ui-raw-markdown");
 };
 
+const hasWebKit = (): boolean => existsSync(webkit.executablePath());
+
 const launchEngine = async (engine: EngineName): Promise<Browser> =>
   engine === "webkit"
     ? await webkit.launch({ headless: true })
     : await chromium.launch({
-        executablePath: CHROMIUM_PATH,
+        executablePath: findChromium(),
         args: ["--no-sandbox", "--disable-gpu"],
         headless: true,
       });
@@ -189,6 +191,9 @@ export const runVerificationEngine = async (
 
   try {
     for (const eng of requestedEngines) {
+      if (eng === "webkit" && !hasWebKit() && !options.requireWebKit) {
+        continue;
+      }
       browsers.set(eng, await launchEngine(eng));
     }
     for (const spec of options.specimens) {

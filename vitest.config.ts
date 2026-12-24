@@ -21,6 +21,7 @@ const SINGLE_TAB_BROWSER_TESTS = [
 const AUDIT_BROWSER_TESTS = [
   "packages/server/test/e2e-canvi/gallery-and-viewer.test.ts",
   "packages/evals-ui/test/docs-matrix.test.ts",
+  "packages/evals-ui/test/verify-engine.test.ts",
 ];
 const REALTIME_BROWSER_TEST = "packages/server/test/e2e-canvi/realtime-and-collab.test.ts";
 

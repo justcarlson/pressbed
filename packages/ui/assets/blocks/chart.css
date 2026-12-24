@@ -336,9 +336,11 @@
       background: transparent;
     }
   }
-  @media (max-width: 700px) {
+  @media (max-width: 900px), (orientation: portrait) {
     [data-plot-scroll] { -webkit-overflow-scrolling: touch; }
     [data-plot-scroll] > .pb-plot { min-inline-size: var(--pb-min-w, 100%); }
+  }
+  @media (max-width: 700px) {
     [data-pb-playback] { gap: 0.35rem 0.45rem; }
     [data-pb-playback] > input {
       order: 1;

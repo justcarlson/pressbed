@@ -217,8 +217,13 @@
   [data-slot="deck"][data-deck-blackout="true"]::after { content: ""; }
   [data-slot="deck"][data-deck-blackout="true"] [data-deck-blackout-veil] { display: block; }
 
-  /* Mobile, portrait tablets, and cramped viewports never clip content. */
-  @media (max-width: 900px), (max-height: 480px), (orientation: portrait) {
+  /* Mobile, tablets, 720p/short screens, and portrait viewports never clip content. */
+  @media (max-width: 900px), (max-height: 780px), (orientation: portrait) {
+    [data-slot="deck"][data-deck-ready="true"]:not([data-deck-overview="open"]) {
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+      & [data-slot="slide"] { grid-row: 1 / 2; }
+      & [data-deck-controls] { position: relative; grid-row: 2; justify-self: end; margin: 0.25rem 0.75rem; }
+    }
     [data-slot="deck"][data-deck-ready="true"] [data-slot="slide"] {
       overflow-y: auto;
       inline-size: 100%;
@@ -229,22 +234,20 @@
       gap: 1rem;
       padding: 1rem;
     }
-    [data-slot="deck"][data-deck-ready="true"]:not([data-deck-hud="hidden"]) [data-slot="slide"] {
-      padding-block-end: 5.5rem;
-    }
     [data-slide-body] { align-items: start; overflow: visible; min-block-size: auto; }
+  }
+  @media (max-width: 1300px), (orientation: portrait) {
+    [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   }
   @media (max-width: 700px) {
     [data-slide-header] { gap: 0.1rem 0.75rem; }
     [data-slide-kicker] { font-size: 0.7rem; line-height: 1.2; }
     [data-slide-footer] { flex-wrap: nowrap; align-items: baseline; gap: 0.5rem; font-size: 0.75rem; line-height: 1.25; }
     [data-slide-footer] > :last-child { flex: none; white-space: nowrap; }
-    [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
     /* Reserve the dock's actual height, including the safe area, outside the scrollport. */
     [data-slot="deck"][data-deck-ready="true"]:not([data-deck-overview="open"]) {
-      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-      & [data-slot="slide"] { grid-row: 1 / 2; padding-block: 0.5rem; gap: 0.5rem; }
-      & [data-deck-controls] { position: relative; grid-row: 2; justify-self: stretch; }
+      & [data-slot="slide"] { padding-block: 0.5rem; gap: 0.5rem; }
+      & [data-deck-controls] { justify-self: stretch; margin: 0; }
     }
     [data-deck-controls] {
       flex-wrap: nowrap;

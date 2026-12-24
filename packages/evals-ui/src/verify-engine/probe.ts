@@ -89,6 +89,7 @@ export interface PageProbeResult {
   readonly droppedCssHints: ReadonlyArray<string>;
   readonly streamMobileCrushed: boolean;
   readonly hiddenVizCount: number;
+  readonly hiddenMarkCount: number;
 }
 
 /** Runs inside the browser page. Must not reference any outer module bindings. */
@@ -145,12 +146,33 @@ export const probePageInBrowser = (): PageProbeResult => {
     for (const g of scope.querySelectorAll<SVGGElement>("svg [data-mark]")) {
       if (!isVisible(g)) continue;
       const markType = g.getAttribute("data-mark") ?? "";
+      const clipRects = [
+        g.closest<HTMLElement>("[data-plot-scroll]"),
+        g.closest<HTMLElement>('[data-slot="slide"]'),
+      ]
+        .filter((el): el is HTMLElement => el !== null)
+        .filter((el) => {
+          const ov = getComputedStyle(el);
+          return ov.overflowX !== "visible" || ov.overflowY !== "visible";
+        })
+        .map((el) => el.getBoundingClientRect());
       let count = 0;
       for (const shape of g.querySelectorAll<SVGElement>("rect, path, circle, line")) {
         if (count >= 40) break;
         if (!isVisible(shape)) continue;
         const box = toBox(shape.getBoundingClientRect());
         if ((box.width < 2 && box.height < 2) || !inViewport(box)) continue;
+        if (
+          clipRects.some(
+            (r) =>
+              box.y + box.height > r.bottom - 2 ||
+              box.y < r.top + 2 ||
+              box.x + box.width > r.right - 2 ||
+              box.x < r.left + 2,
+          )
+        ) {
+          continue;
+        }
         const cs = getComputedStyle(shape);
         const tag = shape.tagName.toLowerCase();
         out.push({
@@ -176,9 +198,6 @@ export const probePageInBrowser = (): PageProbeResult => {
       "figure[data-slot='viz'] svg.pb-plot, figure[data-slot='chart'] svg",
     )) {
       if (!isVisible(svg)) continue;
-      const svgRect = svg.getBoundingClientRect();
-      const vbW = svg.viewBox?.baseVal?.width || svgRect.width || 1;
-      const svgScale = svgRect.width > 0 && vbW > 0 ? svgRect.width / vbW : 1;
       const clipParent = svg.closest<HTMLElement>("[data-slide-body], [data-plot-scroll], figure");
       const clipRect = clipParent ? clipParent.getBoundingClientRect() : null;
       const clipOverflowY = clipParent ? getComputedStyle(clipParent).overflowY : "visible";
@@ -191,6 +210,8 @@ export const probePageInBrowser = (): PageProbeResult => {
         const box = toBox(t.getBoundingClientRect());
         if (!inViewport(box)) continue;
         const cs = getComputedStyle(t);
+        const ctm = t.getScreenCTM();
+        const svgScale = ctm ? Math.min(Math.hypot(ctm.a, ctm.b), Math.hypot(ctm.c, ctm.d)) : 1;
         const fontPx = Number.parseFloat(cs.fontSize) || 12;
         const effectiveFontPx = Math.round(fontPx * svgScale * 100) / 100;
         const tileRect = t.parentElement?.querySelector<SVGRectElement>(":scope > rect");
@@ -507,22 +528,39 @@ export const probePageInBrowser = (): PageProbeResult => {
     }
   }
 
-  const countHiddenViz = (): number => {
-    let hidden = 0;
+  const countHiddenViz = (): { hiddenVizCount: number; hiddenMarkCount: number } => {
+    let hiddenVizCount = 0;
+    let hiddenMarkCount = 0;
     for (const fig of scope.querySelectorAll<HTMLElement>(
       "figure[data-slot='viz'], figure[data-slot='chart']",
     )) {
       const svg = fig.querySelector<SVGSVGElement>("svg");
       if (!svg) continue;
       if (!isVisible(fig) || !isVisible(svg)) {
-        hidden++;
+        hiddenVizCount++;
         continue;
       }
       const r = svg.getBoundingClientRect();
-      if (r.width < 16 || r.height < 16) hidden++;
+      if (r.width < 16 || r.height < 16) {
+        hiddenVizCount++;
+        continue;
+      }
+      for (const g of svg.querySelectorAll<SVGGElement>(
+        '[data-mark]:not([data-pb-step-hidden="true"]):not([data-pb-hidden="true"])',
+      )) {
+        if (!isVisible(g)) {
+          hiddenMarkCount++;
+          continue;
+        }
+        const shapes = g.querySelectorAll<SVGElement>("rect, path, circle, line");
+        if (shapes.length > 0 && ![...shapes].some((s) => isVisible(s))) {
+          hiddenMarkCount++;
+        }
+      }
     }
-    return hidden;
+    return { hiddenVizCount, hiddenMarkCount };
   };
+  const hiddenViz = countHiddenViz();
 
   return {
     viewport: { width: vw, height: vh },
@@ -540,6 +578,7 @@ export const probePageInBrowser = (): PageProbeResult => {
     playbackWrapIssues: collectPlaybackWraps(),
     droppedCssHints: collectDroppedCss(),
     streamMobileCrushed,
-    hiddenVizCount: countHiddenViz(),
+    hiddenVizCount: hiddenViz.hiddenVizCount,
+    hiddenMarkCount: hiddenViz.hiddenMarkCount,
   };
 };

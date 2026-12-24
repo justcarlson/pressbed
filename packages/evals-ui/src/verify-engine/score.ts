@@ -115,6 +115,15 @@ export const scoreObservations = (
         Math.min(12, probe.hiddenVizCount * 6),
       );
     }
+    if (probe.hiddenMarkCount > 0) {
+      add(
+        "pixel_visibility",
+        viewId,
+        "hidden-viz-marks",
+        `${probe.hiddenMarkCount} chart mark group(s) hidden or invisible`,
+        Math.min(12, probe.hiddenMarkCount * 6),
+      );
+    }
     let blackMarkCount = 0;
     let muddySoftCount = 0;
     let totalFilled = 0;

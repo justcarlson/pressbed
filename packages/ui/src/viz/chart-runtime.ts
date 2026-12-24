@@ -1868,7 +1868,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
       body &&
       body.clientHeight > 0 &&
       window.innerWidth > 900 &&
-      window.innerHeight > 480 &&
+      window.innerHeight > 780 &&
       window.innerWidth > window.innerHeight
     ) {
       const overhead = max(0, figure.offsetHeight - stage.clientHeight);

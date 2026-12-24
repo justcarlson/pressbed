@@ -12,6 +12,14 @@ a { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: any
 a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 ul, ol { padding-left: 1.4rem; }
 li { margin: 0.35rem 0; }
+li > :is(ul, ol) { margin-block: 0.35rem; padding-inline-start: min(1.4rem, 8%); }
+.task-list-item { list-style: none; }
+.task-list-item input { font: inherit; inline-size: 1em; block-size: 1em; margin: 0 0.15em 0 -1.4rem; vertical-align: -0.12em; }
+@media screen and (forced-colors: none) {
+  .task-list-item input { appearance: none; display: inline-grid; place-content: center; border: 1px solid var(--muted-foreground); border-radius: 0.2em; }
+  .task-list-item input:checked { background: var(--foreground); border-color: var(--foreground); }
+  .task-list-item input:checked::before { content: ""; width: 0.7em; height: 0.7em; background: var(--background); clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 85% 8%, 40% 70%); }
+}
 blockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }
 .meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }
@@ -20,7 +28,12 @@ pre code { padding: 0; }
 .plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .table-wrap { width: 100%; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums lining-nums; }
-th, td { min-width: 12rem; padding: 0.55rem 0.75rem; text-align: start; vertical-align: top; }
+th, td { padding: 0.55rem 0.75rem; text-align: start; vertical-align: top; }
+/* Leave space for short labels and inline identifiers beside a long text column. */
+@media screen and (min-width: 701px) {
+  th, td { min-width: 5rem; }
+  td:has(code) { min-width: 6rem; }
+}
 caption { text-align: start; padding-block-end: 0.5rem; }
 thead th { border-bottom: 1px solid var(--border-strong, var(--border)); color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 600; vertical-align: bottom; }
 tbody tr > * { border-bottom: 1px solid var(--border-subtle, color-mix(in oklab, var(--border) 55%, var(--background))); }
@@ -35,9 +48,8 @@ tfoot tr > * { border-top: 1px solid var(--border); font-weight: 600; }
 .table-cell-label { display: none; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
 img, svg { max-width: 100%; height: auto; }
-/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to
-   1104px and stay centered on the text column, so wide tables fit on a desktop. */
-main > * { max-width: 690px; margin-left: auto; margin-right: auto; }
+/* Fill the prose track even for a short heading. In block layouts center it at 690px. */
+main > * { width: 100%; max-width: 690px; margin-inline: auto; }
 main > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }
 @media screen and (max-width: 700px) {
   main { margin-top: 28px; margin-bottom: 48px; }
@@ -50,9 +62,6 @@ main > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width:
   tbody tr > td { border: 0; padding: 0.25rem 0; display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 0.75rem; }
   .table-cell-label { display: block; text-align: start; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }
   .table-cell-value { display: block; }
-}
-@media screen and (min-width: 701px) and (max-width: 1199px) {
-  th, td { min-width: 10rem; }
 }
 /* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */
 @media screen {

@@ -8,7 +8,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -45,8 +45,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11820,
-        "htmlSha256": "5cc2abb2243fbe95f460cb95c63bf05984a95f05df0471e3df0321a6bc7113b4"
+        "htmlBytes": 12556,
+        "htmlSha256": "bc0aada74e90ec507511bd470273dddf0c5e183c79471d6f64d8509cf6edc7be"
       },
       "id": "headings.warm-editorial.serif-sans",
       "input": {
@@ -65,7 +65,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -102,8 +102,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11863,
-        "htmlSha256": "d23fd18220c8d5dc3cad901820f82c17d338071f61b822d71950211851ffaf20"
+        "htmlBytes": 12599,
+        "htmlSha256": "09052af274f8e40d7ec30fca447db4b93b8103b3a4bae71728eb07db9783f321"
       },
       "id": "headings.flexoki-light.all-sans",
       "input": {
@@ -122,7 +122,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -159,8 +159,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11927,
-        "htmlSha256": "002dd8f6c37cafde9ef34b4a2978657afe9e16874c15666efb64ba56241ced12"
+        "htmlBytes": 12663,
+        "htmlSha256": "1bbf33c6b7da169662654e622489bfcf6435d4e1489d97e71adb11d0a7b0c798"
       },
       "id": "headings.tokyo-night.default",
       "input": {
@@ -179,7 +179,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -216,8 +216,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11938,
-        "htmlSha256": "4e298906a7b563f294b83291a701a48f80c32d13a64c5303acc27516afb28783"
+        "htmlBytes": 12674,
+        "htmlSha256": "e6548a9ea091859e27969d11604e57a4c85d468a5885a4714b82789e88d36c12"
       },
       "id": "code-blocks.warm-editorial.serif-sans",
       "input": {
@@ -236,7 +236,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -273,8 +273,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11981,
-        "htmlSha256": "34a441d36efea9b49c06fdb532e49d4d184202ab7c10439fd954f7db5e5cd6a7"
+        "htmlBytes": 12717,
+        "htmlSha256": "fdc31ff791e57aa93a13a24594a370a5c3a6ccc12bc3690e57f282c8fc4933e6"
       },
       "id": "code-blocks.flexoki-light.all-sans",
       "input": {
@@ -293,7 +293,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -330,8 +330,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 12045,
-        "htmlSha256": "f3305e6d754dd5916c3e05fcbbd3af13e2efe28534181ddf032da5e1595d2ae8"
+        "htmlBytes": 12781,
+        "htmlSha256": "e4f627f15b7eed039f0bec41461377f8304b6ae224cc446b9d5d054de13a84cd"
       },
       "id": "code-blocks.tokyo-night.default",
       "input": {
@@ -350,7 +350,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -387,8 +387,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 12002,
-        "htmlSha256": "0fd592b28ce4eac576785631e206600bc4a751d0d6f1d1d584482eee6b1bcbd1"
+        "htmlBytes": 12738,
+        "htmlSha256": "11aeb91a2486dc7aada2c46cae80481a652c82a30b6f5e469a51d472c077de50"
       },
       "id": "unsafe-links.warm-editorial.serif-sans",
       "input": {
@@ -407,7 +407,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -444,8 +444,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 12045,
-        "htmlSha256": "e3c72550632ca0fd91fa59cd045a4f191873e31ad1574cbf1a1ffb1d04020373"
+        "htmlBytes": 12781,
+        "htmlSha256": "20e7fc4fbfea3b206912e77e22c5aa9dfd34fdc22e7df9678a2b136496fa0b6f"
       },
       "id": "unsafe-links.flexoki-light.all-sans",
       "input": {
@@ -464,7 +464,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -501,8 +501,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 12109,
-        "htmlSha256": "6d9b63370b0a98ad9d9c2be11744c98aaec7c0a9d065c0e4549cab7463152af1"
+        "htmlBytes": 12845,
+        "htmlSha256": "637fc48075ac375dde87ed22ed8007b738676448cb8babd8e4554737479bbd50"
       },
       "id": "unsafe-links.tokyo-night.default",
       "input": {
@@ -521,7 +521,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -558,8 +558,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 12998,
-        "htmlSha256": "188b72bbd7a9db294db887f3f7138b730a20ed7bcd8614e8dc0ef59da8b4575a"
+        "htmlBytes": 13734,
+        "htmlSha256": "e24633868aafcc87a232cff989c1439307aa5a79c00ee9d7d9a5dcc076427cc8"
       },
       "id": "tables.warm-editorial.serif-sans",
       "input": {
@@ -578,7 +578,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -615,8 +615,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 13041,
-        "htmlSha256": "e49b2c155c4e28b70b7d7376c5a3cea1b4ccad1674f3e80854ff554299dfba99"
+        "htmlBytes": 13777,
+        "htmlSha256": "26fd9fd082cd421deb3d252f7692ae7f2dc34cf33704c28dfff6cf90d2b8d3d2"
       },
       "id": "tables.flexoki-light.all-sans",
       "input": {
@@ -635,7 +635,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -672,8 +672,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 13105,
-        "htmlSha256": "d79f596e830f4531c53bcb9f32929760717c261abfff8ec4c1fb737c20b9bb01"
+        "htmlBytes": 13841,
+        "htmlSha256": "5fb1c27590b46ffcbc2161445e0ffb527738af45feb0bd549b4caa63919603c0"
       },
       "id": "tables.tokyo-night.default",
       "input": {
@@ -692,7 +692,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -729,8 +729,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11754,
-        "htmlSha256": "f40c7ec253e4071f2a59eb4c436e5dd6b5c7a095e24624937a37699979914a8d"
+        "htmlBytes": 12490,
+        "htmlSha256": "70aacde3222de9c5269dc1697a098db124f5eb663166b1eb93615151ddb3fa31"
       },
       "id": "blockquotes.warm-editorial.serif-sans",
       "input": {
@@ -749,7 +749,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -786,8 +786,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11797,
-        "htmlSha256": "08ba5f049bc892bc7321998484f0952849086443ceb11882783eee4e903910a1"
+        "htmlBytes": 12533,
+        "htmlSha256": "ca44e96a398b23957f29db7412e27894acf573357181ddb2e02d96614f693bdd"
       },
       "id": "blockquotes.flexoki-light.all-sans",
       "input": {
@@ -806,7 +806,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -843,8 +843,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11861,
-        "htmlSha256": "82e9250e55a665480df31c412d1640ad138eafd84f5f89b408faeae950468c3e"
+        "htmlBytes": 12597,
+        "htmlSha256": "aa56c9ca1504003143c46241504dd1b017950412b4508a812a240ff5b2267cd5"
       },
       "id": "blockquotes.tokyo-night.default",
       "input": {
@@ -863,7 +863,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -900,8 +900,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11850,
-        "htmlSha256": "27d93a4e290b21dd957de0f9e905ee5e4b41607b149c463aa29b3cdba455e937"
+        "htmlBytes": 12586,
+        "htmlSha256": "135895c33f8b465bd2480f059eb8ce715901627b294b4ee4582e403dacaa706e"
       },
       "id": "callouts.warm-editorial.serif-sans",
       "input": {
@@ -920,7 +920,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -957,8 +957,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11893,
-        "htmlSha256": "0c10e66ac9960134edd44c6381eb205f8da95cfd0f5af5669531e858b1840dd2"
+        "htmlBytes": 12629,
+        "htmlSha256": "96606463449658004d5d0be1b983dcf9a084213165bb3627a3e476d4416c73e4"
       },
       "id": "callouts.flexoki-light.all-sans",
       "input": {
@@ -977,7 +977,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1014,8 +1014,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11957,
-        "htmlSha256": "207af5d643d3e36fe4aba9c54bfb3082960e73b1e5c20eb8546a1364e5eeed94"
+        "htmlBytes": 12693,
+        "htmlSha256": "383bd79ad0ed316a8386e607f0eb7317de5d87f36624d448b06c46f492d3e556"
       },
       "id": "callouts.tokyo-night.default",
       "input": {
@@ -1028,13 +1028,13 @@
     },
     {
       "expected": {
-        "body": "<div class=\"meta\">case.md</div><ul>\n<li>one</li>\n<li>nested</li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li>[x] done</li>\n<li>[ ] open</li>\n</ul>",
+        "body": "<div class=\"meta\">case.md</div><ul>\n<li>one\n<ul>\n<li>nested</li>\n</ul></li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled checked> done</label></li>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled> open</label></li>\n</ul>",
         "frozen": {
           "documentType": "document",
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1071,8 +1071,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11780,
-        "htmlSha256": "d1d6da84fa3b3aa93c47164a1680a4a7bc09820bbf48994f2a5e5819705925d2"
+        "htmlBytes": 12669,
+        "htmlSha256": "f625069802c4c197930603ed5c7d1820f27b5ff5952a7023fd3934cb0bc1c972"
       },
       "id": "lists.warm-editorial.serif-sans",
       "input": {
@@ -1085,13 +1085,13 @@
     },
     {
       "expected": {
-        "body": "<div class=\"meta\">case.md</div><ul>\n<li>one</li>\n<li>nested</li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li>[x] done</li>\n<li>[ ] open</li>\n</ul>",
+        "body": "<div class=\"meta\">case.md</div><ul>\n<li>one\n<ul>\n<li>nested</li>\n</ul></li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled checked> done</label></li>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled> open</label></li>\n</ul>",
         "frozen": {
           "documentType": "document",
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1128,8 +1128,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11823,
-        "htmlSha256": "4ad9ffe7028fcd9e01312a5d5973309c79320e5b0ce5a3d29a2f01355957bc01"
+        "htmlBytes": 12712,
+        "htmlSha256": "3dc171e865a332c68664724e2b69f5f38c73967c64df527ef847ae1fe65eee96"
       },
       "id": "lists.flexoki-light.all-sans",
       "input": {
@@ -1142,13 +1142,13 @@
     },
     {
       "expected": {
-        "body": "<div class=\"meta\">case.md</div><ul>\n<li>one</li>\n<li>nested</li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li>[x] done</li>\n<li>[ ] open</li>\n</ul>",
+        "body": "<div class=\"meta\">case.md</div><ul>\n<li>one\n<ul>\n<li>nested</li>\n</ul></li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled checked> done</label></li>\n<li class=\"task-list-item\"><label><input type=\"checkbox\" disabled> open</label></li>\n</ul>",
         "frozen": {
           "documentType": "document",
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1185,8 +1185,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11887,
-        "htmlSha256": "238c819cf92208f4fb1c13d330347f95f0bdf0ee9b55b61482f8cbf60f041c2e"
+        "htmlBytes": 12776,
+        "htmlSha256": "e0b1eee0fc587beb134ff2bf984d91358123fcd55440af4bcdd21c8079314ae4"
       },
       "id": "lists.tokyo-night.default",
       "input": {
@@ -1205,7 +1205,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1242,8 +1242,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11712,
-        "htmlSha256": "2bf9d3128760150f015f023377cfcae2fc723be1635798affc16887ab95d25c4"
+        "htmlBytes": 12448,
+        "htmlSha256": "44504852cd5ec4a0e1c066a1c06934b066fbaee74603710b9e0b37ef6f1d03c2"
       },
       "id": "at-topic-in-markdown.warm-editorial.serif-sans",
       "input": {
@@ -1262,7 +1262,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1299,8 +1299,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11755,
-        "htmlSha256": "690cfcd97d10bf93f3b318b4f564e36fcd35a72159b4a441b6d830d96dead0f5"
+        "htmlBytes": 12491,
+        "htmlSha256": "c44d4df138b7c212d19ad56d018cd12be2b36a0a4e925f53ab6b06e6b10dbcab"
       },
       "id": "at-topic-in-markdown.flexoki-light.all-sans",
       "input": {
@@ -1319,7 +1319,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1356,8 +1356,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11819,
-        "htmlSha256": "7887348a465e07d51f8cf5369dde43034b279be86be622d396a82e6f23593bc7"
+        "htmlBytes": 12555,
+        "htmlSha256": "e33dd84cd809013cd2a42025fb217ca4d055c3fe8c4da191555f4b029d8d82e2"
       },
       "id": "at-topic-in-markdown.tokyo-night.default",
       "input": {
@@ -1376,7 +1376,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1413,8 +1413,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11754,
-        "htmlSha256": "e48d984f0eff688fbd5223c19d24e9952a59714c0b22fab69e3dd5e37969637f"
+        "htmlBytes": 12490,
+        "htmlSha256": "77fff7b999683bc1f9e920666cc61157b83b2a0040fe2339d18f5539adc5773b"
       },
       "id": "html-injection.warm-editorial.serif-sans",
       "input": {
@@ -1433,7 +1433,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1470,8 +1470,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11797,
-        "htmlSha256": "3c6492b2ce100414c43ad7b2004c26bd81151f0c15c3d784e7e20eeb4b695a1d"
+        "htmlBytes": 12533,
+        "htmlSha256": "1276d96c2c78a10696bda52ae8b83e9267858e5cf666e49aa8b22d52ab564650"
       },
       "id": "html-injection.flexoki-light.all-sans",
       "input": {
@@ -1490,7 +1490,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1527,8 +1527,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11861,
-        "htmlSha256": "731380300ef6b6413fa809e0d42a3730d29303a62c1eb368b6b133042cd746c5"
+        "htmlBytes": 12597,
+        "htmlSha256": "2a772bd70753df5c6777c14424af0eb1a8dc6d62419bb145351172be29d5e274"
       },
       "id": "html-injection.tokyo-night.default",
       "input": {
@@ -1547,7 +1547,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1584,8 +1584,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11723,
-        "htmlSha256": "98a500302eb8cd3b5a817b2e9838c96e0c8ba2bdaa0811619c2626426580fc9f"
+        "htmlBytes": 12459,
+        "htmlSha256": "c97afa6c8c97894c5c3b1192a8f92806bb73252ec11995df2de0fd1e54a8995f"
       },
       "id": "plain-text.warm-editorial.serif-sans",
       "input": {
@@ -1604,7 +1604,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1641,8 +1641,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11766,
-        "htmlSha256": "13d8becfa97847f5b0f5630a382db5156a3304786cb9d0c843d9425c12cd04ee"
+        "htmlBytes": 12502,
+        "htmlSha256": "e78c4b5b5b90b7bac8513dd8da774644e1908f8fc98c716ffb10cd75c59e03dc"
       },
       "id": "plain-text.flexoki-light.all-sans",
       "input": {
@@ -1661,7 +1661,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
+          "layoutSha256": "8860bf5098c422491cb6de898548036ecaa803f143a0bd04ac77cf55cbe1ee29",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1698,8 +1698,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 11830,
-        "htmlSha256": "7a59242d09a91d943b8921b2aa4bfbaeb72bb518012c79e412cdc98eff4cd196"
+        "htmlBytes": 12566,
+        "htmlSha256": "645ddc10dbbc75a00447dad1d64a463cc561fbb2b7951b7460949cece8699e59"
       },
       "id": "plain-text.tokyo-night.default",
       "input": {
@@ -1718,7 +1718,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1755,8 +1755,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21060,
-        "htmlSha256": "f6f7802da36b663dd3de071769a652d74a80a6bc91557cbb1e6911a1aaf0f24a"
+        "htmlBytes": 21796,
+        "htmlSha256": "f66cfed1252021d99ee623074bccc3e6f8ffaf6679e9d3dc5c01b3d222f8fcfd"
       },
       "id": "brief-minimal.warm-editorial.serif-sans",
       "input": {
@@ -1775,7 +1775,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1812,8 +1812,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21103,
-        "htmlSha256": "d55b3a4e93cbb3718b511ba210967ed200dea8c3affb1c7d7b407598ad371a89"
+        "htmlBytes": 21839,
+        "htmlSha256": "d14237769d7157909004e81210846dbe919603d3468a6d077d360d5168acddfc"
       },
       "id": "brief-minimal.flexoki-light.all-sans",
       "input": {
@@ -1832,7 +1832,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1869,8 +1869,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21166,
-        "htmlSha256": "80c0924af85410ac2a001c0d724fa8618b681fdafc5d0aa38e410b10bfab768d"
+        "htmlBytes": 21902,
+        "htmlSha256": "f1716cbf317615178b486dd22c0c4f63416547978d0dfc6de90dfdf79b17ab6e"
       },
       "id": "brief-minimal.tokyo-night.default",
       "input": {
@@ -1889,7 +1889,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1926,8 +1926,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21494,
-        "htmlSha256": "b58d6e0ece38e189434387e8e3f94dd3539871eca937fbcd79cbc445661789a3"
+        "htmlBytes": 22230,
+        "htmlSha256": "856a3eb5eef630943b015329efda8a3e6f4efb7baad1818abb58159f3f6c3daa"
       },
       "id": "brief-source-links.warm-editorial.serif-sans",
       "input": {
@@ -1946,7 +1946,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1983,8 +1983,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21537,
-        "htmlSha256": "4171bbdf00b28ec206ccef75915fd370558f04d66f83aefce82f8334bc5c0632"
+        "htmlBytes": 22273,
+        "htmlSha256": "cfda4d8ef5e2d0b7925ac90474aa2f8ddd605d48cd564a9513961d8d2eee52b5"
       },
       "id": "brief-source-links.flexoki-light.all-sans",
       "input": {
@@ -2003,7 +2003,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -2040,8 +2040,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 21600,
-        "htmlSha256": "68beb3092fc0dd6b8a41f3d9773f056ebf61bb4a957310cab437538827f4ef55"
+        "htmlBytes": 22336,
+        "htmlSha256": "c3aef9282425fc29e50bbdbee06c5bd1a025261803bd0204ac4c6446e32133d8"
       },
       "id": "brief-source-links.tokyo-night.default",
       "input": {
@@ -2060,7 +2060,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -2097,8 +2097,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 19612,
-        "htmlSha256": "e9e5778fcc073c4f014ae1755596d01852a6b3956b5c9eb1ca0181b0f8c0bbd0"
+        "htmlBytes": 20348,
+        "htmlSha256": "253b72733e01a0abb027a779a85b1f4adcbd494e892d183a8a9d7491899ccdab"
       },
       "id": "brief-missing-front-matter.warm-editorial.serif-sans",
       "input": {
@@ -2117,7 +2117,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -2154,8 +2154,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 19655,
-        "htmlSha256": "e4c47c93390d479594216f2466fd7bd135517952bc2cfd63786996efec19b68b"
+        "htmlBytes": 20391,
+        "htmlSha256": "57243976a260df38ff9d6180844ac3e81f5f0b31902defcb27371322df70e18b"
       },
       "id": "brief-missing-front-matter.flexoki-light.all-sans",
       "input": {
@@ -2174,7 +2174,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
+          "layoutSha256": "67b9a40ef3a293816829f03bfca61d43bd5dbc3765562b50d4465226aafb9edb",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -2211,8 +2211,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 19718,
-        "htmlSha256": "a6abaac88ad8c6731003ea5b50f62f1cd892ca5a270aea597d9fc9fd8f183e3a"
+        "htmlBytes": 20454,
+        "htmlSha256": "d22c9df05db4c128787aabc4fb9fe00a478634789b5bde27632a5ec5f34d0c47"
       },
       "id": "brief-missing-front-matter.tokyo-night.default",
       "input": {

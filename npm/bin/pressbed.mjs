@@ -90846,6 +90846,7 @@ var parseQsl = (query4, keepBlank = true) => query4.split("&").flatMap((field2) 
 
 // packages/themes/src/markdown.ts
 var MAX_QUOTE_DEPTH = 16;
+var MAX_LIST_DEPTH = 16;
 var isControl = (char) => {
   const code = char.charCodeAt(0);
   return code < 32 || code === 127;
@@ -90929,7 +90930,7 @@ var bareUrlAt = (text5, start) => {
     if (ALNUM.test(before2) || before2 === "_" || before2 === "@") return Option_exports.none();
   }
   let end3 = start;
-  while (end3 < text5.length && !isSpaceChar(text5.charAt(end3)) && !"<>\"'`".includes(text5.charAt(end3)))
+  while (end3 < text5.length && !isSpaceChar(text5.charAt(end3)) && !text5.startsWith("\\\n", end3) && !"<>\"'`".includes(text5.charAt(end3)))
     end3++;
   const candidate = text5.slice(start, end3);
   let urlEnd = candidate.length;
@@ -90961,7 +90962,9 @@ var renderInline = (text5, allowLinks) => {
       const delimiter = text5.slice(cursor, runEnd);
       const closer = text5.indexOf(delimiter, runEnd);
       if (closer >= 0) {
-        rendered.push(`<code>${htmlEscape(text5.slice(runEnd, closer))}</code>`);
+        rendered.push(
+          `<code>${htmlEscape(text5.slice(runEnd, closer).replaceAll(/(?:  )?\n/gu, " "))}</code>`
+        );
         cursor = closer + delimiter.length;
         continue;
       }
@@ -91135,13 +91138,46 @@ var isHorizontalRule = (line4) => {
   const first2 = compact3.charAt(0);
   return compact3.length >= 3 && "*_-".includes(first2) && [...compact3].every((char) => char === first2);
 };
-var UNORDERED = pyRegex("^ {0,3}[-+*][ \\t]+(.+)$", "s");
-var ORDERED = pyRegex("^ {0,3}\\d{1,9}[.)][ \\t]+(.+)$", "s");
-var listItem = (line4) => {
-  const unordered = UNORDERED.exec(line4)?.[1];
-  if (Predicate_exports.isNotUndefined(unordered)) return Option_exports.some(["ul", unordered]);
-  const ordered = ORDERED.exec(line4)?.[1];
-  return Predicate_exports.isNotUndefined(ordered) ? Option_exports.some(["ol", ordered]) : Option_exports.none();
+var LIST_ITEM = pyRegex("^[ \\t]*([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
+var TASK = /^\[([ xX])\][ \t]+(.+)$/su;
+var indentation = (line4) => {
+  let column2 = 0;
+  for (const char of line4) {
+    if (char === " ") column2++;
+    else if (char === "	") column2 += 4 - column2 % 4;
+    else return column2;
+  }
+  return -1;
+};
+var listItem = (line4, nested2 = false) => {
+  const match10 = LIST_ITEM.exec(line4);
+  if (!match10 || isHorizontalRule(line4)) return Option_exports.none();
+  const indent = indentation(line4);
+  if (!nested2 && indent > 3) return Option_exports.none();
+  return Option_exports.some({
+    type: match10[1]?.length === 1 ? "ul" : "ol",
+    indent,
+    text: match10[2] ?? ""
+  });
+};
+var paragraphHtml = (lines2) => {
+  const text5 = lines2.map((line4, i) => {
+    const content = pyStrip(line4);
+    if (i === lines2.length - 1) return content;
+    if (line4.endsWith("  ")) return content + "  \n";
+    return content + (line4.endsWith("\\") ? "\n" : " ");
+  });
+  return inline(text5.join("")).replaceAll("  \n", "<br>").replaceAll(/(?<!\\)\\+\n/gu, (run10) => {
+    const slashes = run10.length - 1;
+    return "\\".repeat(Math.floor(slashes / 2)) + (slashes % 2 ? "<br>" : " ");
+  });
+};
+var openItem = (lines2) => {
+  const task = TASK.exec(lines2[0] ?? "");
+  if (!task) return `<li>${paragraphHtml(lines2)}`;
+  const checked = task[1] === " " ? "" : " checked";
+  const label = paragraphHtml([task[2] ?? "", ...lines2.slice(1)]);
+  return `<li class="task-list-item"><label><input type="checkbox" disabled${checked}> ${label}</label>`;
 };
 var BLOCKQUOTE = /^ {0,3}>/u;
 var BLOCKQUOTE_MARK = /^ {0,3}>[ \t]?/u;
@@ -91201,6 +91237,29 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
   const out2 = [];
   let index3 = 0;
   const at2 = (i) => lines2[i] ?? "";
+  const startsBlock = (i, nested2 = false) => Option_exports.isSome(fenceOpening(at2(i))) || Option_exports.isSome(startsTable(lines2, i)) || Option_exports.isSome(heading(at2(i))) || isHorizontalRule(at2(i)) || Option_exports.isSome(listItem(at2(i), nested2)) || isBlockquote(at2(i));
+  const renderList = (first2, depth) => {
+    const { type, indent } = first2;
+    const parts2 = [`<${type}>`];
+    let item = Option_exports.some(first2);
+    while (Option_exports.isSome(item) && item.value.indent >= indent && item.value.type === type) {
+      const content = [item.value.text];
+      index3++;
+      while (indentation(at2(index3)) > item.value.indent && !startsBlock(index3, true)) {
+        content.push(at2(index3++));
+      }
+      while (index3 < lines2.length && pyStrip(at2(index3)) === "") index3++;
+      item = listItem(at2(index3), true);
+      let html = openItem(content);
+      while (depth < MAX_LIST_DEPTH && Option_exports.isSome(item) && item.value.indent > indent) {
+        html += "\n" + renderList(item.value, depth + 1);
+        item = listItem(at2(index3), true);
+      }
+      parts2.push(html + "</li>");
+    }
+    parts2.push(`</${type}>`);
+    return parts2.join("\n");
+  };
   while (index3 < lines2.length) {
     const line4 = at2(index3);
     if (pyStrip(line4) === "") {
@@ -91251,18 +91310,7 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
     }
     const item = listItem(line4);
     if (Option_exports.isSome(item)) {
-      const listType = item.value[0];
-      const items = [];
-      while (index3 < lines2.length) {
-        const candidate = listItem(at2(index3));
-        if (Option_exports.isNone(candidate) || candidate.value[0] !== listType) break;
-        items.push(candidate.value[1]);
-        index3 += 1;
-      }
-      const renderedItems = items.map((value4) => `<li>${inline(value4)}</li>`).join("\n");
-      out2.push(`<${listType}>
-${renderedItems}
-</${listType}>`);
+      out2.push(renderList(item.value, 1));
       continue;
     }
     if (quoteDepth < MAX_QUOTE_DEPTH && isBlockquote(line4)) {
@@ -91293,13 +91341,13 @@ ${markdownToBody(quoted2.join("\n"), brief2, quoteDepth + 1)}
     const paragraph = [];
     while (index3 < lines2.length) {
       const candidate = at2(index3);
-      if (pyStrip(candidate) === "" || paragraph.length > 0 && (Option_exports.isSome(fenceOpening(candidate)) || Option_exports.isSome(startsTable(lines2, index3)) || Option_exports.isSome(heading(candidate)) || isHorizontalRule(candidate) || Option_exports.isSome(listItem(candidate)) || isBlockquote(candidate))) {
+      if (pyStrip(candidate) === "" || paragraph.length > 0 && startsBlock(index3)) {
         break;
       }
-      paragraph.push(pyStrip(candidate));
+      paragraph.push(candidate);
       index3 += 1;
     }
-    out2.push(`<p>${inline(paragraph.join(" "))}</p>`);
+    out2.push(`<p>${paragraphHtml(paragraph)}</p>`);
   }
   return out2.join("\n");
 };
@@ -92172,6 +92220,11 @@ var uiMetaChunkCss = (key6, value4) => chunks2().filter(
   (chunk) => chunk.condition.kind === "meta" && chunk.condition.key === key6 && chunk.condition.values.includes(value4)
 ).map((chunk) => chunk.css).join("");
 var presetOf = (target) => target.preset ?? target.id;
+var READING_LAYOUT = `@layer tp.layouts {
+  main:has(> .table-wrap) { inline-size: revert-layer; max-inline-size: revert-layer; }
+  main > :not(.table-wrap) { margin-inline: revert-layer; max-inline-size: revert-layer; }
+  .task-list-item input { min-inline-size: 0; min-block-size: 0; }
+}`;
 var themeColorMetas = (target) => {
   if (Predicate_exports.isNotUndefined(target.pinned)) {
     const color3 = Predicate_exports.isNotUndefined(target.v1) && target.pinned === target.v1.mode ? need(target.v1.tokens, "background") : need(neutralTokens("theme", presetOf(target), target.pinned), "background");
@@ -92410,7 +92463,8 @@ ${layoutCss}
 ${layoutCss}
 }`;
     styleCss = uiBaseCss() + tokenRule + packChunk + "\n" + blocksLayer + (archetypeChunk !== "" ? `
-${archetypeChunk}` : "");
+${archetypeChunk}
+${READING_LAYOUT}` : "");
   } else {
     const [scheme2, variables] = legacyVariables(target, fonts, withViz);
     styleCss = `:root { color-scheme: ${scheme2}; ${variables}; }
@@ -98341,21 +98395,21 @@ ${mode2 === "quoted" ? next2 : this.stripComment(next2, mode2 === "plain")}`;
   }
 };
 var makeLine = (raw2, number7) => {
-  let indentation = 0;
-  while (raw2.charCodeAt(indentation) === 32) indentation++;
+  let indentation2 = 0;
+  while (raw2.charCodeAt(indentation2) === 32) indentation2++;
   const found = {
     separator: -1
   };
   const comment = findIndicator(raw2, "#", 0, found);
   return {
     raw: raw2,
-    text: comment === -1 ? raw2.slice(indentation) : raw2.slice(indentation, Math.max(indentation, whiteEnd(raw2, comment))),
-    indent: indentation,
+    text: comment === -1 ? raw2.slice(indentation2) : raw2.slice(indentation2, Math.max(indentation2, whiteEnd(raw2, comment))),
+    indent: indentation2,
     number: number7,
     // Rejected where the line is read as structure; block scalar content may hold tabs.
-    tabIndent: raw2.charCodeAt(indentation) === 9,
+    tabIndent: raw2.charCodeAt(indentation2) === 9,
     comment: comment !== -1,
-    separator: found.separator === -1 ? -1 : found.separator - indentation
+    separator: found.separator === -1 ? -1 : found.separator - indentation2
   };
 };
 var boundaryContent = (raw2) => {

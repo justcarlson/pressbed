@@ -11,6 +11,7 @@ import { pyRegex } from "@pressbed/ui/pyre";
 import { hostnameOf, portOk, urlsplit } from "./pyurl.ts";
 
 export const MAX_QUOTE_DEPTH = 16;
+const MAX_LIST_DEPTH = 16;
 
 const isControl = (char: string): boolean => {
   const code = char.charCodeAt(0);
@@ -135,6 +136,7 @@ const bareUrlAt = (text: string, start: number): Option.Option<BareUrl> => {
   while (
     end < text.length &&
     !isSpaceChar(text.charAt(end)) &&
+    !text.startsWith("\\\n", end) &&
     !"<>\"'`".includes(text.charAt(end))
   )
     end++;
@@ -171,7 +173,9 @@ const renderInline = (text: string, allowLinks: boolean): string => {
       const delimiter = text.slice(cursor, runEnd);
       const closer = text.indexOf(delimiter, runEnd);
       if (closer >= 0) {
-        rendered.push(`<code>${htmlEscape(text.slice(runEnd, closer))}</code>`);
+        rendered.push(
+          `<code>${htmlEscape(text.slice(runEnd, closer).replaceAll(/(?:  )?\n/gu, " "))}</code>`,
+        );
         cursor = closer + delimiter.length;
         continue;
       }
@@ -390,14 +394,60 @@ const isHorizontalRule = (line: string): boolean => {
   );
 };
 
-const UNORDERED = pyRegex("^ {0,3}[-+*][ \\t]+(.+)$", "s");
-const ORDERED = pyRegex("^ {0,3}\\d{1,9}[.)][ \\t]+(.+)$", "s");
+const LIST_ITEM = pyRegex("^[ \\t]*([-+*]|\\d{1,9}[.)])[ \\t]+(.+)$", "s");
+const TASK = /^\[([ xX])\][ \t]+(.+)$/su;
 
-const listItem = (line: string): Option.Option<readonly [type: "ul" | "ol", text: string]> => {
-  const unordered = UNORDERED.exec(line)?.[1];
-  if (Predicate.isNotUndefined(unordered)) return Option.some(["ul", unordered]);
-  const ordered = ORDERED.exec(line)?.[1];
-  return Predicate.isNotUndefined(ordered) ? Option.some(["ol", ordered]) : Option.none();
+interface ListItem {
+  readonly type: "ul" | "ol";
+  readonly indent: number;
+  readonly text: string;
+}
+
+// Count columns to the first nonblank character, with tab stops every four columns.
+const indentation = (line: string): number => {
+  let column = 0;
+  for (const char of line) {
+    if (char === " ") column++;
+    else if (char === "\t") column += 4 - (column % 4);
+    else return column;
+  }
+  return -1;
+};
+
+const listItem = (line: string, nested = false): Option.Option<ListItem> => {
+  const match = LIST_ITEM.exec(line);
+  if (!match || isHorizontalRule(line)) return Option.none();
+  const indent = indentation(line);
+  if (!nested && indent > 3) return Option.none();
+  return Option.some({
+    type: match[1]?.length === 1 ? "ul" : "ol",
+    indent,
+    text: match[2] ?? "",
+  });
+};
+
+// Keep hard breaks distinct from soft spaces until the inline scanner has matched spans.
+const paragraphHtml = (lines: ReadonlyArray<string>): string => {
+  const text = lines.map((line, i) => {
+    const content = pyStrip(line);
+    if (i === lines.length - 1) return content;
+    if (line.endsWith("  ")) return content + "  \n";
+    return content + (line.endsWith("\\") ? "\n" : " ");
+  });
+  return inline(text.join(""))
+    .replaceAll("  \n", "<br>")
+    .replaceAll(/(?<!\\)\\+\n/gu, (run) => {
+      const slashes = run.length - 1;
+      return "\\".repeat(Math.floor(slashes / 2)) + (slashes % 2 ? "<br>" : " ");
+    });
+};
+
+const openItem = (lines: ReadonlyArray<string>): string => {
+  const task = TASK.exec(lines[0] ?? "");
+  if (!task) return `<li>${paragraphHtml(lines)}`;
+  const checked = task[1] === " " ? "" : " checked";
+  const label = paragraphHtml([task[2] ?? "", ...lines.slice(1)]);
+  return `<li class="task-list-item"><label><input type="checkbox" disabled${checked}> ${label}</label>`;
 };
 
 const BLOCKQUOTE = /^ {0,3}>/u;
@@ -494,6 +544,38 @@ export const markdownToBody = (
   let index = 0;
   const at = (i: number): string => lines[i] ?? "";
 
+  const startsBlock = (i: number, nested = false): boolean =>
+    Option.isSome(fenceOpening(at(i))) ||
+    Option.isSome(startsTable(lines, i)) ||
+    Option.isSome(heading(at(i))) ||
+    isHorizontalRule(at(i)) ||
+    Option.isSome(listItem(at(i), nested)) ||
+    isBlockquote(at(i));
+
+  // A deeper marker belongs to the open li. At the depth limit keep its text as a sibling.
+  const renderList = (first: ListItem, depth: number): string => {
+    const { type, indent } = first;
+    const parts = [`<${type}>`];
+    let item = Option.some(first);
+    while (Option.isSome(item) && item.value.indent >= indent && item.value.type === type) {
+      const content = [item.value.text];
+      index++;
+      while (indentation(at(index)) > item.value.indent && !startsBlock(index, true)) {
+        content.push(at(index++));
+      }
+      while (index < lines.length && pyStrip(at(index)) === "") index++;
+      item = listItem(at(index), true);
+      let html = openItem(content);
+      while (depth < MAX_LIST_DEPTH && Option.isSome(item) && item.value.indent > indent) {
+        html += "\n" + renderList(item.value, depth + 1);
+        item = listItem(at(index), true);
+      }
+      parts.push(html + "</li>");
+    }
+    parts.push(`</${type}>`);
+    return parts.join("\n");
+  };
+
   while (index < lines.length) {
     const line = at(index);
     if (pyStrip(line) === "") {
@@ -551,16 +633,7 @@ export const markdownToBody = (
 
     const item = listItem(line);
     if (Option.isSome(item)) {
-      const listType = item.value[0];
-      const items: Array<string> = [];
-      while (index < lines.length) {
-        const candidate = listItem(at(index));
-        if (Option.isNone(candidate) || candidate.value[0] !== listType) break;
-        items.push(candidate.value[1]);
-        index += 1;
-      }
-      const renderedItems = items.map((value) => `<li>${inline(value)}</li>`).join("\n");
-      out.push(`<${listType}>\n${renderedItems}\n</${listType}>`);
+      out.push(renderList(item.value, 1));
       continue;
     }
 
@@ -590,22 +663,13 @@ export const markdownToBody = (
     const paragraph: Array<string> = [];
     while (index < lines.length) {
       const candidate = at(index);
-      if (
-        pyStrip(candidate) === "" ||
-        (paragraph.length > 0 &&
-          (Option.isSome(fenceOpening(candidate)) ||
-            Option.isSome(startsTable(lines, index)) ||
-            Option.isSome(heading(candidate)) ||
-            isHorizontalRule(candidate) ||
-            Option.isSome(listItem(candidate)) ||
-            isBlockquote(candidate)))
-      ) {
+      if (pyStrip(candidate) === "" || (paragraph.length > 0 && startsBlock(index))) {
         break;
       }
-      paragraph.push(pyStrip(candidate));
+      paragraph.push(candidate);
       index += 1;
     }
-    out.push(`<p>${inline(paragraph.join(" "))}</p>`);
+    out.push(`<p>${paragraphHtml(paragraph)}</p>`);
   }
   return out.join("\n");
 };

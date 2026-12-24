@@ -35,6 +35,12 @@ it.effect(
         yield* Effect.promise(() =>
           page.setContent(html(table + slots + `<div data-slot="table-wrap">${slots}</div>`)),
         );
+        if (meta.includes("archetype=article")) {
+          const widths = yield* Effect.promise(() =>
+            page.locator("main > *").evaluateAll((els) => els.map((el) => el.clientWidth)),
+          );
+          assert.isAbove(widths[2]!, widths[0]!, meta);
+        }
         for (const row of yield* Effect.promise(() => page.locator("tbody tr").all())) {
           yield* Effect.promise(() => row.hover());
           const styles = yield* Effect.promise(() =>

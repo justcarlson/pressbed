@@ -1,4 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
+import { validateHtml } from "@pressbed/core/html-validator";
+import { render } from "@pressbed/themes";
+import { SUPPORTED_PAIRINGS } from "@pressbed/ui/contract";
 import { Effect, Exit, Schema } from "effect";
 import {
   checkDocConsoleClean,
@@ -455,6 +458,85 @@ describe("docs matrix dev arguments", () => {
 });
 
 describe("docs matrix browser run", () => {
+  it.effect(
+    "aligns Markdown prose and fits five columns or labelled mobile rows across layouts",
+    () =>
+      Effect.gen(function* () {
+        const markdown = [
+          "# Field notes",
+          "**Bed** A  ",
+          "**Season** Spring\\",
+          "In progress",
+          "## Trials",
+          "Ready.",
+          "",
+          "| Bed | Seed | Batch | Sown | Observations |",
+          "| --- | --- | --- | --- | --- |",
+          "| A | Pea | P104 | Mar 3 | The first vines reached the lower wire. Tie the tallest shoots to the frame before the next round of watering. |",
+          "",
+          "### Next",
+          "- [x] Prepare the beds",
+          "    1. Turn the soil",
+        ].join("\n");
+        const browser = yield* Effect.acquireRelease(
+          Effect.promise(() => chromium.launch({ executablePath: findChromium() })),
+          (b) => Effect.promise(() => b.close()),
+        );
+        const page = yield* Effect.promise(() => browser.newPage());
+        for (const options of [{}, ...SUPPORTED_PAIRINGS, { pack: "warm-editorial" }]) {
+          const { doc } = yield* render(markdown, options);
+          const [ok, errors] = validateHtml(doc);
+          assert.isTrue(ok, errors.join("\n"));
+          yield* Effect.promise(() => page.setContent(doc));
+          for (const { width, height } of [desktop, mobile]) {
+            const name = JSON.stringify(options) + " " + width;
+            const result = yield* Effect.promise(async () => {
+              await page.setViewportSize({ width, height });
+              return page.evaluate(() => {
+                const prose = document.querySelectorAll("main > :not(.table-wrap)");
+                const wrap = document.querySelector(".table-wrap")!;
+                const row = document.querySelector("tbody tr")!;
+                const box = document.querySelector<HTMLInputElement>(
+                  'li input[type="checkbox"]:disabled:checked',
+                );
+                return {
+                  edges: new Set(Array.from(prose, (el) => el.getBoundingClientRect().left)).size,
+                  prose: document.querySelector("p")!.clientWidth,
+                  width: wrap.clientWidth,
+                  clipping: wrap.scrollWidth - wrap.clientWidth,
+                  overflow: document.documentElement.scrollWidth - innerWidth,
+                  lines: row.clientHeight / parseFloat(getComputedStyle(row).lineHeight),
+                  labels: row.querySelectorAll(".table-cell-label").length,
+                  stacked:
+                    getComputedStyle(row.querySelector(".table-cell-label")!).display === "block",
+                  breaks: document.querySelectorAll("p br").length,
+                  child: document.querySelector("ul > li > ol > li")?.textContent,
+                  marker: getComputedStyle(document.querySelector("li")!).listStyleType,
+                  checkbox: box?.clientWidth ?? 0,
+                };
+              });
+            });
+            assert.strictEqual(result.edges, 1, name);
+            assert.strictEqual(result.clipping, 0, name);
+            assert.strictEqual(result.overflow, 0, name);
+            assert.strictEqual(result.labels, 5, name);
+            assert.strictEqual(result.stacked, width === mobile.width, name);
+            assert.strictEqual(result.breaks, 2, name);
+            assert.strictEqual(result.child, "Turn the soil", name);
+            assert.strictEqual(result.marker, "none", name);
+            assert.isAbove(result.checkbox, 0, name);
+            assert.isAtMost(result.checkbox, 22, name);
+            if (width === desktop.width) {
+              assert.isAbove(result.width, result.prose, name);
+              assert.isAtMost(result.width, 1104, name);
+              assert.isBelow(result.lines, 4, name);
+            }
+          }
+        }
+      }),
+    { timeout: 15_000 },
+  );
+
   it.effect(
     "passes every check across legacy baseline and all 12 curated pairings (216 pairing renders)",
     () =>

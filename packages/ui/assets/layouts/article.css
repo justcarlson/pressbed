@@ -95,7 +95,7 @@
       max-inline-size: none;
       grid-template-columns: minmax(0, 1fr) min(100%, var(--measure)) minmax(0, 1fr);
       & > * { grid-column: 2; }
-      & > :where(article, [data-layout="article"], [data-part="body"], [data-slot="prose"], figure, [data-slot="viz"]) { grid-column: 1 / -1; }
+      & > :where(article, [data-layout="article"], [data-part="body"], [data-slot="prose"], figure, [data-slot="viz"], .table-wrap, [data-slot="table-wrap"]) { grid-column: 1 / -1; }
     }
   }
   @media (max-width: 700px) {

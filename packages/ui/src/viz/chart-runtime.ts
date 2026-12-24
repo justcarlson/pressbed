@@ -5,11 +5,14 @@ import {
   computeBollinger,
   computeDrawdown,
   computeEma,
+  computeMacd,
   computeRsi,
   computeSma,
   computeVwap,
   computeWaterfallSpans,
-  normalizeSeries,
+  parseTimeValue,
+  type MacdPoint,
+  type WaterfallSpan,
 } from "./finance-math.ts";
 import {
   formatFinanceDelta,
@@ -70,31 +73,35 @@ const replay = (figure: Figure) => {
   hooks(figure).pbAnimState = "play";
 };
 
-const buildSteps = (figure: Figure, count: number) => {
-  let current = 1;
+const buildSteps = (figure: Figure, count: number, update: (step: number) => void) => {
+  let current = Infinity;
   figure.stepCount = max(
     1,
     count,
     ...all(figure, "[data-pb-step]").map((node) => Number(hooks(node).pbStep) || 0),
   );
+  const apply = () => {
+    const step = hooks(figure).pbStepsActive ? current : Infinity;
+    if (step !== Infinity)
+      for (const mark of all(figure, "[data-pb-step]")) {
+        const hide = Number(hooks(mark).pbStep) > step;
+        if (!hide && hooks(mark).pbStepHidden) {
+          const display = mark.style.display;
+          mark.style.display = "none";
+          void bounds(mark);
+          mark.style.display = display;
+        }
+        attr(mark, "data-pb-step-hidden", hide);
+      }
+    update(step);
+  };
   figure.setStep = (step) => {
     if (figure.stepCount === 1) return;
     current = step;
     hooks(figure).pbStepsActive = "true";
-    for (const mark of all(figure, "[data-pb-step]")) {
-      const hide = Number(hooks(mark).pbStep) > step;
-      if (!hide && hooks(mark).pbStepHidden) {
-        const display = mark.style.display;
-        mark.style.display = "none";
-        void bounds(mark);
-        mark.style.display = display;
-      }
-      attr(mark, "data-pb-step-hidden", hide);
-    }
+    apply();
   };
-  return () => {
-    if (hooks(figure).pbStepsActive) figure.setStep?.(current);
-  };
+  return apply;
 };
 
 const mountDeck = (deck: HTMLElement): Stop => {
@@ -295,23 +302,36 @@ type Point = {
   x: number;
   y: number;
   layer: string;
+  right: boolean;
+  step: number;
+  prev?: number | undefined;
+  span?: WaterfallSpan | undefined;
 };
 const percent = { kind: "percentChange" } as const;
 const price = (d: PlotDatum) => d.close ?? d.p50 ?? d.median ?? d.y;
 const lines = /^(line|sparkline|area|step)$/u;
 const candles = /^(candlestick|ohlc|heikinAshi)$/u;
+const financialBar = /^(waterfall|variance|bullet)X?$/u;
+const reference = /^(rule|band)[XY]$/u;
+const matches = (m: PlotMark, d: PlotDatum) => m.series === undefined || m.series === d.series;
+const markStep = (spec: PlotSpec, m: PlotMark, pane = -1) =>
+  m.step ??
+  (spec.steps?.findIndex((s) =>
+    pane < 0 ? s.marks?.includes(spec.marks.indexOf(m)) : s.subPanes?.includes(pane),
+  ) ?? -1) + 1;
 const timed = (spec: PlotSpec) => spec.xScale === "time" || spec.xScale === "tradingTime";
-const pointsFor = (rows: Rows, time: boolean, svg?: SVGSVGElement) => {
-  const ids = new Map(rows.map((d, i) => [d.id, i]));
-  const hits = new Map<number, SVGElement>();
+const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
+  const hits = new Map<number | string, SVGElement>();
   if (svg) {
     for (const node of all<SVGElement>(svg, "[data-viz-id],[data-pb-pt]")) {
-      const index = ids.get(hooks(node).vizId ?? "") ?? Number(hooks(node).pbIndex);
-      if (!hits.has(index) || node.hasAttribute("data-pb-pt")) hits.set(index, node);
+      const { pbIndex, vizId } = hooks(node);
+      hits.set(pbIndex === undefined ? vizId! : Number(pbIndex), node);
     }
   }
-  return rows.map((d, index): Point => {
-    const hit = hits.get(index);
+  const steps = spec.steps ?? [];
+  const staged = steps.some((s) => s.datumCount !== undefined);
+  const data = rows.map((d, index): Point => {
+    const hit = hits.get(index) ?? hits.get(d.id);
     const get = (name: string) => hit?.getAttribute(name);
     const at = (axis: string, size: string) =>
       Number(
@@ -320,17 +340,14 @@ const pointsFor = (rows: Rows, time: boolean, svg?: SVGSVGElement) => {
           get(axis + "1") ??
           Number(get(axis) ?? NaN) + Number(get(size)) / 2,
       );
-    // Posters already carry canonical UTC milliseconds, including trading dates.
-    const ts = hit?.dataset.pbTs
-      ? Number(hit.dataset.pbTs)
-      : time
-        ? typeof d.x === "number"
-          ? d.x
-          : Date.parse(d.x ?? d.label)
-        : undefined;
+    const ts = timed(spec) ? parseTimeValue(d.x ?? d.label) : undefined;
     return {
       d,
       index,
+      right: spec.marks.some((m) => m.axis === "right" && !reference.test(m.type) && matches(m, d)),
+      step: staged
+        ? steps.findIndex((s, i) => i === steps.length - 1 || index < (s.datumCount ?? 0)) + 1
+        : 0,
       ts,
       key: ts ?? d.x ?? d.label,
       value: price(d),
@@ -339,69 +356,107 @@ const pointsFor = (rows: Rows, time: boolean, svg?: SVGSVGElement) => {
       layer: hit?.closest<SVGElement>("[data-pb-layer]")?.dataset.pbLayer ?? d.series ?? "",
     };
   });
+  return timed(spec) ? data.sort((a, b) => a.ts! - b.ts!) : data;
 };
+
+const groupSeries = (points: Point[]) =>
+  [...new Set(points.map((p) => p.d.series))].map((name) =>
+    points.filter((p) => p.d.series === name),
+  );
 
 type Indicator = {
   label: string;
-  values: readonly (number | null)[];
-  pane: boolean;
+  values: (number | null)[];
+  macd: MacdPoint[];
+  pane: number;
   mark: PlotMark;
 };
-const indicators = (spec: PlotSpec, rows: Rows) => {
+// Prepare each full series once, before slicing the visible window. Source indices
+// stay stable across sorting, indicator warm-up, timeframe changes and deck steps.
+const indicators = (spec: PlotSpec, points: Point[], normalize: PlotSpec["normalize"]) => {
   const result: Indicator[] = [];
-  const values = rows.map(price);
   const panes: PlotMark[] = [...(spec.subPanes ?? [])];
   if (spec.marks.some((m) => m.showVolume) && !panes.some((m) => m.type === "volume"))
-    panes.unshift({ type: "volume" });
-  for (const mark of [...spec.marks, ...panes]) {
-    const { type, period, fast, slow } = mark;
-    const add = (label: string, series: Indicator["values"], pane = false) => {
-      result.push({ label, values: series, pane, mark });
-    };
-    if (type === "sma") add("SMA", computeSma(values, period ?? 20));
-    if (type === "ema") add("EMA", computeEma(values, period ?? 20));
-    if (type === "vwap")
-      add(
-        "VWAP",
-        computeVwap(
-          rows.map((d, i) => {
-            const close = values[i]!;
-            return {
-              open: close,
-              high: d.high ?? close,
-              low: d.low ?? close,
-              close,
-              volume: d.volume,
-            };
-          }),
-        ),
-      );
-    if (type === "bollinger") {
-      const bands = computeBollinger(values, period, mark.stdDev);
-      for (const key of ["lower", "middle", "upper"] as const)
+    panes.push({ type: "volume" });
+  for (const group of groupSeries(points)) {
+    const base = group.map(({ d }) => d.close ?? d.y).find((v) => Number.isFinite(v) && v !== 0);
+    const spans = spec.marks.some((m) => m.type.startsWith("waterfall") && matches(m, group[0]!.d))
+      ? computeWaterfallSpans(group.map((p) => p.d))
+      : undefined;
+    group.forEach((p, i) => {
+      if (base && normalize !== "none") {
+        const d = { ...p.d };
+        for (const k of ["open", "high", "low", "close", "y"] as const) {
+          const v = d[k];
+          if (v !== undefined)
+            d[k] = normalize === "base100" ? (v / base) * 100 : ((v - base) / abs(base)) * 100;
+        }
+        p.d = d;
+      }
+      p.value = price(p.d);
+      p.prev = group[i - 1]?.d.close;
+      p.span = spans?.[i];
+    });
+    const values = group.map((p) => p.value);
+    for (const mark of [...spec.marks, ...panes]) {
+      if (!matches(mark, group[0]!.d)) continue;
+      const { type, period, fast, slow } = mark;
+      const add = (
+        label: string,
+        series: readonly (number | null)[],
+        macd?: readonly MacdPoint[],
+      ) => {
+        let item = result.find((a) => a.mark === mark && a.label === label);
+        if (!item) {
+          item = { label, values: [], macd: [], pane: panes.indexOf(mark), mark };
+          result.push(item);
+        }
+        group.forEach(({ index }, i) => {
+          item.values[index] = series[i]!;
+          if (macd) item.macd[index] = macd[i]!;
+        });
+      };
+      if (type === "sma") add("SMA", computeSma(values, period ?? 20));
+      if (type === "ema") add("EMA", computeEma(values, period ?? 20));
+      if (type === "vwap")
         add(
-          "BB " + key,
-          bands.map((b) => b[key]),
+          "VWAP",
+          computeVwap(
+            group.map(({ d }, i) => {
+              const close = values[i]!;
+              return {
+                open: close,
+                high: d.high ?? close,
+                low: d.low ?? close,
+                close,
+                volume: d.volume,
+              };
+            }),
+          ),
         );
-    }
-    if (type === "volume")
-      add(
-        "Vol",
-        rows.map((d) => d.volume ?? d.y),
-        true,
-      );
-    if (type === "drawdown") add("DD", computeDrawdown(values), true);
-    if (type === "rsi") add("RSI", computeRsi(values, period), true);
-    if (type === "macd") {
-      // Only the MACD line is read here. The poster owns the signal and histogram.
-      const long = computeEma(values, slow ?? 26);
-      add(
-        "MACD",
-        computeEma(values, fast ?? 12).map((v, i) =>
-          v === null || long[i] === null ? null : v - long[i]!,
-        ),
-        true,
-      );
+      if (type === "bollinger") {
+        const bands = computeBollinger(values, period, mark.stdDev);
+        for (const key of ["lower", "middle", "upper"] as const)
+          add(
+            "BB " + key,
+            bands.map((b) => b[key]),
+          );
+      }
+      if (type === "volume")
+        add(
+          "Vol",
+          group.map(({ d }) => d.volume ?? d.y),
+        );
+      if (type === "drawdown") add("DD", computeDrawdown(values));
+      if (type === "rsi") add("RSI", computeRsi(values, period));
+      if (type === "macd") {
+        const macd = computeMacd(values, fast, slow, mark.signal);
+        add(
+          "MACD",
+          macd.map((point) => point.macd),
+          macd,
+        );
+      }
     }
   }
   return result;
@@ -412,11 +467,12 @@ const readout = (
   p: Point,
   visible: Point[],
   spec: PlotSpec,
-  rows: Rows,
   extras: Indicator[],
-  config: NumberFormatConfig | undefined,
+  leftFormat: NumberFormatConfig | undefined,
 ) => {
-  const { d, ts, index } = p;
+  const { d, ts } = p;
+  const config = p.right ? spec.yRight?.format : leftFormat;
+  const atKey = visible.filter((point) => point.key === p.key);
   const show = (n: number | undefined | null) => format(n ?? NaN, config);
   const items: HTMLElement[] = [];
   const add = (label: string, value: string, change?: number) => {
@@ -430,14 +486,17 @@ const readout = (
   const primaryOscillator = spec.marks.some(
     (mark) => mark.type === "drawdown" || mark.type === "rsi" || mark.type === "macd",
   );
-  if (primaryOscillator && !spec.marks.some((mark) => candles.test(mark.type))) {
+  if (p.span) {
+    add("Delta", formatFinanceDelta(d.y, config), d.y);
+    add("Cum", show(p.span.end));
+  } else if (primaryOscillator && !spec.marks.some((mark) => candles.test(mark.type))) {
     // Primary oscillator mark already reports its computed series via extras below.
   } else if (
     d.open !== undefined &&
     d.close !== undefined &&
     spec.marks.some((mark) => candles.test(mark.type))
   ) {
-    const prev = rows[index - 1]?.close ?? d.open;
+    const prev = p.prev ?? d.open;
     const delta = d.close - prev;
     add("O", show(d.open));
     add("H", show(d.high));
@@ -445,7 +504,10 @@ const readout = (
     add("C", show(d.close));
     add(
       "Change",
-      formatFinanceDelta(delta, config) + " (" + format((delta / abs(prev)) * 100, percent) + ")",
+      formatFinanceDelta(delta, config) +
+        (config === percent || !prev
+          ? ""
+          : " (" + format((delta / abs(prev)) * 100, percent) + ")"),
       delta,
     );
     if (d.volume !== undefined) add("Vol", format(d.volume, { kind: "compact" }));
@@ -462,17 +524,34 @@ const readout = (
   } else if (spec.marks.some((mark) => mark.type === "treemap")) {
     add("Weight", format(d.size ?? abs(d.y)));
     add("Change", format(d.change ?? d.y, percent), d.change ?? d.y);
-  } else if (d.role || spec.marks.some((mark) => mark.type.startsWith("waterfall"))) {
-    add("Delta", formatFinanceDelta(d.y, config), d.y);
-    add("Cum", show(computeWaterfallSpans(rows)[index]?.end));
   } else {
-    for (const point of visible) {
-      if (point.key === p.key) add(point.d.series ?? spec.yLabel ?? "Value", show(point.value));
+    for (const point of atKey) {
+      add(
+        point.d.series ?? (point.right ? spec.yRight?.label : spec.yLabel) ?? "Value",
+        format(point.value, point.right ? spec.yRight?.format : leftFormat),
+      );
     }
   }
-  for (const { label, values, pane } of extras) {
+  for (const { label, values, pane, mark } of extras) {
     if (label === "Vol") continue;
-    add(label, format(values[index] ?? NaN, label === "DD" ? percent : pane ? undefined : config));
+    for (const point of atKey) {
+      if (!matches(mark, point.d)) continue;
+      const name =
+        !mark.series && atKey.length > 1 && point.d.series ? point.d.series + " " + label : label;
+      add(
+        name,
+        format(
+          values[point.index] ?? NaN,
+          label === "DD"
+            ? percent
+            : pane >= 0 || label === "RSI"
+              ? undefined
+              : mark.axis === "right"
+                ? spec.yRight?.format
+                : leftFormat,
+        ),
+      );
+    }
   }
   hud.replaceChildren(...items);
 };
@@ -503,70 +582,157 @@ const renderInteractiveView = (
   const { left, right, top, bottom, height } = box;
   const keys = [...new Set(points.map((p) => p.key))];
   const slots = new Map(keys.map((key, i) => [key, i]));
-  const bar = spec.marks.some((m) => candles.test(m.type) || m.type === "bar");
-  const width = (right - left) / max(1, keys.length);
-  const gap = bar || keys.length === 1 ? width / 2 : 0;
+  const { marks, yRight } = spec;
+  const flipped = marks.some((m) => financialBar.test(m.type) && m.type.endsWith("X"));
+  const bars = marks.filter((m) => financialBar.test(m.type) || m.type === "bar");
+  const dual = yRight || marks.some((m) => m.axis === "right");
+  const span = flipped ? bottom - top : right - left;
+  const width = span / max(1, keys.length);
+  const gap =
+    bars.length ||
+    extras.some((a) => a.macd.length || a.label === "Vol") ||
+    marks.some((m) => candles.test(m.type)) ||
+    keys.length === 1
+      ? width / 2
+      : 0;
   const x = (key: Point["key"]) => {
-    const linear = typeof key === "number" && spec.xScale !== "tradingTime";
     const start = Number(keys[0]);
-    const ratio = linear
-      ? (key - start) / (Number(keys.at(-1)) - start || 1)
-      : slots.get(key)! / (keys.length - 1 || 1);
-    return left + gap + ratio * (right - left - 2 * gap);
+    let slot = slots.get(key);
+    // A rule or band can fall between two observed trading dates.
+    if (slot === undefined) {
+      if (Number(key) < start) return left - 1;
+      const next = keys.findIndex((k) => k > key);
+      if (next < 1) return right + 1;
+      const prev = Number(keys[next - 1]);
+      slot = next - 1 + (Number(key) - prev) / (Number(keys[next]) - prev);
+    }
+    const ratio =
+      typeof key === "number" && spec.xScale !== "tradingTime" && !flipped
+        ? (key - start) / (Number(keys.at(-1)) - start || 1)
+        : slot / (keys.length - 1 || 1);
+    return (flipped ? top : left) + gap + ratio * (span - 2 * gap);
   };
-  const panes = extras.filter((a) => a.pane);
-  const overlays = extras.filter((a) => !a.pane);
-  const scale = (v: number) => (log ? Math.log(v) : v);
-  const domain = points.flatMap((p) => [
-    p.value,
-    p.d.high ?? p.value,
-    p.d.low ?? p.value,
-    ...overlays.map((a) => a.values[p.index] ?? p.value),
-  ]);
-  if (spec.frames && config?.kind !== "percentChange") {
-    for (const f of spec.frames) for (const d of f.data) domain.push(price(d));
-  }
-  if (spec.marks.some((m) => m.type === "bar") && !log) domain.push(0);
-  const numbers = domain.filter((n) => !log || n > 0).map(scale);
-  const low = min(...numbers);
-  const high = max(...numbers);
-  const y = (n: number) => bottom - ((scale(n) - low) / (high - low || 1)) * (bottom - top);
+  const panes = extras.filter((a) => a.pane >= 0);
+  const overlays = extras.filter((a) => a.pane < 0);
   svg.replaceChildren();
-  const tick = (cx: number, cy: number, text: string, anchor = "middle") => {
-    draw(svg, "text", {
-      x: cx,
-      y: cy,
+  const text = (g: SVGElement, x: number, y: number, label: string, anchor = "middle") => {
+    draw(g, "text", {
+      x,
+      y,
       "data-viz-tick": "",
       "text-anchor": anchor,
       fill: "var(--viz-label)",
-    }).textContent = text;
+    }).textContent = label;
   };
-  for (let i = 0; i <= 4; i++) {
-    const cy = top + ((bottom - top) * i) / 4;
-    const value = high - ((high - low) * i) / 4;
-    draw(svg, "line", { x1: left, x2: right, y1: cy, y2: cy, "data-viz-grid": "" });
-    tick(left - 6, cy + 4, format(log ? Math.exp(value) : value, config), "end");
-  }
+  const line = (
+    g: SVGElement,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    stroke: string,
+    dash?: string,
+    flip = false,
+  ) =>
+    draw(g, "line", {
+      ...(flip ? { x1: y1, y1: x1, x2: y2, y2: x2 } : { x1, y1, x2, y2 }),
+      stroke,
+      "stroke-dasharray": dash,
+    });
+  const rect = (
+    g: SVGElement,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    fill: string,
+    flip = false,
+  ): SVGElement => {
+    if (flip) return rect(g, b, a, d, c, fill);
+    return draw(g, "rect", {
+      x: min(a, c),
+      y: min(b, d),
+      width: abs(c - a),
+      height: abs(d - b),
+      fill,
+    });
+  };
+  const direction = (n: number) => (n < 0 ? "var(--viz-down)" : "var(--viz-up)");
+  const axis = (secondary: boolean) => {
+    const logarithmic = secondary ? yRight?.scale === "log" : log;
+    const scale = (v: number) => (logarithmic ? Math.log(v) : v);
+    const domain: number[] = [];
+    for (const p of points) {
+      const { d, index, value, span } = p;
+      if (p.right === secondary) {
+        domain.push(span?.start ?? d.low ?? value, span?.end ?? d.high ?? value);
+        if (!span && d.target !== undefined) domain.push(d.target, ...(d.ranges ?? []));
+      }
+      for (const a of overlays)
+        if ((a.mark.axis === "right") === secondary) {
+          const v = a.values[index];
+          const macd = a.macd[index];
+          if (typeof v === "number") domain.push(v);
+          if (macd) domain.push(0, macd.signal ?? 0, macd.histogram ?? 0);
+        }
+    }
+    if (spec.frames && !bars.length && !dual && !spec.normalize && config !== percent) {
+      for (const f of spec.frames) for (const d of f.data) domain.push(price(d));
+    }
+    if (bars.some((m) => (m.axis === "right") === secondary)) domain.push(0);
+    const numbers = domain.filter((n) => !logarithmic || n > 0).map(scale);
+    const [low, high] =
+      secondary && yRight?.domain
+        ? (yRight.domain.map(scale) as [number, number])
+        : numbers.length
+          ? [min(...numbers), max(...numbers)]
+          : [0, 1];
+    const ticks = draw(svg, "g", { "data-pb-axis": secondary ? "right" : "left" });
+    const fmt = secondary ? yRight?.format : config;
+    if (secondary && yRight?.label) text(ticks, right + 6, top - 10, yRight.label, "start");
+    for (let i = 0; i <= 4; i++) {
+      const cy = top + ((bottom - top) * i) / 4;
+      const value = high - ((high - low) * i) / 4;
+      const label = format(logarithmic ? Math.exp(value) : value, fmt);
+      if (flipped) text(ticks, right - ((right - left) * i) / 4, height - 8, label);
+      else {
+        if (!secondary)
+          draw(ticks, "line", { x1: left, x2: right, y1: cy, y2: cy, "data-viz-grid": "" });
+        text(ticks, secondary ? right + 6 : left - 6, cy + 4, label, secondary ? "start" : "end");
+      }
+    }
+    return (v: number) => {
+      const f = (scale(v) - low) / (high - low || 1);
+      return flipped ? left + f * (right - left) : bottom - f * (bottom - top);
+    };
+  };
+  const yLeft = axis(false);
+  const yRightScale = dual ? axis(true) : yLeft;
   const days = (Number(keys.at(-1)) - Number(keys[0])) / 86400000;
   const count = min(keys.length - 1, max(1, Math.floor((right - left) / 90)));
   for (let i = 0; i <= count; i++) {
     const key = keys[round(((keys.length - 1) * i) / (count || 1))]!;
     const label = timed(spec) ? formatTimeFull(Number(key), true) : "";
-    tick(
-      clamp(x(key), right - 24, left + 24),
-      height - 8,
-      !label
-        ? String(key)
-        : days < 1
-          ? label.slice(11, 16)
-          : days < 120
-            ? label.slice(5, 10)
-            : label.slice(0, 7),
-    );
+    if (flipped) text(svg, left - 6, x(key) + 4, String(key), "end");
+    else
+      text(
+        svg,
+        clamp(x(key), right - 24, left + 24),
+        height - 8,
+        !label
+          ? String(key)
+          : days < 1
+            ? label.slice(11, 16)
+            : days < 120
+              ? label.slice(5, 10)
+              : label.slice(0, 7),
+      );
   }
   for (const p of points) {
-    p.x = x(p.key);
-    p.y = y(p.value);
+    const position = x(p.key);
+    const value = (p.right ? yRightScale : yLeft)(p.span?.end ?? p.value);
+    p.x = flipped ? value : position;
+    p.y = flipped ? position : value;
   }
   const path = (
     parent: SVGElement,
@@ -574,6 +740,7 @@ const renderInteractiveView = (
     value: (p: Point) => number | null | undefined,
     color: string,
     area = false,
+    dashed = false,
   ) => {
     let d = "";
     for (const p of data) {
@@ -587,87 +754,198 @@ const renderInteractiveView = (
       "fill-opacity": 0.18,
       stroke: color,
       "stroke-width": 2,
+      "stroke-dasharray": dashed && "6 3",
     });
   };
   let colorIndex = 0;
-  const layer = (mark: PlotMark, index = 0) => {
-    const n = spec.marks.indexOf(mark);
-    const name =
-      (n < 0 ? "pane-" + panes.findIndex((p) => p.mark === mark) : "mark-" + n) + "-" + index;
+  const layer = (mark: PlotMark, index = 0, parent: SVGElement = svg, pane = -1) => {
+    const name = (pane < 0 ? "mark-" + marks.indexOf(mark) : "pane-" + pane) + "-" + index;
     const color = "var(--viz-" + ((colorIndex++ % 8) + 1) + ")";
-    const group = draw(svg, "g", {
+    const group = draw(parent, "g", {
       "data-pb-layer": name,
       "data-mark": mark.type,
-      "data-pb-step": mark.step,
+      "data-pb-axis-side": mark.axis ?? "left",
+      "data-pb-step": markStep(spec, mark, pane) || undefined,
       fill: color,
     });
     return { group, color };
   };
-  for (const m of spec.marks) {
+  const annotation = "var(--viz-annotation)";
+  const drawReference = (m: PlotMark, y: (value: number) => number) => {
+    const vertical = m.type.endsWith("X");
+    const position =
+      vertical && !flipped ? (v: number) => x(timed(spec) ? parseTimeValue(v)! : v) : y;
+    const [start, end] = m.range ?? [m.value!, m.value!];
+    const a = position(start),
+      b = position(end);
+    const low = vertical ? left : top,
+      high = vertical ? right : bottom;
+    if (!(max(a, b) >= low && min(a, b) <= high)) return;
+    const { group } = layer(m);
+    const from = clamp(a, high, low),
+      to = clamp(b, high, low);
+    const l = vertical ? from : left,
+      t = vertical ? top : from;
+    const r = vertical ? to : right,
+      z = vertical ? bottom : to;
+    if (m.range) attr(rect(group, l, t, r, z, annotation), "opacity", 0.14);
+    else line(group, l, t, r, z, annotation, "4 3");
+    if (m.label && m.annotate !== false)
+      text(
+        group,
+        vertical ? (l + r) / 2 : right - 6,
+        vertical ? top + 12 : (t + z) / 2 - 4,
+        m.label,
+        vertical ? "middle" : "end",
+      );
+  };
+  for (const m of marks) {
+    const { type } = m;
+    const y = m.axis === "right" ? yRightScale : yLeft;
+    if (reference.test(type)) {
+      drawReference(m, y);
+      continue;
+    }
     if (extras.some((a) => a.mark === m)) continue;
     for (const [i, data] of series.entries()) {
-      if (m.series && m.series !== data[0]?.d.series) continue;
+      if (!matches(m, data[0]!.d)) continue;
       const { group, color } = layer(m, m.series ? 0 : i);
-      const { type } = m;
       if (lines.test(type)) path(group, data, (p) => p.y, color, type === "area");
-      for (const p of data) {
-        const { d, x: cx, y: cy } = p;
-        const id = { "data-viz-id": d.id };
+      for (const [j, p] of data.entries()) {
+        const { d, x: cx, y: cy, span } = p;
+        const id = { "data-viz-id": d.id, "data-pb-step": p.step || undefined };
         if (type === "dot" || type === "scatter")
           draw(group, "circle", { ...id, cx, cy, r: m.radius ?? 4 });
-        if (type === "bar") {
-          const zero = log ? bottom : y(0);
-          draw(group, "rect", {
-            ...id,
-            x: cx - width * 0.35,
-            width: width * 0.7,
-            y: min(cy, zero),
-            height: abs(cy - zero),
+        if (type === "event" && (d.badge || d.eventKind)) {
+          const g = draw(group, "g", id);
+          const label = d.badge || d.eventKind!;
+          const half = label.length * 4 + 7;
+          const center = clamp(cx, right - half, left + half);
+          attr(
+            line(group, cx, top, cx, bottom, annotation, "2 2"),
+            "data-pb-step",
+            p.step || undefined,
+          );
+          set(rect(g, center - half, top - 20, center + half, top, "var(--background)"), {
+            rx: 10,
+            stroke: annotation,
           });
+          text(g, center, top - 6, label);
+        }
+        if (type === "bar" || financialBar.test(type)) {
+          const pos = x(p.key);
+          const half = min(flipped ? 16 : 36, width * 0.35);
+          const g = draw(group, "g", id);
+          const start = log ? bottom : y(span?.start ?? 0);
+          const end = y(span?.end ?? p.value);
+          const bullet = type.startsWith("bullet");
+          const signed = type.startsWith("variance") || span?.role === "delta";
+          const block = (edge: number, w: number, ink: string) =>
+            rect(g, pos - w, start, pos + w, edge, ink, flipped);
+          if (span && j) {
+            const prev = data[j - 1]!;
+            const level = y(prev.span!.end);
+            line(
+              g,
+              x(prev.key) + half,
+              level,
+              pos - half,
+              level,
+              "var(--viz-axis)",
+              "3 3",
+              flipped,
+            );
+          }
+          if (bullet) {
+            for (const n of d.ranges ?? []) attr(block(y(n), half, color), "opacity", 0.16);
+            block(end, half / 2, color);
+            const target = y(d.target!);
+            attr(
+              line(
+                g,
+                pos - half,
+                target,
+                pos + half,
+                target,
+                "var(--foreground)",
+                undefined,
+                flipped,
+              ),
+              "stroke-width",
+              3,
+            );
+          } else block(end, half, signed ? direction(d.y) : color);
+          if (type !== "bar" && spec.directLabels !== false) {
+            const fmt = m.axis === "right" ? yRight?.format : config;
+            const label =
+              d.valueLabel ?? (signed ? formatFinanceDelta(d.y, fmt) : format(p.value, fmt));
+            text(
+              g,
+              flipped ? min(end + 4, right - label.length * 8) : pos,
+              flipped ? pos + 4 : end - 4,
+              label,
+              flipped ? "start" : "middle",
+            );
+          }
         }
         if (d.open !== undefined && d.close !== undefined && candles.test(type)) {
           const open = y(d.open);
-          const ink = d.close >= d.open ? "var(--viz-up)" : "var(--viz-down)";
-          draw(group, "line", {
-            ...id,
-            x1: cx,
-            x2: cx,
-            y1: y(d.high!),
-            y2: y(d.low!),
-            stroke: ink,
-          });
-          draw(group, "rect", {
-            ...id,
-            x: cx - width * 0.3,
-            y: min(open, cy),
-            width: width * 0.6,
-            height: max(1, abs(open - cy)),
-            fill: ink,
-          });
+          const ink = direction(d.close - d.open);
+          const g = draw(group, "g", id);
+          line(g, cx, y(d.high!), cx, y(d.low!), ink);
+          rect(
+            g,
+            cx - width * 0.3,
+            min(open, cy),
+            cx + width * 0.3,
+            max(open, cy, min(open, cy) + 1),
+            ink,
+          );
         }
       }
     }
   }
-  for (const a of extras) {
-    const { group, color } = layer(a.mark);
-    const value = (p: Point) => a.values[p.index];
-    const values = points.map((p) => value(p) ?? 0);
-    const floor = min(0, ...values);
-    const ceiling = max(0, ...values);
+  for (const { mark, pane, values, macd, label } of extras) {
+    const sub = pane >= 0;
+    const parent = sub
+      ? draw(svg, "g", { "data-pb-pane": mark.type, "data-pb-pane-index": pane })
+      : svg;
+    const domain = points.flatMap(({ index }) => [
+      values[index] ?? 0,
+      macd[index]?.signal ?? 0,
+      macd[index]?.histogram ?? 0,
+    ]);
+    const floor = min(0, ...domain);
+    const ceiling = max(0, ...domain);
     const h = (height - 28 - bottom) / (panes.length || 1);
-    const edge = bottom + (panes.indexOf(a) + 1) * h;
-    const position = (p: Point) => {
-      const v = value(p);
-      if (v === undefined || v === null) return null;
-      return a.pane ? edge - ((v - floor) / (ceiling - floor || 1)) * (h - 14) : y(v);
-    };
-    if (a.pane) tick(left - 6, edge - h / 2, a.label, "end");
-    if (a.label === "Vol") {
-      for (const p of points) {
-        const cy = position(p) ?? edge;
-        draw(group, "rect", { x: p.x - width * 0.3, width: width * 0.6, y: cy, height: edge - cy });
-      }
-    } else path(group, points, position, color);
+    const edge = bottom + (pane + 1) * h;
+    const y = sub
+      ? (v: number) => edge - ((v - floor) / (ceiling - floor || 1)) * (h - 14)
+      : mark.axis === "right"
+        ? yRightScale
+        : yLeft;
+    if (sub) text(parent, left - 6, edge - h / 2, label, "end");
+    for (const [i, data] of series.entries()) {
+      if (!matches(mark, data[0]!.d)) continue;
+      const { group, color } = layer(mark, mark.series ? 0 : i, parent, pane);
+      const volume = label === "Vol";
+      if (volume || macd.length)
+        for (const { index, x } of data) {
+          const v = volume ? values[index] : macd[index]?.histogram;
+          if (typeof v === "number")
+            rect(
+              group,
+              x - width * 0.3,
+              y(0),
+              x + width * 0.3,
+              y(v),
+              volume ? color : direction(v),
+            );
+        }
+      if (!volume) path(group, data, (p) => y(values[p.index] ?? NaN), color);
+      if (macd.length)
+        path(group, data, (p) => y(macd[p.index]?.signal ?? NaN), "var(--viz-2)", false, true);
+    }
   }
 };
 
@@ -827,14 +1105,22 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   });
   const time = timed(spec);
   let rows = spec.data;
-  let data = pointsFor(rows, time, svg);
-  let extras = indicators(spec, rows);
-  const keysFor = () => [...new Set(data.map((p) => p.key))].sort((a, b) => Number(a) - Number(b));
-  let keys = keysFor();
+  let normalize = spec.normalize ?? "none";
+  const prepare = () => {
+    const data = pointsFor(spec, rows, rows === spec.data ? poster : undefined);
+    const extras = indicators(spec, data, normalize);
+    const keys = [...new Set(data.map((p) => p.key))].sort((a, b) => Number(a) - Number(b));
+    return { data, extras, keys };
+  };
+  let { data, extras, keys } = prepare();
+  const refresh = () => {
+    ({ data, extras, keys } = prepare());
+  };
   let start = 0;
   let end = keys.length - 1;
   let log = spec.yScale === "log";
-  let normalize = spec.normalize ?? "none";
+  let points = data;
+  let currentStep = Infinity;
   let visible = data;
   let current: Point | undefined;
   let pinned: string | undefined;
@@ -869,7 +1155,14 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
         set(horizontal, { y1: p.y, y2: p.y });
         set(dot, { cx: p.x, cy: p.y });
       }
-      readout(hud, p, visible, spec, rows, extras, config);
+      readout(
+        hud,
+        p,
+        visible,
+        spec,
+        extras.filter((a) => markStep(spec, a.mark, a.pane) <= currentStep),
+        config,
+      );
     } else hud.replaceChildren();
     for (const el of all<SVGElement>(svg, "[data-viz-id]")) {
       const selected = hooks(el).vizId === point?.d.id;
@@ -909,12 +1202,16 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   const rangeButtons = new Map<HTMLButtonElement, number>();
   const scale = button(toolbar, "", () => {
     log = !log;
-    if (log) normalize = "none";
+    if (log && normalize !== "none") {
+      normalize = "none";
+      refresh();
+    }
     render();
   });
   const rebase = button(toolbar, "", () => {
     normalize = normalize === "percentChange" ? "none" : "percentChange";
     log = false;
+    refresh();
     render();
   });
   let dynamic = false;
@@ -927,43 +1224,36 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     config =
       normalize === "percentChange"
         ? percent
-        : (spec.format ?? (rows[0]?.open !== undefined ? { kind: "currency" } : undefined));
+        : normalize === "base100"
+          ? undefined
+          : (spec.format ?? (rows[0]?.open !== undefined ? { kind: "currency" } : undefined));
     const subset = new Set(keys.slice(start, end + 1));
-    const points = data.filter((p) => subset.has(p.key)).map((p) => ({ ...p }));
-    if (time) points.sort((a, b) => a.ts! - b.ts!);
-    const series = [...new Set(points.map((p) => p.d.series))].map((name) =>
-      points.filter((p) => p.d.series === name),
-    );
-    for (const group of series) {
-      const values = normalizeSeries(
-        group.map((p) => p.value),
-        normalize,
-      );
-      group.forEach((p, i) => {
-        p.value = values[i]!;
-      });
-    }
+    points = data.filter((p) => subset.has(p.key)).map((p) => ({ ...p }));
     const full =
       !start &&
       end === keys.length - 1 &&
       initialLog === log &&
       initialMode === normalize &&
       rows === spec.data;
+    points.forEach((p, i) => {
+      if (!Number.isFinite(p.x)) p.x = left + ((right - left) * i) / (points.length - 1 || 1);
+      if (!Number.isFinite(p.y)) p.y = (top + bottom) / 2;
+    });
     if (full) {
       if (dynamic) restore();
-      points.forEach((p, i) => {
-        if (!Number.isFinite(p.x)) p.x = left + ((right - left) * i) / (points.length - 1 || 1);
-        if (!Number.isFinite(p.y)) p.y = (top + bottom) / 2;
-      });
     } else if (
       line ||
-      spec.marks.some((m) => candles.test(m.type) || /^(bar|dot|scatter)$/u.test(m.type))
+      extras.length ||
+      spec.marks.some(
+        (m) =>
+          candles.test(m.type) || financialBar.test(m.type) || /^(bar|dot|scatter)$/u.test(m.type),
+      )
     ) {
-      renderInteractiveView(svg, spec, points, series, box, extras, log, config);
+      renderInteractiveView(svg, spec, points, groupSeries(points), box, extras, log, config);
     } else {
       // Keep specialized poster shapes and their labels together when brushing.
       restore();
-      const xs = points.map((p) => p.x);
+      const xs = points.length ? points.map((p) => p.x) : [left, right];
       const x = min(...xs) - 20;
       const w = max(...xs) - x + 20;
       const nodes = [...svg.childNodes];
@@ -984,10 +1274,8 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
         });
     }
     svg.append(overlay);
-    applySteps();
-    visible = points.filter((p) => !hidden.has(p.layer));
     style();
-    focus(undefined, false);
+    applySteps();
   };
   const windowRange = (from: number, to: number) => {
     start = clamp(from, keys.length - 1);
@@ -1125,9 +1413,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
           () => reduced,
           (next) => {
             rows = next;
-            data = pointsFor(rows, time);
-            extras = indicators(spec, rows);
-            keys = keysFor();
+            refresh();
             windowRange(0, keys.length - 1);
           },
         )
@@ -1158,18 +1444,28 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   const reset = () => {
     player?.reset();
     rows = spec.data;
-    data = pointsFor(rows, time, poster);
-    extras = indicators(spec, rows);
-    keys = keysFor();
     pinned = undefined;
     hidden.clear();
     for (const btn of all(figure, "[data-pb-legend-btn]")) pressed(btn, true);
     log = initialLog;
     normalize = initialMode;
+    refresh();
     windowRange(0, keys.length - 1);
   };
   button(toolbar, "Reset", reset);
-  const applySteps = buildSteps(figure, spec.steps?.length ?? 0);
+  const applySteps = buildSteps(figure, spec.steps?.length ?? 0, (step) => {
+    currentStep = step;
+    visible = points.filter(
+      (p) =>
+        !hidden.has(p.layer) &&
+        p.step <= step &&
+        (step === Infinity ||
+          spec.marks.some(
+            (m) => !reference.test(m.type) && matches(m, p.d) && markStep(spec, m) <= step,
+          )),
+    );
+    focus(undefined, false);
+  });
   on<CustomEvent>(figure, "pb:step", (e) => figure.setStep?.(Number(e.detail?.step ?? e.detail)));
   for (const target of [figure, slide, window]) {
     if (target)

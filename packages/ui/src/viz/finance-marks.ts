@@ -67,7 +67,7 @@ const financeTypes = new Set<string>(FINANCE_MARK_TYPES);
 export const validColor =
   /^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu;
 const timeAxis = (spec: PlotSpec) => spec.xScale === "time" || spec.xScale === "tradingTime";
-export const isFinancePlot = (spec: PlotSpec) =>
+const hasFinanceFeature = (spec: PlotSpec) =>
   Boolean(
     spec.marks.some((m) => financeTypes.has(m.type) || m.axis === "right" || m.showVolume) ||
     spec.subPanes?.length ||
@@ -78,10 +78,11 @@ export const isFinancePlot = (spec: PlotSpec) =>
     spec.xFormat ||
     spec.frames ||
     spec.steps ||
-    spec.interactive ||
     (spec.presentation && spec.presentation !== "document") ||
     (spec.aspectRatio && spec.aspectRatio !== "auto"),
   );
+export const isFinancePlot = (spec: PlotSpec) =>
+  hasFinanceFeature(spec) || Boolean(spec.interactive && !spec.facet?.fx && !spec.facet?.fy);
 
 type AnimationKind = "draw" | "rise-x" | "rise-y" | "fade" | "reveal" | "label";
 const safeEasing =
@@ -513,6 +514,8 @@ const extent = ({ m, samples }: Layer) => {
 };
 
 export const financeIssue = (spec: PlotSpec) => {
+  if (spec.facet?.fx || spec.facet?.fy)
+    return "Facets are not supported with finance marks, sub-panes, or finance layouts.";
   for (const m of spec.marks) {
     const problem = requiredFields(m, spec.data);
     if (problem) return problem;

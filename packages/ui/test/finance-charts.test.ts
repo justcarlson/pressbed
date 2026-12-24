@@ -34,7 +34,11 @@ import {
   selectTimeTickIndices,
 } from "../src/viz/finance-format.ts";
 import { FINANCE_MARK_TYPES } from "../src/viz/finance-marks.ts";
-import { renderPlotFigureEffect, type PlotSpec } from "../src/viz/plot-adapter.ts";
+import {
+  renderPlotFigureEffect,
+  validatePlotSpecJson,
+  type PlotSpec,
+} from "../src/viz/plot-adapter.ts";
 import {
   PB_CHART_RUNTIME_BYTES,
   PB_CHART_RUNTIME_JS,
@@ -1408,5 +1412,104 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
       assert.include(bundledDeck, `data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}"`);
       assertPageClean(bundledDeck);
     }),
+  );
+
+  it.effect(
+    "preserves faceted interactive charts, rejects unsupported finance facets, and keeps exact column-specific audit tables",
+    () =>
+      Effect.gen(function* () {
+        const facetData = [10, 20, 100, 200].map((y, i) => ({
+          id: `f-${i}`,
+          label: `Q${1 + (i % 2)}`,
+          x: 1 + (i % 2),
+          y,
+          fx: i < 2 ? "North" : "South",
+        }));
+        const staticFacet = yield* renderFinanceFigure({
+          id: "facet-static",
+          title: "Regional revenue",
+          facet: { fx: "fx" },
+          data: facetData,
+          marks: [{ type: "line" }],
+        });
+        const liveFacet = yield* renderFinanceFigure({
+          id: "facet-live",
+          title: "Regional revenue",
+          interactive: true,
+          facet: { fx: "fx" },
+          data: facetData,
+          marks: [{ type: "line" }],
+        });
+        const staticDoc = parseHTML(staticFacet).document;
+        const liveDoc = parseHTML(liveFacet).document;
+        const staticPaths = [...staticDoc.querySelectorAll('[data-mark="line"] path')].map((el) =>
+          el.getAttribute("d"),
+        );
+        const livePaths = [...liveDoc.querySelectorAll('[data-mark="line"] path')].map((el) =>
+          el.getAttribute("d"),
+        );
+        assert.lengthOf(staticPaths, 2);
+        assert.deepStrictEqual(livePaths, staticPaths);
+        assert.include(liveDoc.querySelector("svg")?.textContent ?? "", "North");
+        assert.include(liveDoc.querySelector("svg")?.textContent ?? "", "South");
+
+        const rejectedFacet = validatePlotSpecJson(
+          JSON.stringify({
+            id: "bad-facet",
+            title: "Unsupported faceted candle",
+            facet: { fx: "fx" },
+            data: makeBars(4).map((bar, i) => ({ ...bar, fx: i < 2 ? "North" : "South" })),
+            marks: [{ type: "candlestick" }],
+          }),
+        );
+        assert.isFalse(rejectedFacet.ok);
+
+        const auditHtml = yield* renderFinanceFigure({
+          id: "audit-exact",
+          title: "Exact audit values",
+          xScale: "time",
+          format: { kind: "currency", currencyCode: "USD", compact: true },
+          data: [
+            {
+              id: "d1",
+              label: "Day 1",
+              x: "2026-01-02",
+              y: 1_234_567.89,
+              open: 1_234_560,
+              high: 1_234_570,
+              low: 1_234_555,
+              close: 1_234_567.89,
+              volume: 1_234_567,
+            },
+          ],
+          marks: [{ type: "candlestick" }],
+        });
+        const auditText =
+          parseHTML(auditHtml).document.querySelector("[data-viz-companion]")?.textContent ?? "";
+        assert.include(auditText, "$1,234,567.89");
+        assert.include(auditText, "1,234,567");
+        assert.notInclude(auditText, "$1.23M");
+
+        const dualAuditHtml = yield* renderFinanceFigure({
+          id: "audit-dual",
+          title: "Price vs Yield",
+          format: { kind: "currency", currencyCode: "USD" },
+          yRight: { label: "Yield", format: { kind: "percent" } },
+          data: [
+            { id: "p1", label: "Q1", x: 1, y: 40, series: "Price" },
+            { id: "y1", label: "Q1", x: 1, y: 4, series: "Yield" },
+          ],
+          marks: [
+            { type: "line", series: "Price" },
+            { type: "line", series: "Yield", axis: "right" },
+          ],
+        });
+        const dualRows = [
+          ...parseHTML(dualAuditHtml).document.querySelectorAll("[data-viz-companion] tbody tr"),
+        ].map((row) => row.textContent ?? "");
+        assert.include(dualRows[0] ?? "", "$40.00");
+        assert.include(dualRows[1] ?? "", "4%");
+        assert.notInclude(dualRows[1] ?? "", "$4");
+      }),
   );
 });

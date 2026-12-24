@@ -710,4 +710,219 @@ describe("pb-chart deck runtime", () => {
       root.remove();
     }),
   );
+
+  it.effect(
+    "computes per-series sorted indicators, normalizes OHLC/overlays, and preserves dual-axis, rules, events, and MACD on timeframe zoom",
+    () =>
+      Effect.sync(() => {
+        resetDom();
+        const monthly = [10, 20, 30, 40].map((y, i) => ({
+          id: `m${i}`,
+          label: `M${i}`,
+          x: `2026-0${i + 1}-01`,
+          y,
+        }));
+
+        const multiSeriesSpec: PlotSpec = {
+          id: "per-series-sma",
+          title: "Per-series SMA",
+          interactive: true,
+          xScale: "time",
+          data: [
+            ...monthly.map((d) => ({ ...d, series: "A" })),
+            ...monthly.map((d) => ({ ...d, id: `${d.id}B`, series: "B", y: d.y * 10 })),
+          ].sort((a, b) => String(a.x).localeCompare(String(b.x))),
+          marks: [{ type: "line" }, { type: "sma", period: 2, series: "A" }],
+        };
+        const rootA = mount(renderPlotFigure(multiSeriesSpec));
+        const stopA = initPbCharts(rootA);
+        const hudA = q<HTMLElement>(rootA, "[data-pb-hud]").textContent ?? "";
+        assert.include(hudA, "SMA 35");
+        assert.notInclude(hudA, "220");
+        stopA();
+        rootA.remove();
+
+        const normOhlcSpec: PlotSpec = {
+          id: "norm-ohlc",
+          title: "Normalized OHLC",
+          interactive: true,
+          xScale: "time",
+          normalize: "percentChange",
+          data: monthly.map((d) => ({
+            ...d,
+            open: d.y - 1,
+            low: d.y - 2,
+            high: d.y + 1,
+            close: d.y,
+          })),
+          marks: [{ type: "candlestick" }, { type: "sma", period: 2 }],
+        };
+        const rootB = mount(renderPlotFigure(normOhlcSpec));
+        const stopB = initPbCharts(rootB);
+        const hudB = q<HTMLElement>(rootB, "[data-pb-hud]").textContent ?? "";
+        assert.include(hudB, "+300.00%");
+        assert.include(hudB, "+250.00%");
+        buttonByText(q(rootB, "[data-pb-toolbar]"), "1M").click();
+        assert.include(q<HTMLElement>(rootB, "[data-pb-hud]").textContent ?? "", "+300.00%");
+        stopB();
+        rootB.remove();
+
+        const dualSpec: PlotSpec = {
+          id: "dual-zoom",
+          title: "Price vs Yield",
+          interactive: true,
+          xScale: "time",
+          format: { kind: "currency", currencyCode: "USD" },
+          yRight: { label: "Yield", format: { kind: "percent" } },
+          data: [
+            ...monthly.map((d) => ({ ...d, series: "Price" })),
+            ...monthly.map((d) => ({ ...d, id: `${d.id}Y`, series: "Yield", y: d.y / 10 })),
+          ].sort((a, b) => String(a.x).localeCompare(String(b.x))),
+          marks: [
+            { type: "line", series: "Price" },
+            { type: "line", series: "Yield", axis: "right" },
+          ],
+        };
+        const rootC = mount(renderPlotFigure(dualSpec));
+        const stopC = initPbCharts(rootC);
+        const hudC = q<HTMLElement>(rootC, "[data-pb-hud]").textContent ?? "";
+        assert.include(hudC, "$40.00");
+        assert.include(hudC, "4%");
+        assert.notInclude(hudC, "$4.00");
+        buttonByText(q(rootC, "[data-pb-toolbar]"), "1M").click();
+        const svgC = q<SVGSVGElement>(rootC, "svg.pb-plot");
+        assert.include(svgC.textContent ?? "", "Yield");
+        assert.include(svgC.textContent ?? "", "4%");
+        assert.include(svgC.textContent ?? "", "$40.00");
+        stopC();
+        rootC.remove();
+
+        const macdEventSpec: PlotSpec = {
+          id: "macd-event",
+          title: "MACD & Events",
+          interactive: true,
+          xScale: "time",
+          data: monthly.map((d, i) => ({
+            ...d,
+            y: [100, 150, 250, 400][i] ?? d.y,
+            ...(i === 2 ? { badge: "EPS" } : {}),
+          })),
+          marks: [
+            { type: "line" },
+            { type: "ruleY", value: 350, label: "Target" },
+            { type: "event" },
+          ],
+          subPanes: [{ type: "macd", fast: 1, slow: 2, signal: 2 }],
+        };
+        const rootD = mount(renderPlotFigure(macdEventSpec));
+        const stopD = initPbCharts(rootD);
+        buttonByText(q(rootD, "[data-pb-toolbar]"), "1M").click();
+        const svgD = q<SVGSVGElement>(rootD, "svg.pb-plot");
+        assert.include(svgD.textContent ?? "", "Target");
+        assert.include(svgD.textContent ?? "", "EPS");
+        const macdGroup = q<SVGGElement>(svgD, '[data-pb-pane] [data-mark="macd"]');
+        assert.strictEqual(macdGroup.querySelectorAll("path").length, 2);
+        assert.isAtLeast(macdGroup.querySelectorAll("rect").length, 1);
+        stopD();
+        rootD.remove();
+      }),
+  );
+
+  it.effect(
+    "renders waterfall frames, preserves numeric year time coordinates, and scopes step-build HUD to revealed bars",
+    () =>
+      Effect.sync(() => {
+        resetDom();
+        const baseWf = [
+          { id: "a", label: "A", y: 20, role: "start" as const },
+          { id: "b", label: "B", y: 10, role: "delta" as const },
+        ];
+        const wfFrames: PlotSpec = {
+          id: "wf-frames",
+          title: "Waterfall frames",
+          interactive: true,
+          data: [],
+          marks: [{ type: "waterfall" }],
+          frames: [
+            { id: "f1", label: "F1", data: baseWf },
+            { id: "f2", label: "F2", data: baseWf.map((d) => ({ ...d, y: d.y * 10 })) },
+          ],
+        };
+        const rootWf = mount(renderPlotFigure(wfFrames));
+        const stopWf = initPbCharts(rootWf);
+        const scrubberWf = q<HTMLInputElement>(rootWf, "input[data-pb-scrubber]");
+        scrubberWf.value = "1";
+        scrubberWf.dispatchEvent(new Event("input", { bubbles: true }));
+        const svgWf = q<SVGSVGElement>(rootWf, "svg.pb-plot");
+        assert.notInclude(svgWf.getAttribute("viewBox") ?? "", "NaN");
+        assert.include(svgWf.textContent ?? "", "300");
+        assert.include(q<HTMLElement>(rootWf, "[data-pb-hud]").textContent ?? "", "300");
+        stopWf();
+        rootWf.remove();
+
+        const yearFrames: PlotSpec = {
+          id: "year-frames",
+          title: "Year frames",
+          interactive: true,
+          xScale: "time",
+          data: [],
+          marks: [{ type: "line" }],
+          frames: [
+            {
+              id: "y1",
+              label: "Base",
+              data: [
+                { id: "a", label: "2025", x: 2025, y: 10 },
+                { id: "b", label: "2026", x: 2026, y: 20 },
+              ],
+            },
+            {
+              id: "y2",
+              label: "Upside",
+              data: [
+                { id: "a", label: "2025", x: 2025, y: 20 },
+                { id: "b", label: "2026", x: 2026, y: 40 },
+              ],
+            },
+          ],
+        };
+        const rootYr = mount(renderPlotFigure(yearFrames));
+        const stopYr = initPbCharts(rootYr);
+        const scrubberYr = q<HTMLInputElement>(rootYr, "input[data-pb-scrubber]");
+        scrubberYr.value = "1";
+        scrubberYr.dispatchEvent(new Event("input", { bubbles: true }));
+        const hudYr = q<HTMLElement>(rootYr, "[data-pb-hud]").textContent ?? "";
+        assert.include(hudYr, "2026-01-01");
+        assert.notInclude(hudYr, "1970");
+        stopYr();
+        rootYr.remove();
+
+        const stepWf: PlotSpec = {
+          id: "step-hud-scope",
+          title: "Bridge steps",
+          interactive: true,
+          data: [
+            { id: "a", label: "Base", y: 142, role: "start" },
+            { id: "b", label: "Growth", y: 32, role: "delta" },
+            { id: "c", label: "FY26", y: 174, role: "total" },
+          ],
+          marks: [{ type: "waterfall" }],
+          steps: [{ datumCount: 1 }, { datumCount: 2 }, {}],
+        };
+        const rootStep = mount(deckHtml([renderPlotFigure(stepWf)]));
+        const stopStepCharts = initPbCharts(rootStep);
+        const stopStepDeck = initPbDecks(rootStep);
+        const hudStep = () => q<HTMLElement>(rootStep, "[data-pb-hud]").textContent ?? "";
+        assert.include(hudStep(), "Base");
+        assert.notInclude(hudStep(), "FY26");
+        dispatchKey(window, "ArrowRight");
+        assert.include(hudStep(), "Growth");
+        assert.notInclude(hudStep(), "FY26");
+        dispatchKey(window, "ArrowRight");
+        assert.include(hudStep(), "FY26");
+        stopStepDeck();
+        stopStepCharts();
+        rootStep.remove();
+      }),
+  );
 });

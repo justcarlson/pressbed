@@ -18,7 +18,12 @@ import {
   renderFinancePlot,
   validColor,
 } from "./finance-marks.ts";
-import { NUMBER_FORMAT_KINDS, formatFinanceValue, formatTimeFull } from "./finance-format.ts";
+import {
+  NUMBER_FORMAT_KINDS,
+  formatFinanceValue,
+  formatTimeFull,
+  type NumberFormatConfig,
+} from "./finance-format.ts";
 import { parseTimeValue } from "./finance-math.ts";
 
 import { htmlEscape } from "../py.ts";
@@ -480,10 +485,79 @@ const tableMarkup = (spec: PlotSpec) => {
   const numeric = (k: Column) =>
     k === "y" ||
     spec.data.every((d) => (k !== "x" && d[k] === undefined) || typeof d[k] === "number");
+  const primaryValueColumns = new Set<Column>([
+    "y",
+    "y2",
+    "open",
+    "high",
+    "low",
+    "close",
+    "target",
+    "ranges",
+    "p5",
+    "p10",
+    "p25",
+    "p50",
+    "p75",
+    "p90",
+    "p95",
+    "min",
+    "q1",
+    "median",
+    "q3",
+    "max",
+    "outliers",
+  ]);
+  const leftSeries = new Set(
+    spec.marks.filter((m) => m.axis !== "right" && m.series !== undefined).map((m) => m.series!),
+  );
+  const rightSeries = new Set(
+    spec.marks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
+  );
+  const allRight = spec.marks.length > 0 && spec.marks.every((m) => m.axis === "right");
+  const fractionalDigits = (n: number) => {
+    const text = String(n);
+    if (text.includes("e") || text.includes("E")) return undefined;
+    const dot = text.indexOf(".");
+    return dot >= 0 ? text.length - dot - 1 : 0;
+  };
+  const exactFormat = (n: number, cfg: NumberFormatConfig | undefined) => {
+    if (!cfg) return String(n);
+    const exact: NumberFormatConfig =
+      cfg.kind === "compact"
+        ? { ...cfg, kind: cfg.currencyCode !== undefined ? "currency" : "number", compact: false }
+        : { ...cfg, compact: false };
+    if (exact.decimals !== undefined) return formatFinanceValue(n, exact);
+    const isPct = exact.kind === "percent" || exact.kind === "percentChange";
+    const scaled = isPct && exact.scale === "ratio" ? Number((n * 100).toPrecision(12)) : n;
+    const digits = fractionalDigits(scaled);
+    if (digits === undefined) return formatFinanceValue(n, exact);
+    const minDecimals =
+      exact.kind === "currency" || exact.kind === "percentChange"
+        ? 2
+        : exact.kind === "multiple"
+          ? 1
+          : 0;
+    return formatFinanceValue(n, { ...exact, decimals: Math.max(minDecimals, digits) });
+  };
   const cell = (d: PlotDatum, k: Column) => {
     const value = d[k];
-    const format = k === "x" ? spec.xFormat : spec.format;
-    const number = (n: number) => (format ? formatFinanceValue(n, format) : String(n));
+    const isRightRow =
+      allRight ||
+      (d.series !== undefined && rightSeries.has(d.series) && !leftSeries.has(d.series));
+    const format: NumberFormatConfig | undefined =
+      k === "x"
+        ? spec.xFormat
+        : k === "change"
+          ? { kind: "percentChange" }
+          : k === "volume"
+            ? { kind: "number" }
+            : primaryValueColumns.has(k)
+              ? isRightRow && spec.yRight?.format
+                ? spec.yRight.format
+                : spec.format
+              : undefined;
+    const number = (n: number) => exactFormat(n, format);
     const content =
       typeof value === "number"
         ? number(value)
@@ -1301,32 +1375,56 @@ const renderPlotPoster = (
 
 const hudMarkup = (spec: PlotSpec) => {
   const timed = spec.xScale === "time" || spec.xScale === "tradingTime";
+  const initialCount = spec.steps?.[0]?.datumCount;
+  const pool =
+    initialCount !== undefined ? spec.data.slice(0, Math.max(0, initialCount)) : spec.data;
   const last = timed
-    ? spec.data.reduce<PlotDatum | undefined>(
+    ? pool.reduce<PlotDatum | undefined>(
         (latest, d) =>
           !latest || (parseTimeValue(d.x ?? "") ?? 0) >= (parseTimeValue(latest.x ?? "") ?? 0)
             ? d
             : latest,
         undefined,
       )
-    : spec.data.at(-1);
+    : pool.at(-1);
   if (!last) return "<div data-pb-hud></div>";
+  const leftSeries = new Set(
+    spec.marks.filter((m) => m.axis !== "right" && m.series !== undefined).map((m) => m.series!),
+  );
+  const rightSeries = new Set(
+    spec.marks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
+  );
+  const allRight = spec.marks.length > 0 && spec.marks.every((m) => m.axis === "right");
+  const isRightRow =
+    allRight ||
+    (last.series !== undefined && rightSeries.has(last.series) && !leftSeries.has(last.series));
+  const valueFormat = isRightRow && spec.yRight?.format ? spec.yRight.format : spec.format;
   const ts = timed ? parseTimeValue(last.x ?? "") : undefined;
   const name = ts === undefined ? last.label : formatTimeFull(ts, ts % 86400000 !== 0);
   const item = (key: string, value: string) =>
     `<span data-pb-hud-item><span>${htmlEscape(key)}</span><strong>${htmlEscape(value)}</strong></span>`;
-  const values = (["open", "high", "low", "close", "volume"] as const).flatMap((k) => {
-    const v = last[k];
-    if (v === undefined) return [];
-    return [
+  const hasCandles = spec.marks.some(
+    (m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi",
+  );
+  const values = hasCandles
+    ? (["open", "high", "low", "close", "volume"] as const).flatMap((k) => {
+        const v = last[k];
+        if (v === undefined) return [];
+        return [
+          item(
+            k === "volume" ? "Volume" : k.charAt(0).toUpperCase(),
+            formatFinanceValue(v, k === "volume" ? { kind: "compact" } : valueFormat),
+          ),
+        ];
+      })
+    : [];
+  if (!hasCandles || last.close === undefined)
+    values.unshift(
       item(
-        k === "volume" ? "Volume" : k.charAt(0).toUpperCase(),
-        formatFinanceValue(v, k === "volume" ? { kind: "compact" } : spec.format),
+        (isRightRow ? spec.yRight?.label : spec.yLabel) ?? "Value",
+        formatFinanceValue(last.y, valueFormat),
       ),
-    ];
-  });
-  if (last.close === undefined)
-    values.unshift(item(spec.yLabel ?? "Value", formatFinanceValue(last.y, spec.format)));
+    );
   return `<div data-pb-hud>${item(last.series ?? "", name)}${values.join("")}</div>`;
 };
 

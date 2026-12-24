@@ -1,6 +1,6 @@
 /* oxlint-disable executor/no-json-parse,executor/no-try-catch-or-throw -- browser-only runtime parsing inline data-viz-data JSON */
 import type { PlotDatum, PlotSpec, PlotMark } from "./plot-adapter.ts";
-import { createExploreController, observeStageLifecycle, probeFigureTheme } from "./pb-viz.ts";
+import { createExploreController, observeStageLifecycle } from "./pb-viz.ts";
 import {
   computeBollinger,
   computeDrawdown,
@@ -302,7 +302,8 @@ type Point = {
   x: number;
   y: number;
   layer: string;
-  right: boolean;
+  marks: PlotMark[];
+  seriesIndex: number;
   step: number;
   prev?: number | undefined;
   span?: WaterfallSpan | undefined;
@@ -313,7 +314,13 @@ const lines = /^(line|sparkline|area|step)$/u;
 const candles = /^(candlestick|ohlc|heikinAshi)$/u;
 const financialBar = /^(waterfall|variance|bullet)X?$/u;
 const reference = /^(rule|band)[XY]$/u;
+const derived = /^(sma|ema|vwap|bollinger|volume|drawdown|rsi|macd)$/u;
 const matches = (m: PlotMark, d: PlotDatum) => m.series === undefined || m.series === d.series;
+const isRight = (m?: PlotMark) => m?.axis === "right";
+const layerName = (spec: PlotSpec, m: PlotMark, pane: number, index: number) =>
+  (pane < 0 ? "mark-" + spec.marks.indexOf(m) : "pane-" + pane) +
+  "-" +
+  (m.series !== undefined || m.type === "event" ? 0 : index);
 const markStep = (spec: PlotSpec, m: PlotMark, pane = -1) =>
   m.step ??
   (spec.steps?.findIndex((s) =>
@@ -330,7 +337,17 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
   }
   const steps = spec.steps ?? [];
   const staged = steps.some((s) => s.datumCount !== undefined);
+  // Poster layer numbers follow the first occurrence of each series, before sorting.
+  const series = new Map<PlotDatum["series"], Pick<Point, "marks" | "seriesIndex">>();
+  const direct = spec.marks.filter(
+    (m) => !reference.test(m.type) && !derived.test(m.type) && m.type !== "event",
+  );
   const data = rows.map((d, index): Point => {
+    let group = series.get(d.series);
+    if (!group) {
+      group = { marks: direct.filter((m) => matches(m, d)), seriesIndex: series.size };
+      series.set(d.series, group);
+    }
     const hit = hits.get(index) ?? hits.get(d.id);
     const get = (name: string) => hit?.getAttribute(name);
     const at = (axis: string, size: string) =>
@@ -344,7 +361,7 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
     return {
       d,
       index,
-      right: spec.marks.some((m) => m.axis === "right" && !reference.test(m.type) && matches(m, d)),
+      ...group,
       step: staged
         ? steps.findIndex((s, i) => i === steps.length - 1 || index < (s.datumCount ?? 0)) + 1
         : 0,
@@ -356,13 +373,16 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
       layer: hit?.closest<SVGElement>("[data-pb-layer]")?.dataset.pbLayer ?? d.series ?? "",
     };
   });
-  return timed(spec) ? data.sort((a, b) => a.ts! - b.ts!) : data;
+  return data.every((p) => typeof p.key === "number")
+    ? data.sort((a, b) => Number(a.key) - Number(b.key))
+    : data;
 };
 
-const groupSeries = (points: Point[]) =>
-  [...new Set(points.map((p) => p.d.series))].map((name) =>
-    points.filter((p) => p.d.series === name),
-  );
+const groupSeries = (points: Point[]) => {
+  const groups: Point[][] = [];
+  for (const p of points) (groups[p.seriesIndex] ??= []).push(p);
+  return groups.filter(Boolean);
+};
 
 type Indicator = {
   label: string;
@@ -373,13 +393,15 @@ type Indicator = {
 };
 // Prepare each full series once, before slicing the visible window. Source indices
 // stay stable across sorting, indicator warm-up, timeframe changes and deck steps.
-const indicators = (spec: PlotSpec, points: Point[], normalize: PlotSpec["normalize"]) => {
+const indicators = (spec: PlotSpec, points: Point[]) => {
+  const { normalize } = spec;
   const result: Indicator[] = [];
   const panes: PlotMark[] = [...(spec.subPanes ?? [])];
   if (spec.marks.some((m) => m.showVolume) && !panes.some((m) => m.type === "volume"))
     panes.push({ type: "volume" });
   for (const group of groupSeries(points)) {
-    const base = group.map(({ d }) => d.close ?? d.y).find((v) => Number.isFinite(v) && v !== 0);
+    const raw = group.map((p) => price(p.d));
+    const base = raw.find((v) => Number.isFinite(v) && v !== 0);
     const spans = spec.marks.some((m) => m.type.startsWith("waterfall") && matches(m, group[0]!.d))
       ? computeWaterfallSpans(group.map((p) => p.d))
       : undefined;
@@ -445,12 +467,12 @@ const indicators = (spec: PlotSpec, points: Point[], normalize: PlotSpec["normal
       if (type === "volume")
         add(
           "Vol",
-          group.map(({ d }) => d.volume ?? d.y),
+          group.map(({ d, index }) => d.volume ?? spec.data[index]!.y),
         );
-      if (type === "drawdown") add("DD", computeDrawdown(values));
-      if (type === "rsi") add("RSI", computeRsi(values, period));
+      if (type === "drawdown") add("DD", computeDrawdown(raw));
+      if (type === "rsi") add("RSI", computeRsi(raw, period));
       if (type === "macd") {
-        const macd = computeMacd(values, fast, slow, mark.signal);
+        const macd = computeMacd(raw, fast, slow, mark.signal);
         add(
           "MACD",
           macd.map((point) => point.macd),
@@ -462,16 +484,20 @@ const indicators = (spec: PlotSpec, points: Point[], normalize: PlotSpec["normal
   return result;
 };
 
+type AxisFormat = (right: boolean) => NumberFormatConfig | undefined;
 const readout = (
   hud: HTMLElement,
   p: Point,
   visible: Point[],
   spec: PlotSpec,
   extras: Indicator[],
-  leftFormat: NumberFormatConfig | undefined,
+  axisFormat: AxisFormat,
+  shown: (mark: PlotMark, point: Point, pane?: number) => boolean,
 ) => {
   const { d, ts } = p;
-  const config = p.right ? spec.yRight?.format : leftFormat;
+  const marks = p.marks.filter((m) => shown(m, p));
+  const candle = marks.find((m) => candles.test(m.type));
+  const config = axisFormat(isRight(candle ?? marks[0]));
   const atKey = visible.filter((point) => point.key === p.key);
   const show = (n: number | undefined | null) => format(n ?? NaN, config);
   const items: HTMLElement[] = [];
@@ -483,19 +509,10 @@ const readout = (
   };
   const date = ts !== undefined ? formatTimeFull(ts, ts % 86400000 !== 0) : d.label;
   add("", date);
-  const primaryOscillator = spec.marks.some(
-    (mark) => mark.type === "drawdown" || mark.type === "rsi" || mark.type === "macd",
-  );
   if (p.span) {
     add("Delta", formatFinanceDelta(d.y, config), d.y);
     add("Cum", show(p.span.end));
-  } else if (primaryOscillator && !spec.marks.some((mark) => candles.test(mark.type))) {
-    // Primary oscillator mark already reports its computed series via extras below.
-  } else if (
-    d.open !== undefined &&
-    d.close !== undefined &&
-    spec.marks.some((mark) => candles.test(mark.type))
-  ) {
+  } else if (d.open !== undefined && d.close !== undefined && candle) {
     const prev = p.prev ?? d.open;
     const delta = d.close - prev;
     add("O", show(d.open));
@@ -510,7 +527,8 @@ const readout = (
           : " (" + format((delta / abs(prev)) * 100, percent) + ")"),
       delta,
     );
-    if (d.volume !== undefined) add("Vol", format(d.volume, { kind: "compact" }));
+    if (d.volume !== undefined && !extras.some((a) => a.label === "Vol" && matches(a.mark, d)))
+      add("Vol", format(d.volume, { kind: "compact" }));
   } else if (d.p50 !== undefined) {
     for (const key of ["p10", "p50", "p90"] as const) add(key, show(d[key]));
   } else if (d.median !== undefined) {
@@ -525,30 +543,34 @@ const readout = (
     add("Weight", format(d.size ?? abs(d.y)));
     add("Change", format(d.change ?? d.y, percent), d.change ?? d.y);
   } else {
-    for (const point of atKey) {
-      add(
-        point.d.series ?? (point.right ? spec.yRight?.label : spec.yLabel) ?? "Value",
-        format(point.value, point.right ? spec.yRight?.format : leftFormat),
-      );
-    }
+    for (const point of atKey)
+      for (const right of new Set(point.marks.filter((m) => shown(m, point)).map(isRight)))
+        add(
+          point.d.series ?? (right ? spec.yRight?.label : spec.yLabel) ?? "Value",
+          format(point.value, axisFormat(right)),
+        );
   }
+  const volumes = new Set<Point>();
   for (const { label, values, pane, mark } of extras) {
-    if (label === "Vol") continue;
     for (const point of atKey) {
-      if (!matches(mark, point.d)) continue;
+      if (!matches(mark, point.d) || !shown(mark, point, pane)) continue;
+      if (label === "Vol") {
+        if (volumes.has(point)) continue;
+        volumes.add(point);
+      }
       const name =
         !mark.series && atKey.length > 1 && point.d.series ? point.d.series + " " + label : label;
       add(
         name,
         format(
           values[point.index] ?? NaN,
-          label === "DD"
-            ? percent
-            : pane >= 0 || label === "RSI"
-              ? undefined
-              : mark.axis === "right"
-                ? spec.yRight?.format
-                : leftFormat,
+          label === "Vol"
+            ? { kind: "compact" }
+            : label === "DD"
+              ? percent
+              : pane >= 0 || label === "RSI"
+                ? undefined
+                : axisFormat(isRight(mark)),
         ),
       );
     }
@@ -573,19 +595,20 @@ const renderInteractiveView = (
   svg: SVGSVGElement,
   spec: PlotSpec,
   points: Point[],
-  series: Point[][],
+  keys: Point["key"][],
   box: Box,
   extras: Indicator[],
   log: boolean,
-  config?: NumberFormatConfig,
+  axisFormat: AxisFormat,
 ) => {
   const { left, right, top, bottom, height } = box;
-  const keys = [...new Set(points.map((p) => p.key))];
+  const series = groupSeries(points);
   const slots = new Map(keys.map((key, i) => [key, i]));
   const { marks, yRight } = spec;
+  const normalized = spec.normalize !== "none";
   const flipped = marks.some((m) => financialBar.test(m.type) && m.type.endsWith("X"));
   const bars = marks.filter((m) => financialBar.test(m.type) || m.type === "bar");
-  const dual = yRight || marks.some((m) => m.axis === "right");
+  const dual = yRight || marks.some(isRight);
   const span = flipped ? bottom - top : right - left;
   const width = span / max(1, keys.length);
   const gap =
@@ -659,36 +682,37 @@ const renderInteractiveView = (
   };
   const direction = (n: number) => (n < 0 ? "var(--viz-down)" : "var(--viz-up)");
   const axis = (secondary: boolean) => {
-    const logarithmic = secondary ? yRight?.scale === "log" : log;
+    const logarithmic = secondary ? !normalized && yRight?.scale === "log" : log;
     const scale = (v: number) => (logarithmic ? Math.log(v) : v);
     const domain: number[] = [];
     for (const p of points) {
       const { d, index, value, span } = p;
-      if (p.right === secondary) {
+      if (p.marks.some((m) => isRight(m) === secondary)) {
         domain.push(span?.start ?? d.low ?? value, span?.end ?? d.high ?? value);
         if (!span && d.target !== undefined) domain.push(d.target, ...(d.ranges ?? []));
       }
       for (const a of overlays)
-        if ((a.mark.axis === "right") === secondary) {
+        if (isRight(a.mark) === secondary) {
           const v = a.values[index];
           const macd = a.macd[index];
           if (typeof v === "number") domain.push(v);
           if (macd) domain.push(0, macd.signal ?? 0, macd.histogram ?? 0);
         }
     }
-    if (spec.frames && !bars.length && !dual && !spec.normalize && config !== percent) {
+    if (spec.frames && !bars.length && !dual && !normalized) {
       for (const f of spec.frames) for (const d of f.data) domain.push(price(d));
     }
-    if (bars.some((m) => (m.axis === "right") === secondary)) domain.push(0);
+    if (bars.some((m) => isRight(m) === secondary)) domain.push(0);
+    const limits = secondary ? yRight?.domain : spec.yDomain;
     const numbers = domain.filter((n) => !logarithmic || n > 0).map(scale);
     const [low, high] =
-      secondary && yRight?.domain
-        ? (yRight.domain.map(scale) as [number, number])
+      !normalized && limits && (!logarithmic || limits[0] > 0)
+        ? [scale(limits[0]), scale(limits[1])]
         : numbers.length
           ? [min(...numbers), max(...numbers)]
           : [0, 1];
     const ticks = draw(svg, "g", { "data-pb-axis": secondary ? "right" : "left" });
-    const fmt = secondary ? yRight?.format : config;
+    const fmt = axisFormat(secondary);
     if (secondary && yRight?.label) text(ticks, right + 6, top - 10, yRight.label, "start");
     for (let i = 0; i <= 4; i++) {
       const cy = top + ((bottom - top) * i) / 4;
@@ -730,7 +754,7 @@ const renderInteractiveView = (
   }
   for (const p of points) {
     const position = x(p.key);
-    const value = (p.right ? yRightScale : yLeft)(p.span?.end ?? p.value);
+    const value = (isRight(p.marks[0]) ? yRightScale : yLeft)(p.span?.end ?? p.value);
     p.x = flipped ? value : position;
     p.y = flipped ? position : value;
   }
@@ -739,27 +763,55 @@ const renderInteractiveView = (
     data: Point[],
     value: (p: Point) => number | null | undefined,
     color: string,
-    area = false,
+    mark: PlotMark,
     dashed = false,
   ) => {
+    const area = mark.type === "area";
     let d = "";
+    let step = 0;
+    let start = 0;
+    let previous: Point | undefined;
+    let last = "";
+    const finish = () => {
+      if (!d) return;
+      if (area) d += "L" + previous!.x + "," + bottom + "H" + start + "Z";
+      draw(parent, "path", {
+        d,
+        "data-pb-step": step || undefined,
+        fill: area ? color : "none",
+        "fill-opacity": 0.18,
+        stroke: color,
+        "stroke-width": 2,
+        "stroke-dasharray": dashed && "6 3",
+      });
+    };
     for (const p of data) {
       const n = value(p);
-      if (Number.isFinite(n)) d += (d ? "L" : "M") + p.x + "," + n;
+      if (!Number.isFinite(n)) continue;
+      // Share the boundary vertex, but reveal an edge only once both ends are visible.
+      const next = max(p.step, previous?.step ?? 0);
+      if (!previous || step !== next) {
+        finish();
+        step = next;
+        start = previous?.x ?? p.x;
+        d = last;
+      }
+      const xy = p.x + "," + n;
+      d += !d
+        ? "M" + xy
+        : mark.type !== "step"
+          ? "L" + xy
+          : mark.curve === "step-before"
+            ? "V" + n + "H" + p.x
+            : "H" + p.x + "V" + n;
+      previous = p;
+      last = "M" + xy;
     }
-    if (area && d) d += "L" + data.at(-1)!.x + "," + bottom + "H" + data[0]!.x + "Z";
-    draw(parent, "path", {
-      d,
-      fill: area ? color : "none",
-      "fill-opacity": 0.18,
-      stroke: color,
-      "stroke-width": 2,
-      "stroke-dasharray": dashed && "6 3",
-    });
+    finish();
   };
   let colorIndex = 0;
   const layer = (mark: PlotMark, index = 0, parent: SVGElement = svg, pane = -1) => {
-    const name = (pane < 0 ? "mark-" + marks.indexOf(mark) : "pane-" + pane) + "-" + index;
+    const name = layerName(spec, mark, pane, index);
     const color = "var(--viz-" + ((colorIndex++ % 8) + 1) + ")";
     const group = draw(parent, "g", {
       "data-pb-layer": name,
@@ -801,24 +853,27 @@ const renderInteractiveView = (
   };
   for (const m of marks) {
     const { type } = m;
-    const y = m.axis === "right" ? yRightScale : yLeft;
+    const y = isRight(m) ? yRightScale : yLeft;
     if (reference.test(type)) {
       drawReference(m, y);
       continue;
     }
-    if (extras.some((a) => a.mark === m)) continue;
-    for (const [i, data] of series.entries()) {
+    if (derived.test(type)) continue;
+    const flagged =
+      type === "event" && spec.data.some((d) => matches(m, d) && (d.badge || d.eventKind));
+    for (const data of series) {
       if (!matches(m, data[0]!.d)) continue;
-      const { group, color } = layer(m, m.series ? 0 : i);
-      if (lines.test(type)) path(group, data, (p) => p.y, color, type === "area");
+      const { group, color } = layer(m, data[0]!.seriesIndex);
+      if (lines.test(type)) path(group, data, (p) => y(p.value), color, m);
       for (const [j, p] of data.entries()) {
-        const { d, x: cx, y: cy, span } = p;
+        const { d, x: cx, span } = p;
+        const cy = y(p.value);
         const id = { "data-viz-id": d.id, "data-pb-step": p.step || undefined };
         if (type === "dot" || type === "scatter")
           draw(group, "circle", { ...id, cx, cy, r: m.radius ?? 4 });
-        if (type === "event" && (d.badge || d.eventKind)) {
+        if (type === "event" && (!flagged || d.badge || d.eventKind)) {
           const g = draw(group, "g", id);
-          const label = d.badge || d.eventKind!;
+          const label = d.badge || d.eventKind || d.label;
           const half = label.length * 4 + 7;
           const center = clamp(cx, right - half, left + half);
           attr(
@@ -876,7 +931,7 @@ const renderInteractiveView = (
             );
           } else block(end, half, signed ? direction(d.y) : color);
           if (type !== "bar" && spec.directLabels !== false) {
-            const fmt = m.axis === "right" ? yRight?.format : config;
+            const fmt = axisFormat(isRight(m));
             const label =
               d.valueLabel ?? (signed ? formatFinanceDelta(d.y, fmt) : format(p.value, fmt));
             text(
@@ -908,7 +963,11 @@ const renderInteractiveView = (
   for (const { mark, pane, values, macd, label } of extras) {
     const sub = pane >= 0;
     const parent = sub
-      ? draw(svg, "g", { "data-pb-pane": mark.type, "data-pb-pane-index": pane })
+      ? draw(svg, "g", {
+          "data-pb-pane": mark.type,
+          "data-pb-pane-index": pane,
+          "data-pb-step": markStep(spec, mark, pane) || undefined,
+        })
       : svg;
     const domain = points.flatMap(({ index }) => [
       values[index] ?? 0,
@@ -921,30 +980,34 @@ const renderInteractiveView = (
     const edge = bottom + (pane + 1) * h;
     const y = sub
       ? (v: number) => edge - ((v - floor) / (ceiling - floor || 1)) * (h - 14)
-      : mark.axis === "right"
+      : isRight(mark)
         ? yRightScale
         : yLeft;
     if (sub) text(parent, left - 6, edge - h / 2, label, "end");
-    for (const [i, data] of series.entries()) {
+    for (const data of series) {
       if (!matches(mark, data[0]!.d)) continue;
-      const { group, color } = layer(mark, mark.series ? 0 : i, parent, pane);
+      const { group, color } = layer(mark, data[0]!.seriesIndex, parent, pane);
       const volume = label === "Vol";
       if (volume || macd.length)
-        for (const { index, x } of data) {
+        for (const { index, x, step } of data) {
           const v = volume ? values[index] : macd[index]?.histogram;
           if (typeof v === "number")
-            rect(
-              group,
-              x - width * 0.3,
-              y(0),
-              x + width * 0.3,
-              y(v),
-              volume ? color : direction(v),
+            attr(
+              rect(
+                group,
+                x - width * 0.3,
+                y(0),
+                x + width * 0.3,
+                y(v),
+                volume ? color : direction(v),
+              ),
+              "data-pb-step",
+              step || undefined,
             );
         }
-      if (!volume) path(group, data, (p) => y(values[p.index] ?? NaN), color);
+      if (!volume) path(group, data, (p) => y(values[p.index] ?? NaN), color, mark);
       if (macd.length)
-        path(group, data, (p) => y(macd[p.index]?.signal ?? NaN), "var(--viz-2)", false, true);
+        path(group, data, (p) => y(macd[p.index]?.signal ?? NaN), "var(--viz-2)", mark, true);
     }
   }
 };
@@ -1083,6 +1146,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   const dot = draw(overlay, "circle", {
     "data-pb-focus-dot": "",
     r: 4,
+    fill: "var(--primary)",
     stroke: "var(--background)",
   });
   const brush = draw(overlay, "rect", {
@@ -1092,29 +1156,21 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     y: top,
     height: height - 28 - top,
   });
-  let reduced = false;
-  const theme = () => {
-    const tokens = probeFigureTheme(figure);
-    reduced = tokens.reducedMotion;
-    attr(dot, "fill", tokens.primary);
-  };
-  theme();
-  const observer = new MutationObserver(theme);
-  observer.observe(document.documentElement, {
-    attributes: true,
-  });
+  let reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const time = timed(spec);
   let rows = spec.data;
   let normalize = spec.normalize ?? "none";
   const prepare = () => {
+    const view = { ...spec, data: rows, normalize };
     const data = pointsFor(spec, rows, rows === spec.data ? poster : undefined);
-    const extras = indicators(spec, data, normalize);
-    const keys = [...new Set(data.map((p) => p.key))].sort((a, b) => Number(a) - Number(b));
-    return { data, extras, keys };
+    const extras = indicators(view, data);
+    // Inherit the sorted numeric/time order, or the original category order.
+    const keys = [...new Set(data.map((p) => p.key))];
+    return { view, data, extras, keys };
   };
-  let { data, extras, keys } = prepare();
+  let { view, data, extras, keys } = prepare();
   const refresh = () => {
-    ({ data, extras, keys } = prepare());
+    ({ view, data, extras, keys } = prepare());
   };
   let start = 0;
   let end = keys.length - 1;
@@ -1122,10 +1178,20 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   let points = data;
   let currentStep = Infinity;
   let visible = data;
+  let ordered: Point[] = [];
   let current: Point | undefined;
   let pinned: string | undefined;
-  let config: NumberFormatConfig | undefined;
+  const axisFormat: AxisFormat = (right) =>
+    normalize === "percentChange"
+      ? percent
+      : normalize === "base100"
+        ? { kind: "number", decimals: 1 }
+        : right
+          ? spec.yRight?.format
+          : (spec.format ?? (rows[0]?.open !== undefined ? { kind: "currency" } : undefined));
   const hidden = new Set<string>();
+  const shown = (m: PlotMark, p: Point, pane = -1) =>
+    markStep(spec, m, pane) <= currentStep && !hidden.has(layerName(spec, m, pane, p.seriesIndex));
   const group = state.pbSyncGroup ?? spec.syncGroup ?? options.syncGroup;
   const handlers = groups.get(group ?? "") ?? new Set<SyncHandler>();
   const selection = (p: Point) => p.d.series ?? p.d.id;
@@ -1155,14 +1221,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
         set(horizontal, { y1: p.y, y2: p.y });
         set(dot, { cx: p.x, cy: p.y });
       }
-      readout(
-        hud,
-        p,
-        visible,
-        spec,
-        extras.filter((a) => markStep(spec, a.mark, a.pane) <= currentStep),
-        config,
-      );
+      readout(hud, p, visible, spec, extras, axisFormat, shown);
     } else hud.replaceChildren();
     for (const el of all<SVGElement>(svg, "[data-viz-id]")) {
       const selected = hooks(el).vizId === point?.d.id;
@@ -1221,13 +1280,8 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     scale.textContent = log ? "Linear" : "Log";
     pressed(rebase, normalize === "percentChange");
     rebase.textContent = normalize === "percentChange" ? "Value" : "% Change";
-    config =
-      normalize === "percentChange"
-        ? percent
-        : normalize === "base100"
-          ? undefined
-          : (spec.format ?? (rows[0]?.open !== undefined ? { kind: "currency" } : undefined));
-    const subset = new Set(keys.slice(start, end + 1));
+    const windowKeys = keys.slice(start, end + 1);
+    const subset = new Set(windowKeys);
     points = data.filter((p) => subset.has(p.key)).map((p) => ({ ...p }));
     const full =
       !start &&
@@ -1249,7 +1303,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
           candles.test(m.type) || financialBar.test(m.type) || /^(bar|dot|scatter)$/u.test(m.type),
       )
     ) {
-      renderInteractiveView(svg, spec, points, groupSeries(points), box, extras, log, config);
+      renderInteractiveView(svg, view, points, windowKeys, box, extras, log, axisFormat);
     } else {
       // Keep specialized poster shapes and their labels together when brushing.
       restore();
@@ -1431,6 +1485,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
       });
       hooks(btn).pbLegendBtn = "";
       hooks(btn).pbLayer = name;
+      attr(btn, "data-pb-step", hooks(span).pbStep);
       pressed(btn, true);
       btn.append(...span.childNodes);
       span.replaceWith(btn);
@@ -1457,13 +1512,10 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     currentStep = step;
     visible = points.filter(
       (p) =>
-        !hidden.has(p.layer) &&
         p.step <= step &&
-        (step === Infinity ||
-          spec.marks.some(
-            (m) => !reference.test(m.type) && matches(m, p.d) && markStep(spec, m) <= step,
-          )),
+        spec.marks.some((m) => !reference.test(m.type) && matches(m, p.d) && shown(m, p)),
     );
+    ordered = groupSeries(visible).flat();
     focus(undefined, false);
   });
   on<CustomEvent>(figure, "pb:step", (e) => figure.setStep?.(Number(e.detail?.step ?? e.detail)));
@@ -1504,7 +1556,6 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     onReducedMotionChange: (value) => {
       reduced = value;
     },
-    onColorSchemeChange: theme,
     onPrintChange: (printing) => {
       if (printing && !saved) {
         player?.pause();
@@ -1521,14 +1572,14 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     },
     onKey: (key, e) => {
       if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) {
-        const i = current ? visible.indexOf(current) : key === "ArrowRight" ? -1 : visible.length;
+        const i = current ? ordered.indexOf(current) : key === "ArrowRight" ? -1 : ordered.length;
         const n =
           key === "Home"
             ? 0
             : key === "End"
-              ? visible.length - 1
+              ? ordered.length - 1
               : i + (key === "ArrowRight" ? 1 : -1);
-        focus(visible[clamp(n, visible.length - 1)]);
+        focus(ordered[clamp(n, ordered.length - 1)]);
         life.announce(
           all(hud, "[data-pb-hud-item]")
             .map((node) => node.textContent?.trim().replace(/^C /u, "Close "))
@@ -1547,7 +1598,6 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   }
   return () => {
     stop();
-    observer.disconnect();
     life.destroy();
     explore.destroy();
     player?.destroy();

@@ -925,4 +925,193 @@ describe("pb-chart deck runtime", () => {
         rootStep.remove();
       }),
   );
+
+  it.effect(
+    "sorts numeric X series for indicators/Log redraw, keeps drawdown raw when rebased, separates right-axis overlays and rebased ratio axes, preserves label-only events/yDomain on zoom, and keeps step splits/volume gating on redraw",
+    () =>
+      Effect.sync(() => {
+        resetDom();
+
+        const unsortedNumeric: PlotSpec = {
+          id: "unsorted-num",
+          title: "Numeric X",
+          interactive: true,
+          xScale: "linear",
+          data: [
+            { id: "x2", label: "X2", x: 2, y: 20 },
+            { id: "x1", label: "X1", x: 1, y: 10 },
+            { id: "x3", label: "X3", x: 3, y: 30 },
+          ],
+          marks: [{ type: "line" }, { type: "sma", period: 2 }],
+        };
+        const rootNum = mount(renderPlotFigure(unsortedNumeric));
+        const stopNum = initPbCharts(rootNum);
+        assert.include(q<HTMLElement>(rootNum, "[data-pb-hud]").textContent ?? "", "SMA 25");
+        buttonByText(q(rootNum, "[data-pb-toolbar]"), "Log").click();
+        const logPath =
+          q<SVGPathElement>(rootNum, '[data-mark="line"] path').getAttribute("d") ?? "";
+        assert.notInclude(logPath, "L-");
+        stopNum();
+        rootNum.remove();
+
+        const rebasedDd: PlotSpec = {
+          id: "rebased-dd",
+          title: "Rebased drawdown",
+          interactive: true,
+          xScale: "time",
+          normalize: "percentChange",
+          data: [
+            { id: "d0", label: "M0", x: "2026-01-01", y: 100 },
+            { id: "d1", label: "M1", x: "2026-02-01", y: 110 },
+            { id: "d2", label: "M2", x: "2026-03-01", y: 120 },
+            { id: "d3", label: "M3", x: "2026-04-01", y: 108 },
+          ],
+          marks: [{ type: "line" }],
+          subPanes: [{ type: "drawdown" }],
+        };
+        const rootDd = mount(renderPlotFigure(rebasedDd));
+        const stopDd = initPbCharts(rootDd);
+        const ddHud = q<HTMLElement>(rootDd, "[data-pb-hud]").textContent ?? "";
+        assert.include(ddHud, "−10.00%");
+        assert.notInclude(ddHud, "−60.00%");
+        stopDd();
+        rootDd.remove();
+
+        const rightSmaSpec: PlotSpec = {
+          id: "right-sma",
+          title: "Right SMA overlay",
+          interactive: true,
+          xScale: "time",
+          format: { kind: "currency" },
+          yRight: { label: "SMA", format: { kind: "number" } },
+          data: [10, 20, 30, 40].map((y, i) => ({
+            id: `rs${i}`,
+            label: `M${i}`,
+            x: `2026-0${i + 1}-01`,
+            y,
+          })),
+          marks: [{ type: "line" }, { type: "sma", period: 2, axis: "right" }],
+        };
+        const rootRs = mount(renderPlotFigure(rightSmaSpec));
+        const stopRs = initPbCharts(rootRs);
+        buttonByText(q(rootRs, "[data-pb-toolbar]"), "1M").click();
+        const leftTicks = qAll(rootRs, '[data-pb-axis="left"] text')
+          .map((el) => el.textContent ?? "")
+          .join(" ");
+        assert.include(leftTicks, "$40.00");
+        assert.notInclude(leftTicks, "$1.00");
+        stopRs();
+        rootRs.remove();
+
+        const ratioDual: PlotSpec = {
+          id: "ratio-dual",
+          title: "Ratio dual rebase",
+          interactive: true,
+          xScale: "time",
+          format: { kind: "currency" },
+          yRight: { label: "Yield", format: { kind: "percent", scale: "ratio" } },
+          data: [
+            { id: "p0", label: "M0", x: "2026-01-01", y: 10, series: "Price" },
+            { id: "y0", label: "M0", x: "2026-01-01", y: 0.02, series: "Yield" },
+            { id: "p1", label: "M1", x: "2026-04-01", y: 40, series: "Price" },
+            { id: "y1", label: "M1", x: "2026-04-01", y: 0.04, series: "Yield" },
+          ],
+          marks: [
+            { type: "line", series: "Price" },
+            { type: "line", series: "Yield", axis: "right" },
+          ],
+        };
+        const rootRd = mount(renderPlotFigure(ratioDual));
+        const stopRd = initPbCharts(rootRd);
+        buttonByText(q(rootRd, "[data-pb-toolbar]"), "% Change").click();
+        const rdHud = q<HTMLElement>(rootRd, "[data-pb-hud]").textContent ?? "";
+        assert.include(rdHud, "+100.00%");
+        assert.notInclude(rdHud, "10,000%");
+        stopRd();
+        rootRd.remove();
+
+        const eventAndTarget: PlotSpec = {
+          id: "event-target",
+          title: "Event and domain",
+          interactive: true,
+          xScale: "time",
+          yDomain: [0, 100],
+          data: [
+            { id: "p0", label: "M0", x: "2026-01-01", y: 10, series: "Price" },
+            { id: "p1", label: "M1", x: "2026-02-01", y: 20, series: "Price" },
+            { id: "p2", label: "M2", x: "2026-03-01", y: 30, series: "Price" },
+            { id: "p3", label: "M3", x: "2026-04-01", y: 40, series: "Price" },
+            { id: "e1", label: "Earnings", x: "2026-03-01", y: 30, series: "Events" },
+          ],
+          marks: [
+            { type: "line", series: "Price" },
+            { type: "event", series: "Events" },
+            { type: "ruleY", value: 50, label: "Target" },
+          ],
+        };
+        const rootEt = mount(renderPlotFigure(eventAndTarget));
+        const stopEt = initPbCharts(rootEt);
+        buttonByText(q(rootEt, "[data-pb-toolbar]"), "1M").click();
+        assert.include(q<SVGSVGElement>(rootEt, "svg.pb-plot").textContent ?? "", "Earnings");
+        assert.strictEqual(qAll(rootEt, '[data-mark="ruleY"] line').length, 1);
+        stopEt();
+        rootEt.remove();
+
+        const stagedLine: PlotSpec = {
+          id: "staged-line-log",
+          title: "Staged line",
+          interactive: true,
+          xScale: "time",
+          data: [10, 20, 30, 40].map((y, i) => ({
+            id: `sl${i}`,
+            label: `M${i}`,
+            x: `2026-0${i + 1}-01`,
+            y,
+          })),
+          marks: [{ type: "line" }],
+          steps: [{ datumCount: 2 }, { datumCount: 4 }],
+        };
+        const rootSl = mount(deckHtml([renderPlotFigure(stagedLine)]));
+        const stopSlCharts = initPbCharts(rootSl);
+        const stopSlDeck = initPbDecks(rootSl);
+        buttonByText(q(rootSl, "[data-pb-toolbar]"), "Log").click();
+        const segs = qAll<SVGPathElement>(rootSl, '[data-mark="line"] path');
+        assert.lengthOf(segs, 2);
+        assert.isNull(segs[0]!.closest('[data-pb-step-hidden="true"]'));
+        assert.isNotNull(segs[1]!.closest('[data-pb-step-hidden="true"]'));
+        stopSlDeck();
+        stopSlCharts();
+        rootSl.remove();
+
+        const stagedVol: PlotSpec = {
+          id: "staged-vol-live",
+          title: "Staged volume",
+          interactive: true,
+          xScale: "time",
+          data: [10, 20, 30, 40].map((y, i) => ({
+            id: `sv${i}`,
+            label: `M${i}`,
+            x: `2026-0${i + 1}-01`,
+            y,
+            open: y - 1,
+            low: y - 2,
+            high: y + 1,
+            close: y,
+            volume: 1_234_567,
+          })),
+          marks: [{ type: "candlestick" }],
+          subPanes: [{ type: "volume" }],
+          steps: [{ marks: [0] }, { subPanes: [0] }],
+        };
+        const rootSv = mount(deckHtml([renderPlotFigure(stagedVol)]));
+        const stopSvCharts = initPbCharts(rootSv);
+        const stopSvDeck = initPbDecks(rootSv);
+        assert.notInclude(q<HTMLElement>(rootSv, "[data-pb-hud]").textContent ?? "", "Vol");
+        dispatchKey(window, "ArrowRight");
+        assert.include(q<HTMLElement>(rootSv, "[data-pb-hud]").textContent ?? "", "Vol");
+        stopSvDeck();
+        stopSvCharts();
+        rootSv.remove();
+      }),
+  );
 });

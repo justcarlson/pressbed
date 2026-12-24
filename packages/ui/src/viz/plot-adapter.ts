@@ -417,6 +417,11 @@ const invalidData = (spec: PlotSpec) => {
   for (const key of [spec.facet?.fx, spec.facet?.fy])
     if (key && !spec.data.every((row) => Object.hasOwn(row, key)))
       return "Missing facet field: " + key;
+  if (
+    (spec.facet?.fx || spec.facet?.fy) &&
+    (spec.interactive || spec.frames?.length || spec.steps?.length)
+  )
+    return "Facets are not supported with interactive charts, frames, or steps.";
   return finance ? financeIssue(spec) : undefined;
 };
 const reference = (m: PlotMark) => m.type.startsWith("rule") || m.type.startsWith("band");
@@ -515,11 +520,12 @@ const tableMarkup = (spec: PlotSpec) => {
     spec.marks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
   );
   const allRight = spec.marks.length > 0 && spec.marks.every((m) => m.axis === "right");
-  const fractionalDigits = (n: number) => {
-    const text = String(n);
-    if (text.includes("e") || text.includes("E")) return undefined;
-    const dot = text.indexOf(".");
-    return dot >= 0 ? text.length - dot - 1 : 0;
+  const exactDigits = (n: number, shift = 0) => {
+    const match = /^[-+]?(\d+)(?:\.(\d+))?(?:[eE]([-+]?\d+))?$/u.exec(String(n));
+    if (!match) return 0;
+    const fracLen = match[2]?.length ?? 0;
+    const exp = (match[3] ? Number(match[3]) : 0) + shift;
+    return Math.max(0, fracLen - exp);
   };
   const exactFormat = (n: number, cfg: NumberFormatConfig | undefined) => {
     if (!cfg) return String(n);
@@ -527,17 +533,16 @@ const tableMarkup = (spec: PlotSpec) => {
       cfg.kind === "compact"
         ? { ...cfg, kind: cfg.currencyCode !== undefined ? "currency" : "number", compact: false }
         : { ...cfg, compact: false };
-    if (exact.decimals !== undefined) return formatFinanceValue(n, exact);
     const isPct = exact.kind === "percent" || exact.kind === "percentChange";
-    const scaled = isPct && exact.scale === "ratio" ? Number((n * 100).toPrecision(12)) : n;
-    const digits = fractionalDigits(scaled);
-    if (digits === undefined) return formatFinanceValue(n, exact);
+    const digits = exactDigits(n, isPct && exact.scale === "ratio" ? 2 : 0);
     const minDecimals =
-      exact.kind === "currency" || exact.kind === "percentChange"
-        ? 2
-        : exact.kind === "multiple"
-          ? 1
-          : 0;
+      exact.decimals !== undefined
+        ? Math.max(0, Math.floor(exact.decimals))
+        : exact.kind === "currency" || exact.kind === "percentChange"
+          ? 2
+          : exact.kind === "multiple"
+            ? 1
+            : 0;
     return formatFinanceValue(n, { ...exact, decimals: Math.max(minDecimals, digits) });
   };
   const cell = (d: PlotDatum, k: Column) => {
@@ -1375,9 +1380,20 @@ const renderPlotPoster = (
 
 const hudMarkup = (spec: PlotSpec) => {
   const timed = spec.xScale === "time" || spec.xScale === "tradingTime";
-  const initialCount = spec.steps?.[0]?.datumCount;
+  const step0 = spec.steps?.[0];
+  const visibleMarks = step0?.marks
+    ? spec.marks.filter((_, i) => step0.marks!.includes(i))
+    : spec.marks;
+  const activeMarks = visibleMarks.length ? visibleMarks : spec.marks;
+  const allMarksScoped = activeMarks.length > 0 && activeMarks.every((m) => m.series !== undefined);
+  const visibleSeries = allMarksScoped ? new Set(activeMarks.map((m) => m.series!)) : undefined;
+  const seriesFiltered = visibleSeries
+    ? spec.data.filter((d) => d.series !== undefined && visibleSeries.has(d.series))
+    : spec.data;
   const pool =
-    initialCount !== undefined ? spec.data.slice(0, Math.max(0, initialCount)) : spec.data;
+    step0?.datumCount !== undefined
+      ? seriesFiltered.slice(0, Math.max(0, step0.datumCount))
+      : seriesFiltered;
   const last = timed
     ? pool.reduce<PlotDatum | undefined>(
         (latest, d) =>
@@ -1389,25 +1405,39 @@ const hudMarkup = (spec: PlotSpec) => {
     : pool.at(-1);
   if (!last) return "<div data-pb-hud></div>";
   const leftSeries = new Set(
-    spec.marks.filter((m) => m.axis !== "right" && m.series !== undefined).map((m) => m.series!),
+    activeMarks.filter((m) => m.axis !== "right" && m.series !== undefined).map((m) => m.series!),
   );
   const rightSeries = new Set(
-    spec.marks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
+    activeMarks.filter((m) => m.axis === "right" && m.series !== undefined).map((m) => m.series!),
   );
-  const allRight = spec.marks.length > 0 && spec.marks.every((m) => m.axis === "right");
+  const allRight = activeMarks.length > 0 && activeMarks.every((m) => m.axis === "right");
   const isRightRow =
     allRight ||
     (last.series !== undefined && rightSeries.has(last.series) && !leftSeries.has(last.series));
-  const valueFormat = isRightRow && spec.yRight?.format ? spec.yRight.format : spec.format;
+  const valueFormat =
+    spec.normalize === "percentChange"
+      ? ({ kind: "percentChange" } as const)
+      : spec.normalize === "base100"
+        ? ({ kind: "number", decimals: 1 } as const)
+        : isRightRow && spec.yRight?.format
+          ? spec.yRight.format
+          : spec.format;
   const ts = timed ? parseTimeValue(last.x ?? "") : undefined;
   const name = ts === undefined ? last.label : formatTimeFull(ts, ts % 86400000 !== 0);
   const item = (key: string, value: string) =>
     `<span data-pb-hud-item><span>${htmlEscape(key)}</span><strong>${htmlEscape(value)}</strong></span>`;
-  const hasCandles = spec.marks.some(
+  const hasCandles = activeMarks.some(
     (m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi",
   );
+  const volumePaneIndex = spec.subPanes?.findIndex((p) => p.type === "volume") ?? -1;
+  const volumeHiddenByStep =
+    volumePaneIndex >= 0 &&
+    Boolean(spec.steps?.length) &&
+    !(step0?.subPanes?.includes(volumePaneIndex) ?? false) &&
+    !activeMarks.some((m) => m.type === "volume" || m.showVolume);
   const values = hasCandles
     ? (["open", "high", "low", "close", "volume"] as const).flatMap((k) => {
+        if (k === "volume" && volumeHiddenByStep) return [];
         const v = last[k];
         if (v === undefined) return [];
         return [

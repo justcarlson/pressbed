@@ -1415,7 +1415,7 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
   );
 
   it.effect(
-    "preserves faceted interactive charts, rejects unsupported finance facets, and keeps exact column-specific audit tables",
+    "rejects unsupported facet/interactive and non-cartesian frame playback specs, preserves full audit table precision, and scopes SSR HUD to step 1",
     () =>
       Effect.gen(function* () {
         const facetData = [10, 20, 100, 200].map((y, i) => ({
@@ -1432,28 +1432,24 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
           data: facetData,
           marks: [{ type: "line" }],
         });
-        const liveFacet = yield* renderFinanceFigure({
-          id: "facet-live",
-          title: "Regional revenue",
-          interactive: true,
-          facet: { fx: "fx" },
-          data: facetData,
-          marks: [{ type: "line" }],
-        });
         const staticDoc = parseHTML(staticFacet).document;
-        const liveDoc = parseHTML(liveFacet).document;
-        const staticPaths = [...staticDoc.querySelectorAll('[data-mark="line"] path')].map((el) =>
-          el.getAttribute("d"),
-        );
-        const livePaths = [...liveDoc.querySelectorAll('[data-mark="line"] path')].map((el) =>
-          el.getAttribute("d"),
-        );
-        assert.lengthOf(staticPaths, 2);
-        assert.deepStrictEqual(livePaths, staticPaths);
-        assert.include(liveDoc.querySelector("svg")?.textContent ?? "", "North");
-        assert.include(liveDoc.querySelector("svg")?.textContent ?? "", "South");
+        assert.lengthOf(staticDoc.querySelectorAll('[data-mark="line"] path'), 2);
+        assert.include(staticDoc.querySelector("svg")?.textContent ?? "", "North");
+        assert.include(staticDoc.querySelector("svg")?.textContent ?? "", "South");
 
-        const rejectedFacet = validatePlotSpecJson(
+        const rejectedInteractiveFacet = validatePlotSpecJson(
+          JSON.stringify({
+            id: "facet-live",
+            title: "Regional revenue",
+            interactive: true,
+            facet: { fx: "fx" },
+            data: facetData,
+            marks: [{ type: "line" }],
+          }),
+        );
+        assert.isFalse(rejectedInteractiveFacet.ok);
+
+        const rejectedFinanceFacet = validatePlotSpecJson(
           JSON.stringify({
             id: "bad-facet",
             title: "Unsupported faceted candle",
@@ -1462,13 +1458,36 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
             marks: [{ type: "candlestick" }],
           }),
         );
-        assert.isFalse(rejectedFacet.ok);
+        assert.isFalse(rejectedFinanceFacet.ok);
+
+        const rejectedHeatmapFrames = validatePlotSpecJson(
+          JSON.stringify({
+            id: "bad-heatmap-frames",
+            title: "Unsupported heatmap frames",
+            interactive: true,
+            data: [],
+            marks: [{ type: "heatmap" }],
+            frames: [
+              {
+                id: "f1",
+                label: "F1",
+                data: [{ id: "a", label: "Q1", x: "Q1", row: "Sales", y: 20 }],
+              },
+              {
+                id: "f2",
+                label: "F2",
+                data: [{ id: "a", label: "Q1", x: "Q1", row: "Sales", y: 200 }],
+              },
+            ],
+          }),
+        );
+        assert.isFalse(rejectedHeatmapFrames.ok);
 
         const auditHtml = yield* renderFinanceFigure({
           id: "audit-exact",
           title: "Exact audit values",
           xScale: "time",
-          format: { kind: "currency", currencyCode: "USD", compact: true },
+          format: { kind: "currency", currencyCode: "USD", compact: true, decimals: 1 },
           data: [
             {
               id: "d1",
@@ -1481,12 +1500,24 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
               close: 1_234_567.89,
               volume: 1_234_567,
             },
+            {
+              id: "d2",
+              label: "Day 2",
+              x: "2026-01-03",
+              y: 1.2e-7,
+              open: 1.2e-7,
+              high: 1.2e-7,
+              low: 1.2e-7,
+              close: 1.2e-7,
+              volume: 987,
+            },
           ],
           marks: [{ type: "candlestick" }],
         });
         const auditText =
           parseHTML(auditHtml).document.querySelector("[data-viz-companion]")?.textContent ?? "";
         assert.include(auditText, "$1,234,567.89");
+        assert.include(auditText, "$0.00000012");
         assert.include(auditText, "1,234,567");
         assert.notInclude(auditText, "$1.23M");
 
@@ -1510,6 +1541,64 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
         assert.include(dualRows[0] ?? "", "$40.00");
         assert.include(dualRows[1] ?? "", "4%");
         assert.notInclude(dualRows[1] ?? "", "$4");
+
+        const stagedSeriesHtml = yield* renderFinanceFigure({
+          id: "staged-series",
+          title: "Actual vs Forecast",
+          interactive: true,
+          xScale: "time",
+          marks: [
+            { type: "line", series: "Actual" },
+            { type: "line", series: "Forecast" },
+          ],
+          data: [
+            { id: "a1", label: "M1", x: "2026-01-01", y: 10, series: "Actual" },
+            { id: "f1", label: "M1", x: "2026-01-01", y: 100, series: "Forecast" },
+            { id: "a2", label: "M2", x: "2026-02-01", y: 40, series: "Actual" },
+            { id: "f2", label: "M2", x: "2026-02-01", y: 400, series: "Forecast" },
+          ],
+          steps: [{ marks: [0] }, { marks: [0, 1] }],
+        });
+        const stagedHud =
+          parseHTML(stagedSeriesHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.include(stagedHud, "Actual");
+        assert.notInclude(stagedHud, "Forecast");
+        assert.notInclude(stagedHud, "400");
+
+        const stagedVolHtml = yield* renderFinanceFigure({
+          id: "staged-vol",
+          title: "Price then Volume",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "candlestick" }],
+          subPanes: [{ type: "volume" }],
+          data: makeBars(3),
+          steps: [{ marks: [0] }, { subPanes: [0] }],
+        });
+        const volHud =
+          parseHTML(stagedVolHtml).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.notInclude(volHud, "Volume");
+
+        const rebasedDualHtml = yield* renderFinanceFigure({
+          id: "rebased-dual",
+          title: "Rebased Price vs Yield",
+          xScale: "time",
+          normalize: "percentChange",
+          format: { kind: "currency", currencyCode: "USD" },
+          yRight: { label: "Yield", format: { kind: "percent", scale: "ratio" } },
+          data: [
+            { id: "p1", label: "M1", x: "2026-01-01", y: 10, series: "Price" },
+            { id: "y1", label: "M1", x: "2026-01-01", y: 0.02, series: "Yield" },
+            { id: "p2", label: "M2", x: "2026-02-01", y: 40, series: "Price" },
+            { id: "y2", label: "M2", x: "2026-02-01", y: 0.04, series: "Yield" },
+          ],
+          marks: [
+            { type: "line", series: "Price" },
+            { type: "line", series: "Yield", axis: "right" },
+          ],
+        });
+        assert.include(rebasedDualHtml, "+100.00%");
+        assert.notInclude(rebasedDualHtml, "10,000%");
       }),
   );
 });

@@ -513,9 +513,43 @@ const extent = ({ m, samples }: Layer) => {
   return values;
 };
 
+const frameSupportedMarks = new Set<string>([
+  "line",
+  "sparkline",
+  "area",
+  "step",
+  "bar",
+  "dot",
+  "scatter",
+  "candlestick",
+  "ohlc",
+  "heikinAshi",
+  "volume",
+  "sma",
+  "ema",
+  "vwap",
+  "bollinger",
+  "waterfall",
+  "waterfallX",
+  "variance",
+  "varianceX",
+  "bullet",
+  "bulletX",
+  "event",
+  "ruleY",
+  "ruleX",
+  "bandY",
+  "bandX",
+  "rsi",
+  "macd",
+  "drawdown",
+]);
+
 export const financeIssue = (spec: PlotSpec) => {
   if (spec.facet?.fx || spec.facet?.fy)
     return "Facets are not supported with finance marks, sub-panes, or finance layouts.";
+  if (spec.frames?.length && spec.marks.some((m) => !frameSupportedMarks.has(m.type)))
+    return "Frame playback is not supported for this mark type.";
   for (const m of spec.marks) {
     const problem = requiredFields(m, spec.data);
     if (problem) return problem;
@@ -633,19 +667,17 @@ const valueAxis = (spec: PlotSpec, layers: Layer[], right = false, pane = false)
   const isRsi = single?.type === "rsi";
   const drawdown = single?.type === "drawdown";
   const format =
-    right && axis?.format
-      ? axis.format
-      : isPercent || drawdown
-        ? percent
-        : single?.type === "volume"
-          ? compact
-          : single?.type === "histogram" || isRsi || pane
-            ? undefined
-            : !right && spec.normalize === "percentChange"
-              ? { kind: "percentChange" as const }
-              : !right && spec.normalize === "base100"
-                ? undefined
-                : (axis?.format ?? (spec.compactTicks ? compact : undefined));
+    isPercent || drawdown
+      ? percent
+      : single?.type === "volume"
+        ? compact
+        : single?.type === "histogram" || isRsi || pane
+          ? undefined
+          : spec.normalize === "percentChange"
+            ? ({ kind: "percentChange" } as const)
+            : spec.normalize === "base100"
+              ? ({ kind: "number", decimals: 1 } as const)
+              : (axis?.format ?? (!right && spec.compactTicks ? compact : undefined));
   const relevant = layers.filter((l) => !rule(l.m) || l.m.type.endsWith(flipped ? "X" : "Y"));
   const values = relevant.flatMap(extent);
   const bounds: Bounds =

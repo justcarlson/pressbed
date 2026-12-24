@@ -76,7 +76,8 @@ const candidates = ({ side, radius }: PlotLabel, faceted: boolean): Offset[] => 
       [-6, -11, "end"],
       [-6, 11, "end"],
     ];
-  if (side === "top" || side === "bottom") return [side === "top" ? top : bottom, right, left];
+  if (side === "top") return [top, [dx, -dy, "start"], [-dx, -dy, "end"], right, left];
+  if (side === "bottom") return [bottom, [dx, dy, "start"], [-dx, dy, "end"], right, left];
   const [x, , anchor] = side === "left" || side === "before" ? left : right;
   return [
     [x, 0, anchor],

@@ -372,12 +372,28 @@ describe("Comparison charts", () => {
         const stacks = seasons.flatMap((fy) =>
           [6, 4, -6, -4].map((y, i) => ({ id: fy + i, label: "May", series: String(i), fy, y })),
         );
-        for (const type of ["line", "dot", "stackedBar"] as const) {
+        for (const type of ["line", "area", "dot", "stackedBar"] as const) {
           const stacked = type === "stackedBar";
+          const corners =
+            type === "area"
+              ? ["East", "West"].flatMap((fx) =>
+                  seasons.flatMap((fy) =>
+                    [0, 10, 0].map((y, i) => ({
+                      id: fx + fy + i,
+                      label: "Edge",
+                      x: i + 1,
+                      fx,
+                      fy,
+                      y,
+                    })),
+                  ),
+                )
+              : peaks;
           const html = yield* renderPlotFigureEffect({
             ...spec,
+            directLabels: true,
             facet: stacked ? { fy: "fy" } : { fx: "fx", fy: "fy" },
-            data: stacked ? stacks : peaks,
+            data: stacked ? stacks : corners,
             marks: [type === "dot" ? { type, radius: 14 } : { type }],
           });
           const { document } = parseHTML(html);
@@ -385,7 +401,7 @@ describe("Comparison charts", () => {
           const top = Number(frame.getAttribute("y1"));
           const bottom = Number(frame.getAttribute("y2"));
           const labels = document.querySelectorAll("[data-viz-value]");
-          assert.lengthOf(labels, stacked ? 4 : peaks.length);
+          assert.lengthOf(labels, stacked ? 4 : corners.length);
           for (const label of labels) {
             const y = Number(label.getAttribute("transform")!.split(",")[1]!.slice(0, -1));
             const dy = Number(label.getAttribute("dy"));

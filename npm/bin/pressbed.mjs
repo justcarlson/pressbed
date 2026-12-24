@@ -71781,7 +71781,8 @@ var candidates = ({ side, radius: radius2 }, faceted) => {
       [-6, -11, "end"],
       [-6, 11, "end"]
     ];
-  if (side === "top" || side === "bottom") return [side === "top" ? top2 : bottom2, right2, left2];
+  if (side === "top") return [top2, [dx, -dy, "start"], [-dx, -dy, "end"], right2, left2];
+  if (side === "bottom") return [bottom2, [dx, dy, "start"], [-dx, dy, "end"], right2, left2];
   const [x2, , anchor2] = side === "left" || side === "before" ? left2 : right2;
   return [
     [x2, 0, anchor2],

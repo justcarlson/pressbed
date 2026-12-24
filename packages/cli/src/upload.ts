@@ -104,7 +104,7 @@ unarchive, list, history, whoami, auth, keys, disable, enable, delete, publish-p
 sweep-expired, open, export-capsule, list-public, ui. Use COMMAND --help.
 `;
 
-const UPLOAD_SPEC: ArgSpec = {
+export const UPLOAD_SPEC: ArgSpec = {
   opts: [
     ...opts("one", "files-json"),
     { names: ["--base-url", "--api-url"], kind: "one" },

@@ -12,6 +12,26 @@
       "description": "Accent colour of the pages: one of 11 Pigment palette ids. Default: the built-in blue."
     },
     {
+      "name": "PRESSBED_ACCESS_AUD",
+      "legacy": "TAILPLAN_ACCESS_AUD",
+      "flag": null,
+      "scope": "cloudflare",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Access application audience. Set with PRESSBED_ACCESS_TEAM."
+    },
+    {
+      "name": "PRESSBED_ACCESS_TEAM",
+      "legacy": "TAILPLAN_ACCESS_TEAM",
+      "flag": null,
+      "scope": "cloudflare",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Access team domain. Set with PRESSBED_ACCESS_AUD."
+    },
+    {
       "name": "PRESSBED_ADMIN_EMAILS",
       "legacy": "TAILPLAN_ADMIN_EMAILS",
       "flag": null,
@@ -130,6 +150,16 @@
       "entrypoint": null,
       "entrypointDefault": null,
       "description": "Seconds an unused blob stays before the sweep removes it. Default 172800."
+    },
+    {
+      "name": "PRESSBED_CHROMIUM",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Chromium executable for UI evaluations."
     },
     {
       "name": "PRESSBED_CONNECT_NPX_SPEC",
@@ -350,6 +380,16 @@
       "entrypoint": null,
       "entrypointDefault": null,
       "description": "Share-card renderer version."
+    },
+    {
+      "name": "PRESSBED_PROJECT",
+      "legacy": "TAILPLAN_PROJECT",
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Project tag for new drafts."
     },
     {
       "name": "PRESSBED_PROXY_HOST",
@@ -670,6 +710,16 @@
       "entrypoint": null,
       "entrypointDefault": null,
       "description": "Most content bytes the store holds. Zero means no limit."
+    },
+    {
+      "name": "PRESSBED_TAGS",
+      "legacy": "TAILPLAN_TAGS",
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated tags for new drafts."
     },
     {
       "name": "PRESSBED_TAILSCALE_VIEWER",

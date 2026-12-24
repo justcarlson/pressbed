@@ -65,7 +65,7 @@ export const stringBindings = (env: Env): Environ => {
 };
 
 /** The suffixes that the Worker reads. Each one goes through `resolveEnv`, so each is trimmed. */
-const SUFFIXES = [
+export const SUFFIXES = [
   "TOKEN",
   "SESSION_SECRET",
   "BASE_URL",

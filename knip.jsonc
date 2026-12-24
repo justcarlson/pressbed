@@ -5,7 +5,7 @@
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [".*"],
   "workspaces": {
-    ".": { "entry": [], "project": [] },
+    ".": { "entry": [], "project": ["scripts/command-examples.ts"] },
     "packages/*": {
       "entry": ["src/**/{bin,main}.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"],

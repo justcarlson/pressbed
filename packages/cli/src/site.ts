@@ -47,7 +47,7 @@ Publish a folder as a site draft. The folder needs an index.html. Blobs the serv
   --json --base-url URL
 `;
 
-const SITE_SPEC: ArgSpec = {
+export const SITE_SPEC: ArgSpec = {
   opts: [
     { names: ["--base-url", "--api-url"], kind: "one" },
     ...opts("flag", "json", "allow-insecure-http", "draft", "strict", "dry-run"),

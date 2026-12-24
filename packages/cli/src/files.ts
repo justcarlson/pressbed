@@ -69,7 +69,7 @@ const COMMON: ReadonlyArray<OptSpec> = [
   ...opts("flag", "json", "allow-insecure-http"),
 ];
 
-const PUT_SPEC: ArgSpec = {
+export const PUT_SPEC: ArgSpec = {
   opts: [
     ...COMMON,
     ...opts("one", "title", "description", "slug", "mime", "workspace", "expires"),
@@ -80,7 +80,7 @@ const PUT_SPEC: ArgSpec = {
   positionals: [{ name: "file" }],
 };
 
-const GET_SPEC: ArgSpec = {
+export const GET_SPEC: ArgSpec = {
   opts: [...COMMON, { names: ["--output", "-o"], kind: "one" }],
   positionals: [{ name: "target" }],
 };

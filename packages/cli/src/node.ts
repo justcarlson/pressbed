@@ -62,7 +62,7 @@ environment:
   PRESSBED_NODE_TRIGGER_MIN_ROLE    lowest role rank that starts a comment turn (default 4)
 `;
 
-const NODE_SPEC: ArgSpec = {
+export const NODE_SPEC: ArgSpec = {
   opts: [
     { names: ["--base-url", "--api-url"], kind: "one" },
     ...opts("flag", "json", "allow-insecure-http"),

@@ -4,7 +4,16 @@
  */
 import { parseFragment } from "parse5";
 import { createHash } from "node:crypto";
-import { META_KEYS, TARGETS, UI_VERSION, Parser, bundle, scan, stripStamp } from "./bundler.ts";
+import {
+  CSS_TOKEN_RE,
+  META_KEYS,
+  TARGETS,
+  UI_VERSION,
+  Parser,
+  bundle,
+  scan,
+  stripStamp,
+} from "./bundler.ts";
 import { lint } from "./lint.ts";
 import type { LintIssue } from "./lint.ts";
 import { validatePlotSpecJson } from "./viz/plot-adapter.ts";
@@ -377,7 +386,22 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
       fix: 'Add <meta name="pressbed-ui" content="1"> to the head.',
     });
   }
-  if (stamped && !outputs.some(([out]) => out === source)) {
+  const matched = outputs.find(([out]) => out === source);
+  if (
+    matched?.[1].target === "t3-embed" &&
+    features.customCss.some((css) =>
+      /:root\b[^{}]*\{[^{}]*--(?:background|foreground|card|muted|border|primary|chart-[1-8])\s*:/iu.test(
+        css.replace(CSS_TOKEN_RE, " "),
+      ),
+    )
+  ) {
+    warnings.push({
+      code: "ui-embed-theme",
+      message: "A :root theme overrides the T3 host colors.",
+      fix: "Use the inherited color variables in the embedded page.",
+    });
+  }
+  if (stamped && matched === undefined) {
     warnings.push({
       code: "ui-stale-bundle",
       message: "The Pressbed UI style block is out of date.",

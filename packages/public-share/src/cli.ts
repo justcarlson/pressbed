@@ -74,7 +74,7 @@ export const EXIT_FAILED = 1;
 export const EXIT_USAGE = 2;
 export const EXIT_SCAN_BLOCKED = 3;
 
-const OPTION_TABLE = {
+export const OPTION_TABLE = {
   config: { type: "string" },
   "state-dir": { type: "string" },
   json: { type: "boolean" },
@@ -113,7 +113,7 @@ const SEALED: ReadonlyArray<Option> = [
   "passphrase-stdin",
 ];
 /** The options each command takes. Its keys are the commands. */
-const ALLOWED = {
+export const ALLOWED = {
   "publish-public": [...SEALED, "public", "slug", "replace", "i-approve-public-sharing"],
   "revoke-public": COMMON,
   "sweep-expired": [...COMMON, "prom-file", "prom-prefix"],
@@ -125,8 +125,8 @@ const ALLOWED = {
 } satisfies Record<string, ReadonlyArray<Option>>;
 type Command = keyof typeof ALLOWED;
 
-const isCommand = (value: string): value is Command => Object.hasOwn(ALLOWED, value);
-const NO_ARGUMENT: ReadonlyArray<string> = ["sweep-expired", "list-public", "keygen"];
+export const isCommand = (value: string): value is Command => Object.hasOwn(ALLOWED, value);
+export const NO_ARGUMENT: ReadonlyArray<string> = ["sweep-expired", "list-public", "keygen"];
 
 export const USAGE = `pressbed-public <command> [options]
 

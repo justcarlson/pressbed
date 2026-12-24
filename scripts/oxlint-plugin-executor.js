@@ -1,3 +1,4 @@
+import knownPressbedEnv from "./oxlint-plugin-executor/rules/known-pressbed-env.js";
 import noConditionalTests from "./oxlint-plugin-executor/rules/no-conditional-tests.js";
 import noCrossPackageRelativeImports from "./oxlint-plugin-executor/rules/no-cross-package-relative-imports.js";
 import noDirectCloudExecutorSchemaImport from "./oxlint-plugin-executor/rules/no-direct-cloud-executor-schema-import.js";
@@ -39,6 +40,7 @@ export default {
     name: "executor",
   },
   rules: {
+    "known-pressbed-env": knownPressbedEnv,
     "no-vitest-import": noVitestImport,
     "no-conditional-tests": noConditionalTests,
     "no-double-cast": noDoubleCast,

@@ -1,0 +1,3 @@
+- **Use Effect TypeScript** at the workspace version. Read all of `node_modules/effect/AGENTS.md` first and search `node_modules/effect/src` for missing APIs.
+- **For UI work** read `node_modules/effect/ai-docs/src/90_ui/`. Use `effect/ui` and test components with `effect/ui/testing` and `@effect/vitest`.
+- **Register new settings** in `packages/core/env-contract.json` with the code that reads them.

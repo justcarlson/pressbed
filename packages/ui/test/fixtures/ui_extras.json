@@ -42,11 +42,25 @@
     },
     {
       "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"tailplan-ui\" content=\"theme=warm-editorial viz=editorial\"><title>Plan</title><style>main{max-width:60rem}.card{background:var(--card);border:1px solid var(--border)}.bar span{background:var(--chart-1)}</style></head><body><main><header><h1>Plan</h1><p data-clamp=\"2\">Short line.</p></header><section class=\"grid\"><article class=\"card\"><h3>One</h3></article><article class=\"card\" data-ui-accent=\"cobalt\"><h3>Two</h3></article></section><aside class=\"card\" data-ui-theme=\"nord\"><h3>Nested</h3></aside><div class=\"bar\" role=\"img\" aria-label=\"x\"><span></span></div></main></body></html>",
-      "issues": []
+      "issues": [
+        {
+          "code": "ui-pure-space",
+          "message": "A content block has an accent stroke, border or shadow.",
+          "line": 1,
+          "fix": "Separate content with spacing and type. Keep table row rules and chart scales."
+        }
+      ]
     },
     {
       "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"tailplan-ui\" content=\"theme=warm-editorial viz=editorial\"><title>Plan</title><style>main{max-width:60rem}.card{background:var(--card);border:1px solid var(--border)}.bar span{background:var(--chart-1)}</style></head><body><main><header><h1>Plan</h1><p data-clamp=\"2\">Short line.</p></header><section class=\"grid\"><article class=\"card\"><h3>One</h3></article><article class=\"card\" data-ui-accent=\"cobalt\"><h3>Two</h3></article></section><aside class=\"card\" data-ui-theme=\"nord\"><h3>Nested</h3></aside><div class=\"bar\" role=\"img\" aria-label=\"x\"><span></span></div></main></body></html>",
-      "issues": []
+      "issues": [
+        {
+          "code": "ui-pure-space",
+          "message": "A content block has an accent stroke, border or shadow.",
+          "line": 1,
+          "fix": "Separate content with spacing and type. Keep table row rules and chart scales."
+        }
+      ]
     },
     {
       "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>x</title></head><body><p>Stays as it is.</p></body></html>",
@@ -266,7 +280,13 @@
       "slotCount": 0,
       "slots": {},
       "errors": [],
-      "warnings": []
+      "warnings": [
+        {
+          "code": "ui-pure-space",
+          "message": "A content block has an accent stroke, border or shadow.",
+          "line": 1
+        }
+      ]
     },
     {
       "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"tailplan-ui\" content=\"theme=warm-editorial viz=editorial\"><title>Plan</title><style>main{max-width:60rem}.card{background:var(--card);border:1px solid var(--border)}.bar span{background:var(--chart-1)}</style></head><body><main><header><h1>Plan</h1><p data-clamp=\"2\">Short line.</p></header><section class=\"grid\"><article class=\"card\"><h3>One</h3></article><article class=\"card\" data-ui-accent=\"cobalt\"><h3>Two</h3></article></section><aside class=\"card\" data-ui-theme=\"nord\"><h3>Nested</h3></aside><div class=\"bar\" role=\"img\" aria-label=\"x\"><span></span></div></main></body></html>",
@@ -275,7 +295,13 @@
       "slotCount": 0,
       "slots": {},
       "errors": [],
-      "warnings": []
+      "warnings": [
+        {
+          "code": "ui-pure-space",
+          "message": "A content block has an accent stroke, border or shadow.",
+          "line": 1
+        }
+      ]
     },
     {
       "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>x</title></head><body><p>Stays as it is.</p></body></html>",

@@ -72,6 +72,32 @@ const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 const CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 const NOT_NEWLINE_RE = /[^\n]/gu;
 
+// Focus rings, chart tracks and table row rules carry information.
+const PANEL_RE =
+  /(?:^|[^\w-])(?:card|callout|panel|verdict|blockquote|article|aside|section|table)(?![\w-])/iu;
+const INSTRUMENT_RE =
+  /:(?:focus|active)|\b(?:button|input|dialog|meter|track|axis|tick|chart|viz)\b/iu;
+const STROKE_RE = /(?:^|;)\s*(?:width|inline-size)\s*:\s*[1-6]px\b/iu;
+const GEORGIA_RE = /(?:^|;)\s*(?:font-family|--font-serif)\s*:\s*["']?Georgia["']?\s*(?:[,;!]|$)/iu;
+
+const boxedContent = (selector: string, decls: string): boolean => {
+  if (INSTRUMENT_RE.test(selector)) return false;
+  const panel = PANEL_RE.test(selector);
+  for (const [, property, value] of decls.matchAll(
+    /(?:^|;)\s*(border-left|border-inline-start|border|box-shadow)\s*:\s*([^;]+)/giu,
+  )) {
+    if (/^(?:none|0(?:px|rem|em)?|unset|initial)\s*(?:!important)?$/iu.test(value?.trim() ?? ""))
+      continue;
+    if (panel || /^border-/iu.test(property ?? "")) return true;
+  }
+  return (
+    panel &&
+    /::?(?:before|after)\b/iu.test(selector) &&
+    STROKE_RE.test(decls) &&
+    /(?:^|;)\s*background(?:-color)?\s*:/iu.test(decls)
+  );
+};
+
 export interface LintIssue {
   readonly code: string;
   readonly message: string;
@@ -193,6 +219,24 @@ const checkRules = (text: string, issues: Array<LintIssue>): void => {
   };
   for (const { offset, selector, decls } of rules(text)) {
     const line = lineOf(text, offset);
+    if (GEORGIA_RE.test(decls)) {
+      flag(
+        "serif",
+        "ui-serif-stack",
+        "Georgia leads the font stack.",
+        "Use the pack font first.",
+        line,
+      );
+    }
+    if (boxedContent(selector, decls)) {
+      flag(
+        "space",
+        "ui-pure-space",
+        "A content block has an accent stroke, border or shadow.",
+        "Separate content with spacing and type. Keep table row rules and chart scales.",
+        line,
+      );
+    }
     if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector)) {
       flag(
         "nowrap",

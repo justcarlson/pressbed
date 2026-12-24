@@ -43,11 +43,20 @@ describe("product craft shift-left invariants", () => {
 
   it.effect("scopes data-ui-mode=auto without overriding a pinned light root mode", () =>
     Effect.sync(() => {
-      const page = `<!doctype html><html><head><meta name="pressbed-ui" content="1 press article light"><title>Pinned</title></head><body><section data-ui-mode="auto"><p>Island</p></section></body></html>`;
+      const page = `<!doctype html><html><head><meta name="pressbed-ui" content="1 pack=press archetype=article mode=light"><title>Pinned</title></head><body><section data-ui-mode="auto"><p>Island</p></section></body></html>`;
       const [bundled] = bundle(page, "standalone");
       assert.notInclude(bundled, ":root:not([data-ui-mode]){color-scheme:dark}");
       assert.include(bundled, '[data-ui-mode="auto"]{color-scheme:dark}');
       assert.include(bundled, '[data-ui-mode="auto"]{color-scheme:light}');
+    }),
+  );
+
+  it.effect("keeps pinned theme aliases like flexoki-light pinned to light on dark systems", () =>
+    Effect.sync(() => {
+      const page = `<!doctype html><html><head><meta name="pressbed-ui" content="1 theme=flexoki-light"><title>Flexoki</title></head><body><main><p>Light</p></main></body></html>`;
+      const [bundled] = bundle(page, "standalone");
+      assert.notInclude(bundled, ":root:not([data-ui-mode]){color-scheme:dark}");
+      assert.include(bundled, ":root{color-scheme:light;");
     }),
   );
 

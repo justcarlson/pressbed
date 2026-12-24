@@ -27,6 +27,7 @@ export interface SvgTextProbe {
   readonly fillAttr: string;
   readonly computedFill: string;
   readonly box: Box;
+  readonly effectiveFontPx: number;
   readonly parentTileBox: Box | null;
   readonly clippedByContainer: boolean;
   readonly usesUnsupportedContrastColor: boolean;
@@ -87,6 +88,7 @@ export interface PageProbeResult {
   readonly playbackWrapIssues: ReadonlyArray<string>;
   readonly droppedCssHints: ReadonlyArray<string>;
   readonly streamMobileCrushed: boolean;
+  readonly hiddenVizCount: number;
 }
 
 /** Runs inside the browser page. Must not reference any outer module bindings. */
@@ -174,6 +176,9 @@ export const probePageInBrowser = (): PageProbeResult => {
       "figure[data-slot='viz'] svg.pb-plot, figure[data-slot='chart'] svg",
     )) {
       if (!isVisible(svg)) continue;
+      const svgRect = svg.getBoundingClientRect();
+      const vbW = svg.viewBox?.baseVal?.width || svgRect.width || 1;
+      const svgScale = svgRect.width > 0 && vbW > 0 ? svgRect.width / vbW : 1;
       const clipParent = svg.closest<HTMLElement>("[data-slide-body], [data-plot-scroll], figure");
       const clipRect = clipParent ? clipParent.getBoundingClientRect() : null;
       const clipOverflowY = clipParent ? getComputedStyle(clipParent).overflowY : "visible";
@@ -186,6 +191,8 @@ export const probePageInBrowser = (): PageProbeResult => {
         const box = toBox(t.getBoundingClientRect());
         if (!inViewport(box)) continue;
         const cs = getComputedStyle(t);
+        const fontPx = Number.parseFloat(cs.fontSize) || 12;
+        const effectiveFontPx = Math.round(fontPx * svgScale * 100) / 100;
         const tileRect = t.parentElement?.querySelector<SVGRectElement>(":scope > rect");
         const parentTileBox = tileRect ? toBox(tileRect.getBoundingClientRect()) : null;
         const clippedByContainer =
@@ -197,6 +204,7 @@ export const probePageInBrowser = (): PageProbeResult => {
           fillAttr: t.getAttribute("fill") ?? "",
           computedFill: cs.fill ?? "",
           box,
+          effectiveFontPx,
           parentTileBox,
           clippedByContainer,
           usesUnsupportedContrastColor: (t.getAttribute("style") ?? "").includes("contrast-color("),
@@ -499,6 +507,23 @@ export const probePageInBrowser = (): PageProbeResult => {
     }
   }
 
+  const countHiddenViz = (): number => {
+    let hidden = 0;
+    for (const fig of scope.querySelectorAll<HTMLElement>(
+      "figure[data-slot='viz'], figure[data-slot='chart']",
+    )) {
+      const svg = fig.querySelector<SVGSVGElement>("svg");
+      if (!svg) continue;
+      if (!isVisible(fig) || !isVisible(svg)) {
+        hidden++;
+        continue;
+      }
+      const r = svg.getBoundingClientRect();
+      if (r.width < 16 || r.height < 16) hidden++;
+    }
+    return hidden;
+  };
+
   return {
     viewport: { width: vw, height: vh },
     scrollWidth: document.documentElement.scrollWidth,
@@ -515,5 +540,6 @@ export const probePageInBrowser = (): PageProbeResult => {
     playbackWrapIssues: collectPlaybackWraps(),
     droppedCssHints: collectDroppedCss(),
     streamMobileCrushed,
+    hiddenVizCount: countHiddenViz(),
   };
 };

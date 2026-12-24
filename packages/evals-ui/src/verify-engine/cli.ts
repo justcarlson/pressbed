@@ -57,6 +57,7 @@ const runTestsGuardrail = (): boolean => {
 const result = await runVerificationEngine({
   specimens: devSpecimens(),
   outDir,
+  requireWebKit: strict,
 });
 
 const testsPass = skipTests ? 1 : runTestsGuardrail() ? 1 : 0;

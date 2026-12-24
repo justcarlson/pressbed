@@ -1058,8 +1058,11 @@ export class Composer {
       (m) => `${attrSelector("mode", m)}{color-scheme:${SCHEME[m]}}`,
     );
     if (this.target !== "t3-embed") {
+      const [, , rootPinned] = this.ctx(ROOT);
       const autoSelectors: Array<string> = [];
-      if (this.rootMode === "auto") autoSelectors.push(":root:not([data-ui-mode])");
+      if (this.rootMode === "auto" && Predicate.isUndefined(rootPinned)) {
+        autoSelectors.push(":root:not([data-ui-mode])");
+      }
       if (modes.has("auto")) autoSelectors.push('[data-ui-mode="auto"]');
       if (autoSelectors.length > 0) {
         const sel = autoSelectors.join(",");

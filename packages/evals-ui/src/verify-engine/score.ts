@@ -106,6 +106,15 @@ export const scoreObservations = (
       parseCssRgb(probe.bodyBgCss) ?? (mode === "dark" ? [18, 18, 18] : [245, 245, 245]);
 
     // 1. Pixel visibility & contrast on rendered PNG pixels.
+    if (probe.hiddenVizCount > 0) {
+      add(
+        "pixel_visibility",
+        viewId,
+        "hidden-viz-plot",
+        `${probe.hiddenVizCount} chart figure(s) hidden or collapsed (<16px)`,
+        Math.min(12, probe.hiddenVizCount * 6),
+      );
+    }
     let blackMarkCount = 0;
     let muddySoftCount = 0;
     let totalFilled = 0;
@@ -143,9 +152,15 @@ export const scoreObservations = (
     let lowContrastTileText = 0;
     let unsupportedContrastColor = 0;
     let clippedSvgText = 0;
+    let tinySvgText = 0;
+    let minEffectiveFontPx = Infinity;
     for (const t of probe.svgTexts) {
       if (t.usesUnsupportedContrastColor) unsupportedContrastColor++;
       if (t.clippedByContainer) clippedSvgText++;
+      if (t.effectiveFontPx < 10.5) {
+        tinySvgText++;
+        if (t.effectiveFontPx < minEffectiveFontPx) minEffectiveFontPx = t.effectiveFontPx;
+      }
       const inkRgb = parseCssRgb(t.computedFill);
       if (!inkRgb) continue;
       if (t.parentTileBox) {
@@ -180,6 +195,15 @@ export const scoreObservations = (
         "unsupported-contrast-color",
         `${unsupportedContrastColor} SVG text nodes emit experimental contrast-color() inline style`,
         3,
+      );
+    }
+    if (tinySvgText > 0) {
+      add(
+        "layout_alignment",
+        viewId,
+        "tiny-svg-text",
+        `${tinySvgText} SVG label(s) render below 10.5px (min ${minEffectiveFontPx}px)`,
+        Math.min(8, 2 + tinySvgText * 0.6),
       );
     }
 

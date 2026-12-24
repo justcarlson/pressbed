@@ -217,8 +217,8 @@
   [data-slot="deck"][data-deck-blackout="true"]::after { content: ""; }
   [data-slot="deck"][data-deck-blackout="true"] [data-deck-blackout-veil] { display: block; }
 
-  /* Mobile and cramped viewports never clip content. */
-  @media (max-width: 700px), (max-height: 480px) {
+  /* Mobile, portrait tablets, and cramped viewports never clip content. */
+  @media (max-width: 900px), (max-height: 480px), (orientation: portrait) {
     [data-slot="deck"][data-deck-ready="true"] [data-slot="slide"] {
       overflow-y: auto;
       inline-size: 100%;

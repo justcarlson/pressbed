@@ -320,7 +320,7 @@ const mountDeck = (deck: HTMLElement): Stop => {
     const target = event.target as Element;
     const plot = target.closest("[data-plot-scroll]");
     touch =
-      target.closest('[data-exploring="true"]') ||
+      target.closest('input, select, textarea, [data-pb-playback], [data-exploring="true"]') ||
       (plot && plot.scrollWidth > plot.clientWidth) ||
       event.touches.length !== 1
         ? undefined
@@ -1864,7 +1864,13 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   let saved: Node[] | undefined;
   const fitSlide = () => {
     const body = slide && first(slide, "[data-slide-body]");
-    if (body && body.clientHeight > 0 && window.innerWidth > 700 && window.innerHeight > 480) {
+    if (
+      body &&
+      body.clientHeight > 0 &&
+      window.innerWidth > 900 &&
+      window.innerHeight > 480 &&
+      window.innerWidth > window.innerHeight
+    ) {
       const overhead = max(0, figure.offsetHeight - stage.clientHeight);
       const room = body.clientHeight - overhead - 16;
       const targetWidth = (max(room, 140) * vw) / vh;

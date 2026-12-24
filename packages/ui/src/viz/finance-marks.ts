@@ -1936,7 +1936,7 @@ export const renderFinancePlot = (
   const box = [left, top, right, bottom, height].join(",");
   const minWidth =
     !b.broadcast && (b.matrix || width > (spec.width ?? 960)) ? `min-width:${width}px;` : "";
-  const minReadableWidth = Math.ceil((width * 11) / font);
+  const minReadableWidth = Math.ceil((width * 12) / font);
   const mobileWidth = minReadableWidth > 360 ? `--pb-min-w:${minReadableWidth}px;` : "";
   const poster = `<svg class="pb-plot" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="${id}-caption" width="${spec.width ?? width}" height="${height}" viewBox="0 0 ${width} ${height}" font-size="${font}" font-family="inherit" style="display:block;width:100%;height:auto;${minWidth}${mobileWidth}margin:auto;font-variant-numeric:tabular-nums" data-pb-plot-box="${box}" data-pb-x-mode="${spec.xScale ?? "linear"}">${defs}${out.join("")}</svg>`;
   return { poster, legend: legendMarkup(layers), note: "" };

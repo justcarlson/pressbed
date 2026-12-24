@@ -200,10 +200,13 @@ const mountDeck = (deck: HTMLElement): Stop => {
     b: () => attr(deck, "data-deck-blackout", state.deckBlackout !== "true"),
     t: () => {
       const currentMode = hooks(doc).uiMode;
+      const scheme = getComputedStyle(doc).colorScheme.trim();
       const dark =
         currentMode === "dark" ||
         ((!currentMode || currentMode === "auto") &&
-          window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
+          (scheme === "dark" ||
+            (scheme !== "light" &&
+              window.matchMedia?.("(prefers-color-scheme: dark)").matches === true)));
       const next = dark ? "light" : "dark";
       hooks(doc).uiMode = next;
       doc.style.colorScheme = next;

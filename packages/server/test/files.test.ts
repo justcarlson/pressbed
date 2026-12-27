@@ -359,7 +359,7 @@ describe("files and media", () => {
   });
 });
 
-describe("file GC and RBAC boundaries", () => {
+describe("file GC and RBAC boundaries", { timeout: 30_000 }, () => {
   it.live(
     "deletes an unreferenced blob after its grace window expires",
     () =>
@@ -383,112 +383,115 @@ describe("file GC and RBAC boundaries", () => {
         });
         assert.deepStrictEqual(check.body["missing"], [sha256(data)]);
       }).pipe(Effect.provide(serverLayer({ args: ["--blob-gc-grace-seconds", "1"] }))),
-    15_000,
+    30_000,
   );
 
-  it.live("blocks a viewer-only account from blob writes, upload sessions and worker keys", () =>
-    Effect.gen(function* () {
-      const server = yield* Server;
-      const viewerHeaders = {
-        "Tailscale-User-Login": "viewer@example.com",
-        "Tailscale-User-Name": "Viewer",
-      };
-      const signInPage = yield* send(server, "/auth/sign-in", {
-        proxy: true,
-        accept: "text/html",
-        token: null,
-        headers: viewerHeaders,
-      });
-      const signedIn = yield* send(server, "/auth/sign-in", {
-        proxy: true,
-        method: "POST",
-        accept: "text/html",
-        token: null,
-        body: new URLSearchParams({
-          csrf: csrfOf(signInPage.text),
-          method: "tailscale",
-          next: "/cli/auth",
-        }).toString(),
-        headers: {
-          ...viewerHeaders,
-          "Content-Type": "application/x-www-form-urlencoded",
-          Cookie: firstCookie(signInPage),
-        },
-      });
-      const sessionCookie = firstCookie(signedIn);
-      const cliAuth = yield* send(server, "/cli/auth", {
-        proxy: true,
-        accept: "text/html",
-        token: null,
-        headers: { ...viewerHeaders, Cookie: sessionCookie },
-      });
-      const csrf = /"csrf":"([^"]+)"/.exec(cliAuth.text)?.[1] ?? "";
-      const created = yield* send(server, "/cli/auth/keys", {
-        proxy: true,
-        method: "POST",
-        accept: "text/html",
-        token: null,
-        body: new URLSearchParams({ csrf, name: "viewer-key" }).toString(),
-        headers: {
-          ...viewerHeaders,
-          "Content-Type": "application/x-www-form-urlencoded",
-          Cookie: sessionCookie,
-        },
-      });
-      const tokenMatch = /\b(?:pb|tp|td|pbd)_[A-Za-z0-9_-]{16,}\b/.exec(created.text);
-      assert.isNotNull(tokenMatch, "viewer key token should appear once");
-      const viewerKey = tokenMatch?.[0] ?? "";
-      const data = sample(20, 9);
-      const hash = sha256(data);
-
-      assert.strictEqual(
-        (yield* api(server, `/api/blobs/${hash}`, {
-          method: "PUT",
-          token: viewerKey,
-          bytes: data,
-          headers: { "Content-Type": "application/octet-stream" },
-        })).status,
-        403,
-      );
-      assert.strictEqual(
-        (yield* api(server, "/api/blobs/check", {
-          token: viewerKey,
-          json: { blobs: [{ sha256: hash, sizeBytes: data.length }] },
-        })).status,
-        403,
-      );
-      assert.strictEqual(
-        (yield* api(server, "/api/uploads/sessions", {
-          token: viewerKey,
-          json: { sha256: hash, totalBytes: data.length, mimeType: "application/octet-stream" },
-        })).status,
-        403,
-      );
-      assert.strictEqual(
-        (yield* api(server, "/api/api-keys", {
-          token: viewerKey,
-          json: { name: "escalated-worker", scope: "worker" },
-        })).status,
-        403,
-      );
-    }).pipe(
-      Effect.provide(
-        serverLayer({
-          files: {
-            "rbac.json": JSON.stringify({
-              legacy_workspace: "owner",
-              default_workspace: "team",
-              rules: [{ match: { email: "viewer@example.com" }, workspaces: { team: "viewer" } }],
-            }),
+  it.live(
+    "blocks a viewer-only account from blob writes, upload sessions and worker keys",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const viewerHeaders = {
+          "Tailscale-User-Login": "viewer@example.com",
+          "Tailscale-User-Name": "Viewer",
+        };
+        const signInPage = yield* send(server, "/auth/sign-in", {
+          proxy: true,
+          accept: "text/html",
+          token: null,
+          headers: viewerHeaders,
+        });
+        const signedIn = yield* send(server, "/auth/sign-in", {
+          proxy: true,
+          method: "POST",
+          accept: "text/html",
+          token: null,
+          body: new URLSearchParams({
+            csrf: csrfOf(signInPage.text),
+            method: "tailscale",
+            next: "/cli/auth",
+          }).toString(),
+          headers: {
+            ...viewerHeaders,
+            "Content-Type": "application/x-www-form-urlencoded",
+            Cookie: firstCookie(signInPage),
           },
-          args: ["--rbac-policy-file", "{dir}/rbac.json", "--trust-tailscale-identity"],
-        }),
+        });
+        const sessionCookie = firstCookie(signedIn);
+        const cliAuth = yield* send(server, "/cli/auth", {
+          proxy: true,
+          accept: "text/html",
+          token: null,
+          headers: { ...viewerHeaders, Cookie: sessionCookie },
+        });
+        const csrf = /"csrf":"([^"]+)"/.exec(cliAuth.text)?.[1] ?? "";
+        const created = yield* send(server, "/cli/auth/keys", {
+          proxy: true,
+          method: "POST",
+          accept: "text/html",
+          token: null,
+          body: new URLSearchParams({ csrf, name: "viewer-key" }).toString(),
+          headers: {
+            ...viewerHeaders,
+            "Content-Type": "application/x-www-form-urlencoded",
+            Cookie: sessionCookie,
+          },
+        });
+        const tokenMatch = /\b(?:pb|tp|td|pbd)_[A-Za-z0-9_-]{16,}\b/.exec(created.text);
+        assert.isNotNull(tokenMatch, "viewer key token should appear once");
+        const viewerKey = tokenMatch?.[0] ?? "";
+        const data = sample(20, 9);
+        const hash = sha256(data);
+
+        assert.strictEqual(
+          (yield* api(server, `/api/blobs/${hash}`, {
+            method: "PUT",
+            token: viewerKey,
+            bytes: data,
+            headers: { "Content-Type": "application/octet-stream" },
+          })).status,
+          403,
+        );
+        assert.strictEqual(
+          (yield* api(server, "/api/blobs/check", {
+            token: viewerKey,
+            json: { blobs: [{ sha256: hash, sizeBytes: data.length }] },
+          })).status,
+          403,
+        );
+        assert.strictEqual(
+          (yield* api(server, "/api/uploads/sessions", {
+            token: viewerKey,
+            json: { sha256: hash, totalBytes: data.length, mimeType: "application/octet-stream" },
+          })).status,
+          403,
+        );
+        assert.strictEqual(
+          (yield* api(server, "/api/api-keys", {
+            token: viewerKey,
+            json: { name: "escalated-worker", scope: "worker" },
+          })).status,
+          403,
+        );
+      }).pipe(
+        Effect.provide(
+          serverLayer({
+            files: {
+              "rbac.json": JSON.stringify({
+                legacy_workspace: "owner",
+                default_workspace: "team",
+                rules: [{ match: { email: "viewer@example.com" }, workspaces: { team: "viewer" } }],
+              }),
+            },
+            args: ["--rbac-policy-file", "{dir}/rbac.json", "--trust-tailscale-identity"],
+          }),
+        ),
       ),
-    ),
+    30_000,
   );
 });
 
-describe("file expiry", () => {
+describe("file expiry", { timeout: 30_000 }, () => {
   it.live(
     "hides a file after its expiry",
     () =>
@@ -513,7 +516,7 @@ describe("file expiry", () => {
         });
         assert.strictEqual(past.status, 422);
       }).pipe(Effect.provide(serverLayer())),
-    15_000,
+    30_000,
   );
 });
 

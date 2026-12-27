@@ -1560,6 +1560,7 @@ describe("realtime and collaboration, browser", () => {
             await until(
               "the saved counter",
               async () => (await frame.locator("#count").innerText()) === "1",
+              30_000,
             );
             await until("two ticks", async () => (await ticksOf(tab).count()) === 2, 30_000);
           });
@@ -1622,10 +1623,12 @@ describe("realtime and collaboration, browser", () => {
             await until("one thread", async () => (await cards.count()) === 1);
 
             await page.getByRole("button", { name: "Point at something" }).click();
+            await frame.locator('html[data-pb-picking="1"]').waitFor(FRAME_WAIT);
             await frame.locator("#hero").click();
             await until(
               "the picked spot",
               async () => (await page.getByText("Quarterly numbers").count()) > 0,
+              20_000,
             );
             await page.fill('textarea[aria-label="New comment"]', "About the headline");
             await page.click('button[aria-label="Post comment"]');

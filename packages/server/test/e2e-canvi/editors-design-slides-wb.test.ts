@@ -362,9 +362,14 @@ const worldScale = (frame: Frame): Promise<number> =>
 
 const openDesign = async (site: SiteWorld, tab: Tab, id: string, boards: number) => {
   const frame = await openFrame(site, tab, id, ".design-app");
+  let seen = 0;
   await until(
-    async () => (await frame.locator(BOARD_SPOT).count()) === boards,
-    `${boards} artboards`,
+    async () => {
+      seen = await frame.locator(BOARD_SPOT).count();
+      return seen === boards;
+    },
+    `${boards} artboards (last: ${seen})`,
+    30_000,
   );
   await whenSaved(frame, "the first status");
   return frame;

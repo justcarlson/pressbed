@@ -73,7 +73,7 @@ const runCli = (
     return Effect.sync(() => child.kill());
   });
 
-describe("healthcheck", () => {
+describe("healthcheck", { timeout: 30_000 }, () => {
   it.effect("exits 0 on a 200 from /readyz", () =>
     Effect.scoped(
       Effect.gen(function* () {

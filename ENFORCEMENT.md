@@ -17,6 +17,10 @@ Run `pnpm run check:guidance` to validate the map and examples.
 | packages/AGENTS.md#For UI work | hook + prose | tsconfig.json scripts/oxlint-plugin-executor/rules/no-vitest-import.js |
 | packages/AGENTS.md#Register new settings | hook + prose | packages/server/test/env-contract.test.ts scripts/oxlint-plugin-executor/rules/known-pressbed-env.js scripts/check-guidance.ts |
 | packages/AGENTS.md#Verify rendered output | hook + prose | packages/evals-ui/src/verify-engine/cli.ts packages/evals-ui/test/verify-engine.test.ts |
+| packages/AGENTS.md#Fail closed on auth and path scope | hook + prose | packages/server/src/http/scope.ts packages/server/test/scope.test.ts |
+| packages/AGENTS.md#Keep iframe sandboxes and handshakes strict | hook + prose | packages/server/src/http/artifact-site.ts packages/server/src/artifacts/rt.ts |
+| packages/AGENTS.md#Wait on observable conditions, not fixed sleeps | judgment | - |
+| packages/AGENTS.md#Keep private infrastructure and secrets out of git | hook + prose | packages/public-share/src/scanner.ts scripts/check-guidance.ts |
 | skills/pressbed/SKILL.md#Connect | hook + prose | packages/cli/src/connect.ts packages/server/test/mcp.test.ts |
 | skills/pressbed/SKILL.md#Choose the source | judgment | - |
 | skills/pressbed/SKILL.md#Check the evidence | judgment | - |

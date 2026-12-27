@@ -56,7 +56,7 @@ function instructions(file: string, skill?: string) {
     }
   }
   for (const [i, line] of body.split(/\r?\n/u).entries()) {
-    if (!line.trim()) continue;
+    if (!line.trim() || /^## +.+$/u.test(line)) continue;
     const lead = /^- \*\*([^*]+)\*\* .+$/u.exec(line)?.[1];
     if (!lead) {
       errors.push(file + ": expected one rule with a bold lead on body line " + (i + 1));

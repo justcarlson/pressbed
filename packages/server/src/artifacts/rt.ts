@@ -183,6 +183,7 @@ const startPicker = (): void => {
   const clear = (): void => last?.classList.remove(PICK_CLASS);
   const stop = (): void => {
     clear();
+    delete document.documentElement.dataset["pbPicking"];
     document.removeEventListener("mouseover", over, true);
     document.removeEventListener("click", click, true);
     document.removeEventListener("keydown", key, true);
@@ -212,6 +213,7 @@ const startPicker = (): void => {
   document.addEventListener("mouseover", over, true);
   document.addEventListener("click", click, true);
   document.addEventListener("keydown", key, true);
+  document.documentElement.dataset["pbPicking"] = "1";
 };
 
 const followsPath = (follower: Follower, path: string): boolean =>
@@ -248,7 +250,14 @@ const onPush = (data: unknown): void => {
   }
 };
 
+let helloTimer: number | undefined;
+
 const bind = (next: MessagePort) => {
+  if (helloTimer !== undefined) {
+    window.clearTimeout(helloTimer);
+    helloTimer = undefined;
+  }
+  nonce = undefined;
   port = next;
   next.onmessage = (event: MessageEvent) => {
     const data: unknown = event.data;
@@ -288,8 +297,22 @@ window.addEventListener("message", (event: MessageEvent) => {
 });
 
 if (nonce !== undefined && window.parent !== window) {
-  window.parent.postMessage({ type: HELLO, nonce }, "*");
+  const helloNonce = nonce;
   nonce = undefined;
+  const startedAt = Date.now();
+  let delay = 20;
+  // Retry until the shell binds the port: the iframe can execute before the viewer script registers its listener.
+  const sayHello = (): void => {
+    if (port !== undefined) {
+      return;
+    }
+    window.parent.postMessage({ type: HELLO, nonce: helloNonce }, "*");
+    if (Date.now() - startedAt < 30_000) {
+      helloTimer = window.setTimeout(sayHello, delay);
+      delay = Math.min(250, delay * 2);
+    }
+  };
+  sayHello();
 }
 
 /**

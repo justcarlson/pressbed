@@ -1,7 +1,7 @@
 name: CI
 
-# Every pull request runs `lint`, `node`, and `browser`. The `container` job runs only when the
-# change can affect it. A release fallback and a manual run run every job.
+# Every pull request runs `lint`, `node`, `browser`, and `browser-audit`. The `container` job runs only
+# when the change can affect it. A release fallback and a manual run run every job.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -184,16 +184,56 @@ jobs:
           google-chrome --version
       # Each browser test file runs Chromium and a live server.
       # Two workers keep Chromium from starving a 4-vCPU runner.
+      # Splitting `browser-audit` into its own parallel job cuts the browser critical path.
       - name: Run browser and worker tests
         env:
           VITEST_MAX_WORKERS: '2'
-        run: pnpm exec vitest run --project browser --project browser-audit --project browser-realtime --reporter=default --reporter=junit --outputFile.junit=test-results/vitest-browser.xml
+        run: pnpm exec vitest run --project browser --project browser-realtime --reporter=default --reporter=junit --outputFile.junit=test-results/vitest-browser.xml
       - name: Reject skipped, failed, or empty test runs
         run: python3 tests/check_junit.py test-results/vitest-browser.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: browser-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  browser-audit:
+    # Heavy Chromium audit suites run in parallel with `node` and `browser`.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      # Node 25 and later do not ship corepack. Install the version that package.json pins.
+      - run: npm install --global pnpm@12.23.0
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      # The hosted runner image ships Google Chrome. Only the `browser` job runs ffmpeg worker tests.
+      - name: Check Google Chrome
+        run: google-chrome --version
+      - name: Run browser audit tests
+        env:
+          VITEST_MAX_WORKERS: '2'
+        run: pnpm exec vitest run --project browser-audit --reporter=default --reporter=junit --outputFile.junit=test-results/vitest-browser-audit.xml
+      - name: Reject skipped, failed, or empty test runs
+        run: python3 tests/check_junit.py test-results/vitest-browser-audit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-audit-results
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
@@ -292,7 +332,7 @@ jobs:
     # The one required check. It fails when any job fails or is cancelled. A
     # path-scoped job may be skipped only when the lint job said `false` for it.
     if: always()
-    needs: [lint, node, browser, container]
+    needs: [lint, node, browser, browser-audit, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -303,7 +343,7 @@ jobs:
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ['RESULTS'])
-          always = {'lint', 'node', 'browser'}
+          always = {'lint', 'node', 'browser', 'browser-audit'}
           scoped = {
               'container': 'container',
           }

@@ -45,13 +45,34 @@ const makeHost = (refused: ReadonlySet<string> = new Set()) => {
 };
 
 /** Let the actors and their effect fibres run; the Effect clock stays where the test put it. */
-const tick = Effect.promise(
-  () =>
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, 25);
-    }),
-);
+const pause = (ms: number) =>
+  Effect.promise(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      }),
+  );
+const tick = pause(25);
 const advance = (millis: number) => TestClock.adjust(`${millis} millis`).pipe(Effect.andThen(tick));
+
+/** Poll `check` on real wall time until it holds, or fail after `timeoutMs`. */
+const waitUntil = (
+  check: () => Effect.Effect<boolean>,
+  what: string,
+  timeoutMs = 2000,
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      if (yield* check()) {
+        return;
+      }
+      if (Date.now() >= deadline) {
+        assert.fail(`timed out waiting for ${what}`);
+      }
+      yield* pause(10);
+    }
+  });
 
 const card = (index: number) => ({ cardId: `c${index}`, url: `/s/c${index}/` });
 
@@ -132,15 +153,13 @@ describe("PreviewScheduler", () => {
       for (let index = 1; index <= 6; index += 1) {
         yield* scheduler.show(card(index));
       }
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        yield* tick;
+      const refusedIdle = Effect.gen(function* () {
         const states = yield* Effect.forEach(["c1", "c2", "c3", "c4"], (id) =>
-          scheduler.inspect(id).pipe(Effect.map((frame) => frame?.state)),
+          stateOf({ scheduler }, id),
         );
-        if (world.live.size === 2 && states.every((state) => state === "idle")) {
-          break;
-        }
-      }
+        return world.live.size === 2 && states.every((state) => state === "idle");
+      });
+      yield* waitUntil(() => refusedIdle, "refused cards to return to idle and c5/c6 to mount");
       // Four refused cards held no slot: the other two mounted.
       assert.deepStrictEqual([...world.live].sort(), ["c5", "c6"]);
       for (const id of ["c1", "c2", "c3", "c4"]) {
@@ -336,6 +355,7 @@ describe("PreviewFrameMachine graph", () => {
     loose({ type: "xstate.timeout.state", stateId: "previewFrame.engaged.held" } as {
       type: string;
     }),
+    loose({ type: "xstate.done.actor", actorId: "slot", output: undefined } as { type: string }),
     loose({ type: "xstate.done.actor", actorId: "restore", output: undefined } as { type: string }),
   ];
 

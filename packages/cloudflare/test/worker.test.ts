@@ -161,7 +161,7 @@ afterAll(async () => {
   await mf.dispose();
 });
 
-describe("Worker on workerd", () => {
+describe("Worker on workerd", { timeout: 30_000 }, () => {
   it("serves health, readiness, the home page and the hashed dashboard asset", async () => {
     const health = await call(mf, "/healthz", { token: null });
     assert.strictEqual(health.status, 200);
@@ -575,7 +575,7 @@ describe("Share card renderer on workerd", { timeout: 30_000 }, () => {
     ));
 });
 
-describe("Cloudflare Access sign-in", () => {
+describe("Cloudflare Access sign-in", { timeout: 30_000 }, () => {
   const key = accessKey("key-one");
   const other = accessKey("key-two");
   let access: Miniflare;

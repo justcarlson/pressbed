@@ -86,14 +86,16 @@ export const makePreviewFrameMachine = (pool: PreviewPool, host: PreviewHost) =>
             Effect.uninterruptible(
               host.mount(input.card).pipe(
                 Effect.tap((ok) =>
-                  Effect.sync(() => {
-                    input.parent.send({ type: ok ? "GRANTED" : "PREEMPT" });
-                  }),
+                  ok
+                    ? Effect.sync(() => {
+                        input.parent.send({ type: "GRANTED" });
+                      })
+                    : Effect.void,
                 ),
               ),
             ),
           );
-          // No frame, no load to wait for: give the slot back at once.
+          // No frame, no load to wait for: return so `onDone` frees the slot without a racing PREEMPT.
           if (!mounted) {
             return;
           }
@@ -152,6 +154,7 @@ export const makePreviewFrameMachine = (pool: PreviewPool, host: PreviewHost) =>
           id: "slot",
           src: slotActor,
           input: ({ context, self }) => ({ card: context.card, parent: self }),
+          onDone: { target: idle },
         },
         on: { PREEMPT: { target: idle } },
         states: {

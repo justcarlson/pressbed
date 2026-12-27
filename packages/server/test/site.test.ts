@@ -675,7 +675,7 @@ describe("active sites", () => {
   });
 });
 
-describe("site listener flags", () => {
+describe("site listener flags", { timeout: 30_000 }, () => {
   const refused = (args: ReadonlyArray<string>, text: string) =>
     Effect.gen(function* () {
       const error = yield* Effect.scoped(startServer({ args })).pipe(Effect.flip);

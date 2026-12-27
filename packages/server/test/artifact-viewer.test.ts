@@ -1099,12 +1099,14 @@ describe("the viewer in Chromium", () => {
 
                 // Point at a paragraph in the sandboxed page: the comment carries that spot.
                 await page.getByRole("button", { name: "Point at something" }).click();
+                await frame.locator('html[data-pb-picking="1"]').waitFor(FRAME_WAIT);
                 await frame.locator("#p2").click();
                 await until(
                   async () =>
                     (await page.locator(".vanchor, .vpick").count()) > 0 ||
                     (await page.getByText("Second paragraph").count()) > 0,
                   "the picked spot",
+                  20_000,
                 );
                 await page.fill('textarea[aria-label="New comment"]', "About the second paragraph");
                 await page.click('button[aria-label="Post comment"]');

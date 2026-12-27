@@ -334,6 +334,7 @@ const gateResults = (
     lint: { result: "success", outputs },
     node: { result: "success" },
     browser: { result: "success" },
+    "browser-audit": { result: "success" },
     ...Object.fromEntries(
       Object.entries(SCOPED_JOBS).map(([name, key]) => [
         name,
@@ -354,19 +355,27 @@ describe("ci.yml", () => {
     const jobs = CI.jobs;
     assert.deepStrictEqual(Object.keys(jobs).sort(), [
       "browser",
+      "browser-audit",
       "container",
       "lint",
       "node",
       "quality-gate",
     ]);
     const gate = job(CI, "quality-gate");
-    assert.deepStrictEqual([...needs(gate)].sort(), ["browser", "container", "lint", "node"]);
+    assert.deepStrictEqual([...needs(gate)].sort(), [
+      "browser",
+      "browser-audit",
+      "container",
+      "lint",
+      "node",
+    ]);
     assert.strictEqual(gate.if, "always()");
     for (const [name, key] of Object.entries(SCOPED_JOBS)) {
       assert.deepStrictEqual(needs(job(CI, name)), ["lint"]);
       assert.strictEqual(job(CI, name).if, `needs.lint.outputs.${key} == 'true'`);
     }
-    for (const name of ["lint", "node", "browser"]) assert.notProperty(job(CI, name), "if");
+    for (const name of ["lint", "node", "browser", "browser-audit"])
+      assert.notProperty(job(CI, name), "if");
     for (const name of Object.keys(jobs)) {
       assert.notProperty(job(CI, name), "continue-on-error");
       for (const step of steps(job(CI, name))) {
@@ -382,7 +391,7 @@ describe("ci.yml", () => {
       .filter((name) => name !== "")
       .sort();
     const ciProjects = [
-      ...`${commands(job(CI, "node"))}\n${commands(job(CI, "browser"))}`.matchAll(
+      ...`${commands(job(CI, "node"))}\n${commands(job(CI, "browser"))}\n${commands(job(CI, "browser-audit"))}`.matchAll(
         /--project\s+([\w-]+)/g,
       ),
     ]
@@ -397,7 +406,7 @@ describe("ci.yml", () => {
     assert.strictEqual(runGate(gateResults(scopedOut)).status, 0);
   });
 
-  for (const name of ["lint", "node", "browser"]) {
+  for (const name of ["lint", "node", "browser", "browser-audit"]) {
     for (const result of BAD_RESULTS) {
       quiet(`fails the gate when ${name} is ${result}`, () => {
         assert.notStrictEqual(runGate(gateResults({}, { [name]: result })).status, 0);

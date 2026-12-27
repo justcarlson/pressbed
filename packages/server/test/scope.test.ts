@@ -243,7 +243,7 @@ describe("scopeAllows", () => {
       "",
     ];
     for (const path of tricks) {
-      for (const scope of ["node", "ro", "rw", "worker"]) {
+      for (const scope of ["node", "ro", "rw", "worker", "turn"]) {
         for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]) {
           assert.isFalse(scopeAllows(scope, method, path), `${scope} ${method} ${path}`);
         }

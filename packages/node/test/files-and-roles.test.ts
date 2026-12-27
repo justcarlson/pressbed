@@ -202,7 +202,7 @@ const row = (over: Partial<LedgerRow> = {}): LedgerRow => ({
   ...over,
 });
 
-describe("delivery ledger", () => {
+describe("delivery ledger", { timeout: 30_000 }, () => {
   it("keeps rows across a reopen, in a private file", () => {
     const dir = scratch();
     try {

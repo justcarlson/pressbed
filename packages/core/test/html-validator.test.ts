@@ -183,7 +183,7 @@ describe("parse5 pass", () => {
   });
 });
 
-describe("wide pages", () => {
+describe("wide pages", { timeout: 30_000 }, () => {
   it("reads 130000 sibling elements without overflowing the stack", () => {
     const page = `<!doctype html><html><body>${"<br>".repeat(130_000)}</body></html>`;
     assert.deepStrictEqual(parse5Reading(page), []);

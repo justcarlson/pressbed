@@ -52,12 +52,16 @@ const until = async <A>(
   what: string,
   probe: () => Promise<A | undefined | false>,
   ms = 20_000,
+  detail?: () => Promise<string> | string,
 ): Promise<A> => {
   const stop = Date.now() + ms;
   for (;;) {
     const found = await probe();
     if (found !== undefined && found !== false) return found;
-    if (Date.now() > stop) throw new Error(`timed out waiting for ${what}`);
+    if (Date.now() > stop) {
+      const extra = detail === undefined ? "" : `: ${await detail()}`;
+      throw new Error(`timed out waiting for ${what}${extra}`);
+    }
     await pause(40);
   }
 };
@@ -1211,7 +1215,13 @@ const openViewer = (tab: Tab, site: SiteWorld, id: string, query = "") =>
     const handle = await tab.page.waitForSelector("#pb-frame", FRAME_WAIT);
     const frame = await handle.contentFrame();
     if (frame === null) throw new Error("the viewer frame has no content");
-    await frame.waitForLoadState("load");
+    // Wait until the frame has left `about:blank` for `/c/` before awaiting `load`.
+    await until(
+      "the content frame URL",
+      async () => frame.url().includes("/c/"),
+      FRAME_WAIT.timeout,
+    );
+    await frame.waitForLoadState("load", FRAME_WAIT);
     return frame;
   });
 
@@ -1306,7 +1316,8 @@ const openViewerFrame = async (page: Page): Promise<Frame> => {
   const handle = await page.waitForSelector("#pb-frame", FRAME_WAIT);
   const frame = await handle.contentFrame();
   if (frame === null) throw new Error("the viewer frame has no content");
-  await frame.waitForLoadState("load");
+  await until("the content frame URL", async () => frame.url().includes("/c/"), FRAME_WAIT.timeout);
+  await frame.waitForLoadState("load", FRAME_WAIT);
   return frame;
 };
 const until2 = <A>(
@@ -1327,14 +1338,20 @@ const pageHtml = (n: number): string => `<!doctype html><html lang="en"><head><m
 <script>
 window.__versions = [];
 window.__marker = "same page";
+window.__saveClicks = 0;
+window.__saveError = null;
 window.addEventListener("pressbed:version", function (event) { window.__versions.push(event.detail.version); });
 var saved = 0;
 document.getElementById("save").addEventListener("click", function () {
+  window.__saveClicks += 1;
   var art = window.pressbed.use("artifact");
   art.info().then(function (info) {
     saved += 1;
     return art.write({ "saved.txt": String(saved) }, { base: info.version, msg: "page save " + saved });
-  }).then(function () { document.getElementById("count").textContent = String(saved); });
+  }).then(
+    function () { document.getElementById("count").textContent = String(saved); },
+    function (error) { window.__saveError = String(error); },
+  );
 });
 </script></body></html>`;
 
@@ -1555,12 +1572,34 @@ describe("realtime and collaboration, browser", () => {
           assert.isString(lease);
           yield* run(async () => {
             await until("the first tick", async () => (await ticksOf(tab).count()) === 1);
+            // Wait for the inline script to attach the click listener before clicking `#save`.
+            await frame.waitForFunction(
+              () => (window as any).__marker === "same page",
+              null,
+              FRAME_WAIT,
+            );
             // The page's own button saves through the bridge: a counter and a new version.
             await frame.locator("#save").click();
             await until(
               "the saved counter",
               async () => (await frame.locator("#count").innerText()) === "1",
               30_000,
+              async () => {
+                const diag = await Effect.runPromise(
+                  Effect.tryPromise({
+                    try: () =>
+                      frame.evaluate(() => ({
+                        url: window.location.href,
+                        count: document.getElementById("count")?.textContent,
+                        clicks: (window as any).__saveClicks,
+                        marker: (window as any).__marker,
+                        saveError: (window as any).__saveError,
+                      })),
+                    catch: (error) => String(error),
+                  }).pipe(Effect.catch((evalError) => Effect.succeed({ evalError }))),
+                );
+                return JSON.stringify({ diag, problems: tab.problems, failed: tab.failed });
+              },
             );
             await until("two ticks", async () => (await ticksOf(tab).count()) === 2, 30_000);
           });

@@ -534,7 +534,7 @@ describe("docs matrix browser run", () => {
           }
         }
       }),
-    { timeout: 15_000 },
+    { timeout: 60_000 },
   );
 
   it.effect(

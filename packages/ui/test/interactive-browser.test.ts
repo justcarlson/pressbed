@@ -39,11 +39,16 @@ it.effect(
       const [interactiveHtml, interactiveMeta] = bundle(
         doc(
           "1",
-          "<style>#pb [data-pb-panel]{display:flex}</style>" +
-            '<div id="pb" data-slot="tabs" data-pb-tabs>' +
+          "<style>#pb-flex [data-pb-panel]{display:flex}</style>" +
+            '<div id="pb-default" data-slot="tabs" data-pb-tabs>' +
             '<div data-slot="tab-list"><button data-pb-tab="a">A</button><button data-pb-tab="b">B</button></div>' +
-            '<div data-slot="tab-panel" data-pb-panel="a">Panel A</div>' +
-            '<div data-slot="tab-panel" data-pb-panel="b" hidden>Panel B</div>' +
+            '<div data-slot="tab-panel" data-pb-panel="a">Default A</div>' +
+            '<div data-slot="tab-panel" data-pb-panel="b" hidden>Default B</div>' +
+            "</div>" +
+            '<div id="pb-flex" data-slot="tabs" data-pb-tabs>' +
+            '<div data-slot="tab-list"><button data-pb-tab="a">A</button><button data-pb-tab="b">B</button></div>' +
+            '<div data-slot="tab-panel" data-pb-panel="a">Flex A</div>' +
+            '<div data-slot="tab-panel" data-pb-panel="b" hidden>Flex B</div>' +
             "</div>" +
             '<div><button data-pb-filter="regions" data-pb-filter-value="south">South</button></div>' +
             '<div data-pb-filter-group="regions">' +
@@ -56,23 +61,46 @@ it.effect(
 
       yield* Effect.promise(() => page.setContent(interactiveHtml));
 
+      const defA1 = yield* Effect.promise(() =>
+        page.locator('#pb-default [data-pb-panel="a"]').evaluate(boxState),
+      );
+      const defB1 = yield* Effect.promise(() =>
+        page.locator('#pb-default [data-pb-panel="b"]').evaluate(boxState),
+      );
+      assert.notStrictEqual(defA1.display, "none");
+      assert.isAbove(defA1.height, 0);
+      assert.strictEqual(defB1.display, "none");
+      assert.strictEqual(defB1.height, 0);
+
+      yield* Effect.promise(() => page.locator('#pb-default [data-pb-tab="b"]').click());
+      const defA2 = yield* Effect.promise(() =>
+        page.locator('#pb-default [data-pb-panel="a"]').evaluate(boxState),
+      );
+      const defB2 = yield* Effect.promise(() =>
+        page.locator('#pb-default [data-pb-panel="b"]').evaluate(boxState),
+      );
+      assert.strictEqual(defA2.display, "none");
+      assert.strictEqual(defA2.height, 0);
+      assert.notStrictEqual(defB2.display, "none");
+      assert.isAbove(defB2.height, 0);
+
       const panelA1 = yield* Effect.promise(() =>
-        page.locator('#pb [data-pb-panel="a"]').evaluate(boxState),
+        page.locator('#pb-flex [data-pb-panel="a"]').evaluate(boxState),
       );
       const panelB1 = yield* Effect.promise(() =>
-        page.locator('#pb [data-pb-panel="b"]').evaluate(boxState),
+        page.locator('#pb-flex [data-pb-panel="b"]').evaluate(boxState),
       );
       assert.strictEqual(panelA1.display, "flex");
       assert.isAbove(panelA1.height, 0);
       assert.strictEqual(panelB1.display, "none");
       assert.strictEqual(panelB1.height, 0);
 
-      yield* Effect.promise(() => page.locator('#pb [data-pb-tab="b"]').click());
+      yield* Effect.promise(() => page.locator('#pb-flex [data-pb-tab="b"]').click());
       const panelA2 = yield* Effect.promise(() =>
-        page.locator('#pb [data-pb-panel="a"]').evaluate(boxState),
+        page.locator('#pb-flex [data-pb-panel="a"]').evaluate(boxState),
       );
       const panelB2 = yield* Effect.promise(() =>
-        page.locator('#pb [data-pb-panel="b"]').evaluate(boxState),
+        page.locator('#pb-flex [data-pb-panel="b"]').evaluate(boxState),
       );
       assert.strictEqual(panelA2.display, "none");
       assert.strictEqual(panelA2.height, 0);

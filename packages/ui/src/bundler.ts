@@ -1229,8 +1229,6 @@ const SVG_GRAPHIC_TAGS: ReadonlySet<string> = new Set([
   "polyline",
   "polygon",
   "text",
-  "image",
-  "use",
 ]);
 
 const SVG_INERT_TAGS: ReadonlySet<string> = new Set([
@@ -1245,27 +1243,95 @@ const SVG_INERT_TAGS: ReadonlySet<string> = new Set([
   "metadata",
 ]);
 
-/** Tracks nested SVG containers so only concrete primitives outside inert tags count as rendered. */
-export class SvgGraphicTracker {
-  private readonly stack: Array<string> = [];
+const SVG_REF_CONTAINER_TAGS: ReadonlySet<string> = new Set(["defs", "symbol", "g"]);
 
-  onStart(tag: string, closed: boolean): boolean {
+interface SvgStackEntry {
+  readonly tag: string;
+  readonly id: string | undefined;
+  readonly inert: boolean;
+}
+
+interface SvgRootState {
+  readonly stack: Array<SvgStackEntry>;
+  readonly graphicIds: Set<string>;
+  readonly useRefs: Set<string>;
+}
+
+const extractSvgFragmentRef = (
+  attrs: ReadonlyMap<string, string> | undefined,
+): string | undefined => {
+  const raw = (attrs?.get("href") ?? attrs?.get("xlink:href") ?? "").trim();
+  if (!raw.startsWith("#") || raw.length <= 1) return undefined;
+  return raw.slice(1);
+};
+
+/** Tracks nested SVG containers so only concrete primitives (or same-SVG `<use>` refs to them) count as rendered. */
+export class SvgGraphicTracker {
+  private readonly roots: Array<SvgRootState> = [];
+
+  onStart(tag: string, closed: boolean, attrs?: ReadonlyMap<string, string>): boolean {
     if (tag === "svg") {
-      if (!closed) this.stack.push("svg");
+      if (!closed) this.roots.push({ stack: [], graphicIds: new Set(), useRefs: new Set() });
       return false;
     }
-    if (this.stack.length === 0) return false;
-    if (SVG_INERT_TAGS.has(tag)) {
-      if (!closed) this.stack.push(tag);
-      return false;
+    const root = this.roots[this.roots.length - 1];
+    if (root === undefined) return false;
+    const idRaw = attrs?.get("id")?.trim();
+    const id = idRaw !== undefined && idRaw.length > 0 ? idRaw : undefined;
+    const isInert = SVG_INERT_TAGS.has(tag);
+    const inInert = isInert || root.stack.some((entry) => entry.inert);
+    const isGraphic = SVG_GRAPHIC_TAGS.has(tag);
+    const inNonRefInert = root.stack.some(
+      (entry) => entry.inert && !SVG_REF_CONTAINER_TAGS.has(entry.tag),
+    );
+    let matched = false;
+    if (isGraphic) {
+      if (!inInert) {
+        matched = true;
+      } else {
+        if (id !== undefined && !inNonRefInert) {
+          root.graphicIds.add(id);
+          if (root.useRefs.has(id)) matched = true;
+        }
+        for (const entry of root.stack) {
+          if (entry.id !== undefined) {
+            root.graphicIds.add(entry.id);
+            if (root.useRefs.has(entry.id)) matched = true;
+          }
+        }
+      }
+    } else if (tag === "use" && !inInert) {
+      const ref = extractSvgFragmentRef(attrs);
+      if (ref !== undefined) {
+        if (root.graphicIds.has(ref)) {
+          matched = true;
+        } else {
+          root.useRefs.add(ref);
+        }
+      }
     }
-    return SVG_GRAPHIC_TAGS.has(tag) && !this.stack.some((entry) => SVG_INERT_TAGS.has(entry));
+    if (!closed && !VOID_ELEMENTS.has(tag)) {
+      const refId =
+        (isGraphic || SVG_REF_CONTAINER_TAGS.has(tag)) && !inNonRefInert ? id : undefined;
+      root.stack.push({ tag, id: refId, inert: isInert });
+    }
+    return matched;
   }
 
   onEnd(tag: string): void {
-    if (this.stack.length === 0 || (tag !== "svg" && !SVG_INERT_TAGS.has(tag))) return;
-    const index = this.stack.lastIndexOf(tag);
-    if (index >= 0) this.stack.length = index;
+    if (this.roots.length === 0) return;
+    if (tag === "svg") {
+      this.roots.pop();
+      return;
+    }
+    const root = this.roots[this.roots.length - 1];
+    if (root === undefined) return;
+    for (let i = root.stack.length - 1; i >= 0; i -= 1) {
+      if (root.stack[i]?.tag === tag) {
+        root.stack.length = i;
+        return;
+      }
+    }
   }
 }
 
@@ -1275,8 +1341,8 @@ export const hasRenderedSvgGraphics = (html: string): boolean => {
   let found = false;
   const tracker = new SvgGraphicTracker();
   class GraphicFinder extends Parser {
-    protected override start(tag: string, _a: ReadonlyMap<string, string>, closed: boolean): void {
-      if (!found && tracker.onStart(tag, closed)) found = true;
+    protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
+      if (!found && tracker.onStart(tag, closed, a)) found = true;
     }
     protected override end(tag: string): void {
       if (!found) tracker.onEnd(tag);
@@ -1291,6 +1357,8 @@ interface FigureRange {
   readonly begin: number;
   readonly end: number;
   readonly specIndex?: number;
+  readonly captionAttrs?: ReadonlyMap<string, string>;
+  readonly captionSelfClosing?: boolean;
 }
 
 interface VizFigureFrame {
@@ -1301,7 +1369,13 @@ interface VizFigureFrame {
   hasSvg: boolean;
   readonly specs: Array<string>;
   readonly childStack: Array<string>;
-  openCaption: { readonly begin: number; readonly depth: number } | undefined;
+  openCaption:
+    | {
+        readonly begin: number;
+        readonly depth: number;
+        readonly attrs: ReadonlyMap<string, string>;
+      }
+    | undefined;
   openSvg: { readonly begin: number; readonly depth: number } | undefined;
   readonly ranges: Array<FigureRange>;
 }
@@ -1374,9 +1448,13 @@ class InlineChartCompiler extends Parser {
 
   protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
     if (this.openSpec !== undefined) return;
-    if (this.svgTracker.onStart(tag, closed)) {
-      for (const frame of this.stack) {
-        if (frame.isViz) frame.hasSvg = true;
+    if (this.svgTracker.onStart(tag, closed, a)) {
+      for (let i = this.stack.length - 1; i >= 0; i -= 1) {
+        const current = this.stack[i];
+        if (current !== undefined && current.isViz) {
+          current.hasSvg = true;
+          break;
+        }
       }
     }
     if (tag === "figure" && !closed) {
@@ -1423,9 +1501,15 @@ class InlineChartCompiler extends Parser {
         frame.openCaption === undefined
       ) {
         if (closed) {
-          frame.ranges.push({ kind: "figcaption", begin: this.tokenStart, end: this.afterTag() });
+          frame.ranges.push({
+            kind: "figcaption",
+            begin: this.tokenStart,
+            end: this.afterTag(),
+            captionAttrs: a,
+            captionSelfClosing: true,
+          });
         } else {
-          frame.openCaption = { begin: this.tokenStart, depth: frame.childStack.length };
+          frame.openCaption = { begin: this.tokenStart, depth: frame.childStack.length, attrs: a };
         }
       } else if (tag === "svg" && frame.openSvg === undefined && frame.openCaption === undefined) {
         if (closed) {
@@ -1486,10 +1570,9 @@ class InlineChartCompiler extends Parser {
       );
       if (result.ok) {
         const mergedAttrs = mergeFigureAttrs(frame.attrs, result.parts.attrs);
-        const captions = frame.ranges
+        const captionRanges = frame.ranges
           .filter((r) => r.kind === "figcaption")
-          .sort((a, b) => a.begin - b.begin)
-          .map((r) => this.html.slice(r.begin, r.end));
+          .sort((a, b) => a.begin - b.begin);
         const removeRanges = frame.ranges
           .filter(
             (r) =>
@@ -1507,10 +1590,35 @@ class InlineChartCompiler extends Parser {
         }
         siblingParts.push(this.html.slice(cursor, this.tokenStart));
         const siblings = siblingParts.join("").trim();
-        const figcaption = captions.length > 0 ? captions.join("") : result.parts.figcaption;
+        let figcaption = result.parts.figcaption;
+        let body = result.parts.body;
+        if (captionRanges.length > 0) {
+          const first = captionRanges[0];
+          const existingId = first?.captionAttrs?.get("id")?.trim() ?? "";
+          const figId =
+            mergedAttrs.find(([k]) => k === "id")?.[1]?.trim() ||
+            result.parts.attrs.find(([k]) => k === "id")?.[1]?.trim() ||
+            "plot";
+          const effectiveCaptionId = existingId.length > 0 ? existingId : `${figId}-caption`;
+          const escapedId = htmlEscape(effectiveCaptionId);
+          figcaption = captionRanges
+            .map((r, i) => {
+              if (i !== 0 || existingId.length > 0) return this.html.slice(r.begin, r.end);
+              const attrs = new Map(r.captionAttrs);
+              attrs.set("id", effectiveCaptionId);
+              const patchedOpen = `<figcaption ${formatFigureAttrs(Array.from(attrs.entries()))}${r.captionSelfClosing ? "/>" : ">"}`;
+              const openClose = this.html.indexOf(">", r.begin);
+              if (openClose < 0 || openClose >= r.end) return patchedOpen;
+              return `${patchedOpen}${this.html.slice(openClose + 1, r.end)}`;
+            })
+            .join("");
+          body = body.replace(/<svg\b[^>]*\baria-labelledby="[^"]*"[^>]*>/iu, (svgOpen) =>
+            svgOpen.replace(/\baria-labelledby="[^"]*"/iu, `aria-labelledby="${escapedId}"`),
+          );
+        }
         const html =
           `<figure ${formatFigureAttrs(mergedAttrs)}>` +
-          `${figcaption}${result.parts.body}${siblings}${result.parts.data}${result.parts.table}` +
+          `${figcaption}${body}${siblings}${result.parts.data}${result.parts.table}` +
           `</figure>`;
         this.replacements.push({ begin: frame.begin, end, html });
       } else {
@@ -1531,6 +1639,8 @@ class InlineChartCompiler extends Parser {
         kind: "figcaption",
         begin: frame.openCaption.begin,
         end: this.endOffset(),
+        captionAttrs: frame.openCaption.attrs,
+        captionSelfClosing: false,
       });
       frame.openCaption = undefined;
     }
@@ -1545,23 +1655,41 @@ class InlineChartCompiler extends Parser {
   }
 }
 
+const MAX_INLINE_CHART_PASSES = 32;
+
 const compileInlineCharts = (
   html: string,
 ): { readonly html: string; readonly warnings: ReadonlyArray<string> } => {
   if (!html.includes("data-viz-data")) return { html, warnings: [] };
-  const compiler = run(new InlineChartCompiler(html), html);
-  if (compiler.replacements.length === 0) return { html, warnings: compiler.warnings };
-  // Keep outermost replacements when viz figures are nested.
-  const sorted = [...compiler.replacements].sort((a, b) => a.begin - b.begin || b.end - a.end);
-  const out: Array<string> = [];
-  let cursor = 0;
-  for (const item of sorted) {
-    if (item.begin < cursor) continue;
-    out.push(html.slice(cursor, item.begin), item.html);
-    cursor = item.end;
+  let current = html;
+  let warnings: ReadonlyArray<string> = [];
+  for (let pass = 0; pass < MAX_INLINE_CHART_PASSES; pass += 1) {
+    const compiler = run(new InlineChartCompiler(current), current);
+    warnings = compiler.warnings;
+    if (compiler.replacements.length === 0) break;
+    // Compile innermost figures first so nested viz figures settle in one bundle() call.
+    const innermost = compiler.replacements.filter(
+      (a) =>
+        !compiler.replacements.some(
+          (b) =>
+            a !== b && a.begin <= b.begin && b.end <= a.end && (a.begin < b.begin || a.end > b.end),
+        ),
+    );
+    const sorted = [...innermost].sort((a, b) => a.begin - b.begin);
+    const out: Array<string> = [];
+    let cursor = 0;
+    for (const item of sorted) {
+      if (item.begin < cursor) continue;
+      out.push(current.slice(cursor, item.begin), item.html);
+      cursor = item.end;
+    }
+    out.push(current.slice(cursor));
+    const next = out.join("");
+    if (next === current) break;
+    current = next;
+    if (innermost.length === compiler.replacements.length) break;
   }
-  out.push(html.slice(cursor));
-  return { html: out.join(""), warnings: compiler.warnings };
+  return { html: current, warnings };
 };
 
 /**

@@ -62,6 +62,18 @@ describe("pure-space lint precision (A2–A4)", () => {
         "border-left shorthand after border-left-width 0",
         ".note { border-left-width: 0; border-left: 4px solid red; }",
       ],
+      [
+        "border-left shorthand 0 width overridden by border-left-width 4px (S13)",
+        ".card { border-left: 0 solid currentColor; border-left-width: 4px; }",
+      ],
+      [
+        "border shorthand 0 width overridden by border-width 4px (S13)",
+        ".card { border: 0 solid currentColor; border-width: 4px; }",
+      ],
+      [
+        "important border-left shorthand not overridden by non-important width 0 (S13)",
+        ".card { border-left: 4px solid currentColor !important; border-left-width: 0; }",
+      ],
     ] as const) {
       it.effect(`flags ${label}`, () =>
         Effect.sync(() => {
@@ -141,6 +153,10 @@ describe("pure-space lint precision (A2–A4)", () => {
       [
         "border-left shorthand overridden by border-left-width 0",
         ".note { border-left: 4px solid red; border-left-width: 0; }",
+      ],
+      [
+        "border-left-style solid paired with border-inline-start-width 0 (S10)",
+        ".card { border-left-style: solid; border-inline-start-width: 0; }",
       ],
     ] as const) {
       it.effect(`allows ${label}`, () =>
@@ -277,6 +293,20 @@ describe("pure-space lint precision (A2–A4)", () => {
         page(
           ".ring-2:focus, .ring-2:active { box-shadow: 0 0 0 2px currentColor; }",
           '<div class="ring-2">Interactive</div>',
+        ),
+      ],
+      [
+        "scoped focus-visible utility class used in HTML (S9)",
+        page(
+          "main .ring-2:focus-visible { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Scoped focus</div>',
+        ),
+      ],
+      [
+        "element-qualified focus-visible utility class used in HTML (S9)",
+        page(
+          "div.ring-2:focus-visible { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Typed focus</div>',
         ),
       ],
       ["box-shadow none on card", page(".card { box-shadow: none; }")],

@@ -12,7 +12,6 @@ import {
   SvgGraphicTracker,
   bundle,
   scan,
-  stripComments,
   stripStamp,
   type BundleMeta,
   type Target,
@@ -69,9 +68,6 @@ const JS_URL_RE = /^(?:javascript|vbscript):/iu;
 // C0 controls and space: every code point below `!`.
 const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 const EXTERNAL_URL_RE = /^(?:https?:|\/\/)/iu;
-const CSS_URL_RE = /\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)/giu;
-const CSS_IMPORT_RE =
-  /@import(?:\s+|\s*(?=["']|url\())(?:url\(\s*)?(?:"([^"]*)"|'([^']*)'|([^\s);"']+))/giu;
 const URL_ATTRS: ReadonlyArray<string> = ["href", "src", "action", "formaction", "xlink:href"];
 const SHA256_RE = /^[0-9a-f]{64}$/u;
 const UNSAFE_RUNTIME_RES: ReadonlyArray<RegExp> = [
@@ -157,16 +153,102 @@ const srcsetHasExternalUrl = (srcset: string): boolean => {
   return false;
 };
 
-const cssHasExternalUrl = (css: string): boolean => {
-  const plain = stripComments(css);
-  for (const re of [CSS_URL_RE, CSS_IMPORT_RE]) {
-    re.lastIndex = 0;
-    let match = re.exec(plain);
-    while (match !== null) {
-      const raw = match[1] ?? match[2] ?? match[3] ?? "";
-      if (isExternalAssetUrl(raw)) return true;
-      match = re.exec(plain);
+const skipCssTrivia = (css: string, start: number): number => {
+  let i = start;
+  const n = css.length;
+  while (i < n) {
+    const ch = css[i] ?? "";
+    if (/\s/u.test(ch)) {
+      i += 1;
+    } else if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      if (end < 0) return n;
+      i = end + 2;
+    } else {
+      break;
     }
+  }
+  return i;
+};
+
+const readCssString = (css: string, start: number): readonly [value: string, next: number] => {
+  const quote = css[start] ?? "";
+  let i = start + 1;
+  let value = "";
+  const n = css.length;
+  while (i < n) {
+    const ch = css[i] ?? "";
+    if (ch === "\\") {
+      if (i + 1 < n) value += css[i + 1] ?? "";
+      i += 2;
+      continue;
+    }
+    if (ch === quote) return [value, i + 1];
+    value += ch;
+    i += 1;
+  }
+  return [value, n];
+};
+
+const readCssUrlOrImportTarget = (
+  css: string,
+  start: number,
+  isImport: boolean,
+): readonly [value: string, next: number] => {
+  let i = skipCssTrivia(css, start);
+  const n = css.length;
+  if (isImport && css.slice(i, i + 4).toLowerCase() === "url(") {
+    i = skipCssTrivia(css, i + 4);
+  }
+  const ch = css[i] ?? "";
+  if (ch === '"' || ch === "'") return readCssString(css, i);
+  const begin = i;
+  while (i < n) {
+    const cur = css[i] ?? "";
+    if (/[\s);"']/u.test(cur)) break;
+    i += 1;
+  }
+  return [css.slice(begin, i), i];
+};
+
+const cssHasExternalUrl = (css: string): boolean => {
+  const n = css.length;
+  let i = 0;
+  while (i < n) {
+    const ch = css[i] ?? "";
+    if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      if (end < 0) return false;
+      i = end + 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      [, i] = readCssString(css, i);
+      continue;
+    }
+    if (ch === "@" && css.slice(i, i + 7).toLowerCase() === "@import") {
+      const after = css[i + 7] ?? "";
+      if (
+        after.length > 0 &&
+        (/[\s"'/]/u.test(after) || css.slice(i + 7, i + 11).toLowerCase() === "url(")
+      ) {
+        const [raw, next] = readCssUrlOrImportTarget(css, i + 7, true);
+        if (isExternalAssetUrl(raw)) return true;
+        i = next;
+        continue;
+      }
+    }
+    if (
+      (ch === "u" || ch === "U") &&
+      css.slice(i, i + 4).toLowerCase() === "url(" &&
+      (i === 0 || !/[\w-]/u.test(css[i - 1] ?? ""))
+    ) {
+      const [raw, next] = readCssUrlOrImportTarget(css, i + 4, false);
+      if (isExternalAssetUrl(raw)) return true;
+      i = next;
+      continue;
+    }
+    i += 1;
   }
   return false;
 };
@@ -548,9 +630,13 @@ class SafetyParser extends Parser {
         plotSpecLine: this.getpos()[0],
         hasRenderedSvg: false,
       });
-    } else if (this.svgTracker.onStart(tag, closed)) {
-      for (const frame of this.figureStack) {
-        if (frame.isViz) frame.hasRenderedSvg = true;
+    } else if (this.svgTracker.onStart(tag, closed, attrs)) {
+      for (let i = this.figureStack.length - 1; i >= 0; i -= 1) {
+        const frame = this.figureStack[i];
+        if (frame !== undefined && frame.isViz) {
+          frame.hasRenderedSvg = true;
+          break;
+        }
       }
     } else if (tag === "template" && !closed && attrs.has("data-viz-data")) {
       this.openTemplate = {

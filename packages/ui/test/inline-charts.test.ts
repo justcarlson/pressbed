@@ -156,7 +156,11 @@ describe("inline chart compilation and A1", () => {
         assert.include(bundled, 'aria-label="Revenue trend"');
         assert.include(bundled, 'data-viz-tier="2"');
         assert.include(bundled, 'data-pb-chart="1"');
-        assert.include(bundled, "<figcaption>Author Q4 revenue summary</figcaption>");
+        assert.include(
+          bundled,
+          '<figcaption id="rev-fig-caption">Author Q4 revenue summary</figcaption>',
+        );
+        assert.include(bundled, 'aria-labelledby="rev-fig-caption"');
         assert.notInclude(bundled, `>${INTERACTIVE_SPEC.title}</figcaption>`);
         assert.include(bundled, '<p class="source-note">Source: Internal ledger.</p>');
         assert.notInclude(bundled, "<g></g>");
@@ -165,6 +169,57 @@ describe("inline chart compilation and A1", () => {
         assert.strictEqual(bundle(bundled)[0], bundled);
         assert.isTrue(verifyHtml(bundled).ok);
       }),
+  );
+
+  it.effect("links compiled SVG aria-labelledby to preserved figcaption id (S11)", () =>
+    Effect.sync(() => {
+      const noId = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz"><figcaption>Share by region</figcaption><template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+      );
+      const [bundledNoId, metaNoId] = bundle(noId);
+      assert.deepStrictEqual(metaNoId.warnings, []);
+      assert.include(
+        bundledNoId,
+        `<figcaption id="${BAR_SPEC.id}-caption">Share by region</figcaption>`,
+      );
+      assert.include(bundledNoId, `aria-labelledby="${BAR_SPEC.id}-caption"`);
+      assert.isTrue(verifyHtml(bundledNoId).ok);
+
+      const withId = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz"><figcaption id="regions">Share by region</figcaption><template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+      );
+      const [bundledWithId, metaWithId] = bundle(withId);
+      assert.deepStrictEqual(metaWithId.warnings, []);
+      assert.include(bundledWithId, '<figcaption id="regions">Share by region</figcaption>');
+      assert.include(bundledWithId, 'aria-labelledby="regions"');
+      assert.notInclude(bundledWithId, `aria-labelledby="${BAR_SPEC.id}-caption"`);
+      assert.isTrue(verifyHtml(bundledWithId).ok);
+    }),
+  );
+
+  it.effect("compiles nested viz figures in a single bundle pass (S12)", () =>
+    Effect.sync(() => {
+      const subSpec = { ...BAR_SPEC, id: "subchart", title: "Subchart" };
+      const raw = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz">` +
+          `<figure data-slot="viz"><template data-viz-data>${JSON.stringify(subSpec)}</template></figure>` +
+          `<template data-viz-data>${JSON.stringify(BAR_SPEC)}</template>` +
+          `</figure>`,
+      );
+      const [pass1, meta1] = bundle(raw);
+      assert.deepStrictEqual(meta1.warnings, []);
+      assert.strictEqual((pass1.match(/<svg\b[^>]*role="img"/gu) ?? []).length, 2);
+      assert.include(pass1, 'id="subchart"');
+      assert.include(pass1, `id="${BAR_SPEC.id}"`);
+      const report = verifyHtml(pass1);
+      assert.deepStrictEqual(report.errors, []);
+      assert.deepStrictEqual(report.warnings, []);
+      assert.isTrue(report.ok);
+      assert.strictEqual(bundle(pass1)[0], pass1);
+    }),
   );
 
   it.effect("requires visible SVG primitives outside inert containers in both bundler and A1", () =>
@@ -178,6 +233,9 @@ describe("inline chart compilation and A1", () => {
         '<svg><marker id="k"><polygon points="0,0 1,1 0,1"/></marker></svg>',
         '<svg><pattern id="p"><line x1="0" y1="0" x2="1" y2="1"/></pattern></svg>',
         "<svg><title>Empty</title><desc>None</desc><metadata>{}</metadata></svg>",
+        '<svg viewBox="0 0 300 240"><use href="#chart-bars"/></svg>',
+        '<svg><image href="data:image/png;base64,AA=="/></svg>',
+        '<svg><defs><g id="empty"></g></defs><use href="#empty"/></svg>',
       ];
       for (const svg of inertSvgs) {
         assert.isFalse(hasRenderedSvgGraphics(svg), svg);
@@ -196,9 +254,11 @@ describe("inline chart compilation and A1", () => {
       }
       const visibleSvgs = [
         '<svg><defs><path id="p" d="M0 0h10"/></defs><use href="#p"/></svg>',
+        '<svg><defs><symbol id="s"><rect width="4" height="4"/></symbol></defs><use href="#s"/></svg>',
+        '<svg><use href="#later"/><defs><path id="later" d="M0 0h10"/></defs></svg>',
         "<svg><g><rect width='4' height='4'/></g></svg>",
         "<svg><text>Label</text></svg>",
-        '<svg><image href="data:image/png;base64,AA=="/></svg>',
+        '<svg><path d="M0 0h10v10H0z"/></svg>',
         '<svg><polyline points="0,0 1,1"/></svg>',
       ];
       for (const svg of visibleSvgs) {
@@ -364,6 +424,13 @@ describe("A5 offline strictness", () => {
         page("1", "<p>x</p>", "", "<style>@import 'https://example.test/theme.css';</style>"),
         page("1", "<p>x</p>", "", '<style>@import "//example.test/a.css";</style>'),
         page("1", "<p>x</p>", "", '<style>@import"https://example.test/tight.css";</style>'),
+        page("1", "<p>x</p>", "", '<style>@import url("https://example.test/url.css");</style>'),
+        page(
+          "1",
+          "<p>x</p>",
+          "",
+          '<style>.hero{background:url("https://example.test/x.png")}</style>',
+        ),
       ];
       for (const bad of badCases) {
         const report = verifyHtml(bad);
@@ -391,9 +458,11 @@ describe("A5 offline strictness", () => {
           '<img src="data:image/png;base64,iVBORw0KGgo=" alt="local">' +
           '<img srcset="data:image/png;base64,abc,def 1x" alt="local-set">',
         "",
-        '<style>/* url(https://example.com/ignored.png) @import "https://example.com/no.css"; */ @import "local.css"; p{color:inherit}</style>',
+        `<style>/* url(https://example.com/ignored.png) @import "https://example.com/no.css"; */ @import "local.css"; .card:before{content:'@import "https://example.test/theme.css"'} p{color:inherit}</style>`,
       );
-      assert.deepStrictEqual(verifyHtml(good).errors, []);
+      const goodReport = verifyHtml(good);
+      assert.deepStrictEqual(goodReport.errors, []);
+      assert.deepStrictEqual(goodReport.warnings, []);
     }),
   );
 });

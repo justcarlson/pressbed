@@ -1150,6 +1150,9 @@ export class Composer {
       if (this.wants(chunk.condition)) parts.push(chunk.css);
       if (chunk.file === TOKENS_AFTER && chunk.id === "canvas") parts.push(this.tokensCss());
     }
+    if (this.f.pbInteractiveNeeded) {
+      parts.push("[data-pb-item][hidden],[data-pb-panel][hidden]{display:none!important}");
+    }
     return parts.join("");
   }
 }

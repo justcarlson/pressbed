@@ -139,6 +139,8 @@ describe("inline chart compilation and A1", () => {
     Effect.sync(() => {
       const cases = [
         `<figure data-slot="viz"><template><svg><rect width="10" height="10"/></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        `<figure data-slot="viz"><template><svg><clipPath id="c"><rect width="10" height="10"/></clipPath></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        `<figure data-slot="viz"><template><svg><mask id="m"><circle r="5"/></mask></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
         `<figure data-slot="viz"><template><svg aria-label="template"><rect width="10" height="10"/></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
         `<figure data-slot="viz"><template><template><svg aria-label="nested"><rect width="10" height="10"/></svg></template><svg aria-label="outer"><rect width="10" height="10"/></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
         `<figure data-slot="viz"><svg viewBox="0 0 100 100"><template><rect width="10" height="10"/></template></svg><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
@@ -146,33 +148,69 @@ describe("inline chart compilation and A1", () => {
       ];
       for (const figure of cases) {
         const raw = page("1 pack=grid archetype=decision interactive=viz", figure);
+        const rawReport = verifyHtml(raw);
         assert.include(
-          verifyHtml(raw).errors.map((e) => e.code),
+          rawReport.errors.map((e) => e.code),
           "ui-viz-unrendered",
           figure,
         );
+        assert.deepStrictEqual(rawReport.warnings, [], figure);
         const [bundled, meta] = bundle(raw);
         assert.deepStrictEqual(meta.warnings, [], figure);
         assert.include(bundled, "data-pb-plot-box", figure);
         assert.strictEqual(bundle(bundled)[0], bundled, figure);
         const report = verifyHtml(bundled);
         assert.deepStrictEqual(report.errors, [], figure);
-        if (figure.includes("aria-label=") || figure.includes("viewBox=")) {
-          assert.deepStrictEqual(report.warnings, [], figure);
-          assert.isTrue(report.ok, figure);
-        }
+        assert.deepStrictEqual(report.warnings, [], figure);
+        assert.isTrue(report.ok, figure);
       }
       // Inert <template> wrapping a <figure data-slot="viz"> with a plot spec is not flagged or compiled.
-      const inertFigure = page(
+      for (const spec of [
+        `<script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script>`,
+        `<template data-viz-data>${JSON.stringify(BAR_SPEC)}</template>`,
+      ]) {
+        const inertFigure = page(
+          "1 pack=grid archetype=decision interactive=viz",
+          `<template><figure data-slot="viz">${spec}</figure></template>`,
+        );
+        const inertRawReport = verifyHtml(inertFigure);
+        assert.deepStrictEqual(inertRawReport.errors, [], spec);
+        assert.deepStrictEqual(inertRawReport.warnings, [], spec);
+        assert.isTrue(inertRawReport.ok, spec);
+        const [inertBundled, inertMeta] = bundle(inertFigure);
+        assert.deepStrictEqual(inertMeta.warnings, [], spec);
+        assert.notInclude(inertBundled, "data-pb-plot-box", spec);
+        const inertBundledReport = verifyHtml(inertBundled);
+        assert.deepStrictEqual(inertBundledReport.errors, [], spec);
+        assert.deepStrictEqual(inertBundledReport.warnings, [], spec);
+        assert.isTrue(inertBundledReport.ok, spec);
+      }
+      // A live viz figure next to an inert template-wrapped viz figure compiles and verifies cleanly.
+      const livePlusInert = page(
         "1 pack=grid archetype=decision interactive=viz",
-        `<template><figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure></template>`,
+        `<figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>` +
+          `<template><figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure></template>`,
       );
-      assert.notInclude(
-        verifyHtml(inertFigure).errors.map((e) => e.code),
-        "ui-viz-unrendered",
+      assert.deepStrictEqual(
+        verifyHtml(livePlusInert).errors.map((e) => e.code),
+        ["ui-viz-unrendered"],
       );
-      const [inertBundled] = bundle(inertFigure);
-      assert.notInclude(inertBundled, "data-pb-plot-box");
+      const [livePlusInertBundled, livePlusInertMeta] = bundle(livePlusInert);
+      assert.deepStrictEqual(livePlusInertMeta.warnings, []);
+      assert.include(livePlusInertBundled, "data-pb-plot-box");
+      const livePlusInertReport = verifyHtml(livePlusInertBundled);
+      assert.deepStrictEqual(livePlusInertReport.errors, []);
+      assert.deepStrictEqual(livePlusInertReport.warnings, []);
+      assert.isTrue(livePlusInertReport.ok);
+      // An unclosed <figure data-slot="viz"> inside <template> never grants viz ownership outside.
+      const leakedFigure = page(
+        "1 pack=grid archetype=decision interactive=viz",
+        `<template><figure data-slot="viz"></template><script type="application/json" data-viz-data>{"rows":[]}</script>`,
+      );
+      assert.deepStrictEqual(
+        verifyHtml(leakedFigure).errors.map((e) => e.code),
+        ["ui-script"],
+      );
     }),
   );
 

@@ -59,6 +59,7 @@ type TemplateRecord = {
 
 type FigureFrame = {
   readonly isViz: boolean;
+  readonly templateDepth: number;
   hasPlotSpec: boolean;
   plotSpecLine: number;
   hasRenderedSvg: boolean;
@@ -636,9 +637,10 @@ class SafetyParser extends Parser {
       } else {
         this.templateDepth += 1;
       }
-    } else if (this.templateDepth === 0 && tag === "figure" && !closed) {
+    } else if (tag === "figure" && !closed) {
       this.figureStack.push({
         isViz: attrs.get("data-slot") === "viz",
+        templateDepth: this.templateDepth,
         hasPlotSpec: false,
         plotSpecLine: this.getpos()[0],
         hasRenderedSvg: false,
@@ -690,6 +692,12 @@ class SafetyParser extends Parser {
     }
     if (this.openTemplate !== undefined) return;
     if (tag === "template" && this.templateDepth > 0) {
+      while (
+        this.figureStack.length > 0 &&
+        (this.figureStack[this.figureStack.length - 1]?.templateDepth ?? -1) >= this.templateDepth
+      ) {
+        this.figureStack.pop();
+      }
       this.templateDepth -= 1;
       return;
     }
@@ -707,17 +715,20 @@ class SafetyParser extends Parser {
           ),
         );
       }
-    } else if (tag === "figure" && this.templateDepth === 0) {
-      const frame = this.figureStack.pop();
-      if (frame !== undefined && frame.isViz && frame.hasPlotSpec && !frame.hasRenderedSvg) {
-        this.errors.push(
-          issueAt(
-            "ui-viz-unrendered",
-            "The viz figure contains a plot spec with no rendered SVG.",
-            "Run pressbed ui bundle to compile inline data-viz-data charts into static SVG.",
-            frame.plotSpecLine,
-          ),
-        );
+    } else if (tag === "figure") {
+      const top = this.figureStack[this.figureStack.length - 1];
+      if (top !== undefined && top.templateDepth === this.templateDepth) {
+        const frame = this.figureStack.pop();
+        if (frame !== undefined && frame.isViz && frame.hasPlotSpec && !frame.hasRenderedSvg) {
+          this.errors.push(
+            issueAt(
+              "ui-viz-unrendered",
+              "The viz figure contains a plot spec with no rendered SVG.",
+              "Run pressbed ui bundle to compile inline data-viz-data charts into static SVG.",
+              frame.plotSpecLine,
+            ),
+          );
+        }
       }
     }
     if (tag === "script" && this.openScript !== undefined) {

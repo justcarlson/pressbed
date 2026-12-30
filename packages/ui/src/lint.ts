@@ -1466,8 +1466,72 @@ class SvgLabels extends HtmlParser {
 
 const countMatches = (re: RegExp, text: string): number => [...text.matchAll(re)].length;
 
+class TemplateBlanker extends Parser {
+  readonly spans: Array<{ readonly begin: number; readonly end: number }> = [];
+  private depth = 0;
+  private openStart: number | undefined = undefined;
+  private readonly source: string;
+
+  constructor(source: string) {
+    super();
+    this.source = source;
+  }
+
+  protected override start(
+    tag: string,
+    _attrs: ReadonlyMap<string, string>,
+    closed: boolean,
+  ): void {
+    if (tag !== "template") return;
+    if (closed) {
+      if (this.depth === 0) this.spans.push({ begin: this.tokenStart, end: this.afterTag() });
+      return;
+    }
+    if (this.depth === 0) this.openStart = this.tokenStart;
+    this.depth += 1;
+  }
+
+  protected override end(tag: string): void {
+    if (tag !== "template" || this.depth === 0) return;
+    this.depth -= 1;
+    if (this.depth === 0 && this.openStart !== undefined) {
+      const close = this.source.indexOf(">", this.tokenStart);
+      this.spans.push({
+        begin: this.openStart,
+        end: close < 0 ? this.source.length : close + 1,
+      });
+      this.openStart = undefined;
+    }
+  }
+
+  finish(): void {
+    if (this.depth > 0 && this.openStart !== undefined) {
+      this.spans.push({ begin: this.openStart, end: this.source.length });
+      this.openStart = undefined;
+      this.depth = 0;
+    }
+  }
+}
+
+const blankTemplates = (source: string): string => {
+  if (!/<template\b/iu.test(source)) return source;
+  const finder = new TemplateBlanker(source);
+  finder.parse(source);
+  finder.finish();
+  if (finder.spans.length === 0) return source;
+  const parts: Array<string> = [];
+  let at = 0;
+  for (const span of finder.spans) {
+    if (span.begin < at) continue;
+    parts.push(source.slice(at, span.begin), blank(source.slice(span.begin, span.end)));
+    at = span.end;
+  }
+  parts.push(source.slice(at));
+  return parts.join("");
+};
+
 const checkCharts = (text: string, issues: Array<LintIssue>): void => {
-  const scrubbed = text.replace(SCRIPT_RE, blank);
+  const scrubbed = blankTemplates(text.replace(SCRIPT_RE, blank));
   const charts = new ChartParser();
   charts.parse(scrubbed);
   for (const match of scrubbed.matchAll(SVG_RE)) {

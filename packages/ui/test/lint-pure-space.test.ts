@@ -437,6 +437,24 @@ describe("pure-space lint precision (A2–A4)", () => {
           '<div class="wrapper"><select aria-label="Region"><option>North</option></select><div class="card">Plain</div></div>',
         );
         assert.lengthOf(pureSpace(ancestorHasSelect), 1);
+
+        const isInstrumentAndCard = page(
+          ":is(button, .card) { box-shadow: 0 0 0 2px blue; }",
+          '<button type="button">OK</button><div class="card" tabindex="0">Card</div>',
+        );
+        assert.lengthOf(pureSpace(isInstrumentAndCard), 1);
+
+        const isInstrumentAndHasSelect = page(
+          ":is(button, .card:has(select)) { box-shadow: 0 0 0 2px blue; }",
+          '<button type="button">OK</button><div class="card"><select aria-label="Region"><option>North</option></select></div>',
+        );
+        assert.lengthOf(pureSpace(isInstrumentAndHasSelect), 1);
+
+        const whereInstrumentAndNegatedFocus = page(
+          ":where(button, .ring-2:not(:focus-visible)) { box-shadow: 0 0 0 2px blue; }",
+          '<button type="button">OK</button><div class="ring-2" tabindex="0">Ring</div>',
+        );
+        assert.lengthOf(pureSpace(whereInstrumentAndNegatedFocus), 1);
       }),
     );
 
@@ -555,6 +573,48 @@ describe("pure-space lint precision (A2–A4)", () => {
         page(
           ".card:is(:has(:focus-visible), :active) { box-shadow: 0 0 0 3px blue; }",
           '<div class="card"><a href="#summary">View</a></div>',
+        ),
+      ],
+      [
+        ":is(button, .card:focus-visible) unified exemption (S9)",
+        page(
+          ":is(button, .card:focus-visible) { box-shadow: 0 0 0 2px blue; }",
+          '<button type="button">OK</button><div class="card" tabindex="0">Card</div>',
+        ),
+      ],
+      [
+        ":where(button, .card:focus-visible) unified exemption (S9)",
+        page(
+          ":where(button, .card:focus-visible) { box-shadow: 0 0 0 2px blue; }",
+          '<button type="button">OK</button><div class="card" tabindex="0">Card</div>',
+        ),
+      ],
+      [
+        ".card:is(button, :focus-visible) and .card:where(button, :focus-visible) (S9)",
+        page(
+          ".card:is(button, :focus-visible) { box-shadow: 0 0 0 2px blue; } .card:where(button, :focus-visible) { border: 1px solid blue; }",
+          '<button class="card" type="button">OK</button><div class="card" tabindex="0">Card</div>',
+        ),
+      ],
+      [
+        ":is(select, .wrapper:focus-visible .card) unified exemption (S9)",
+        page(
+          ":is(select, .wrapper:focus-visible .card) { box-shadow: 0 0 0 2px blue; }",
+          '<select aria-label="Region"><option>North</option></select><div class="wrapper" tabindex="0"><div class="card">Card</div></div>',
+        ),
+      ],
+      [
+        ":is(button, .ring-2:focus-visible) utility exemption (S9)",
+        page(
+          ":is(button, .ring-2:focus-visible) { box-shadow: 0 0 0 2px blue; }",
+          '<button type="button">OK</button><div class="ring-2" tabindex="0">Ring</div>',
+        ),
+      ],
+      [
+        ".ring-2:where(button, :focus-visible) utility exemption (S9)",
+        page(
+          ".ring-2:where(button, :focus-visible) { box-shadow: 0 0 0 2px blue; }",
+          '<button class="ring-2" type="button">OK</button><div class="ring-2" tabindex="0">Ring</div>',
         ),
       ],
       ["box-shadow none on card", page(".card { box-shadow: none; }")],

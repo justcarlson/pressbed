@@ -240,11 +240,11 @@ const splitSelectors = (selector: string): ReadonlyArray<string> =>
 const isSelectorCombinator = (ch: string): boolean =>
   ch === " " || ch === "\t" || ch === "\n" || ch === ">" || ch === "+" || ch === "~";
 
-const selectorParts = (selector: string): ReadonlyArray<string> =>
+const splitCombinatorParts = (selector: string): ReadonlyArray<string> =>
   splitTopLevel(selector, isSelectorCombinator);
 
 const selectorSubject = (selector: string): string => {
-  const parts = selectorParts(selector);
+  const parts = splitCombinatorParts(selector);
   return parts[parts.length - 1] ?? selector;
 };
 
@@ -661,7 +661,7 @@ const isPureSpaceViolation = (
   rawDecls: string,
   docRtl: boolean,
 ): boolean => {
-  if (isInstrumentSelector(sel) || hasInteractivePseudo(sel)) return false;
+  if (isExemptSelector(sel)) return false;
   const subject = selectorSubject(sel);
   const panel = PANEL_RE.test(sel);
   const subjectPanel = PANEL_RE.test(subject);
@@ -772,129 +772,100 @@ const findClosingParen = (input: string, openIndex: number): number => {
   return -1;
 };
 
-const isInstrumentPart = (part: string): boolean => {
+const skipQuoted = (input: string, openIndex: number): number => {
+  const quote = input[openIndex] ?? "";
+  for (let i = openIndex + 1; i < input.length; i += 1) {
+    const ch = input[i] ?? "";
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch === quote) return i;
+  }
+  return input.length;
+};
+
+const skipBracketed = (input: string, openIndex: number): number => {
+  let quote = "";
+  for (let i = openIndex + 1; i < input.length; i += 1) {
+    const ch = input[i] ?? "";
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (quote.length > 0) {
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "]") return i;
+  }
+  return input.length;
+};
+
+const matchesCompoundExemption = (part: string, allowInstrument: boolean): boolean => {
   let base = "";
-  let allInstrumentAlt = false;
   for (let i = 0; i < part.length; i += 1) {
     const ch = part[i] ?? "";
     if (ch === "\\") {
-      base += part.slice(i, i + 2);
+      if (allowInstrument) base += part.slice(i, i + 2);
       i += 1;
       continue;
     }
     if (ch === '"' || ch === "'") {
-      const start = i;
-      const quote = ch;
-      for (i += 1; i < part.length; i += 1) {
-        if (part[i] === "\\") i += 1;
-        else if (part[i] === quote) break;
-      }
-      base += part.slice(start, i + 1);
+      const end = skipQuoted(part, i);
+      if (allowInstrument) base += part.slice(i, end + 1);
+      i = end;
       continue;
     }
     if (ch === "[") {
-      const start = i;
-      let quote = "";
-      for (i += 1; i < part.length; i += 1) {
-        const c = part[i] ?? "";
-        if (c === "\\") {
-          i += 1;
-          continue;
-        }
-        if (quote.length > 0) {
-          if (c === quote) quote = "";
-          continue;
-        }
-        if (c === '"' || c === "'") quote = c;
-        else if (c === "]") break;
-      }
-      base += part.slice(start, i + 1);
+      const end = skipBracketed(part, i);
+      if (allowInstrument) base += part.slice(i, end + 1);
+      i = end;
       continue;
     }
     if (ch !== ":") {
-      base += ch;
+      if (allowInstrument) base += ch;
       continue;
     }
     if (part[i + 1] === ":") {
-      base += "::";
+      if (allowInstrument) base += "::";
       i += 1;
       continue;
     }
     const nameMatch = /^[a-z-]+/iu.exec(part.slice(i + 1));
     if (nameMatch === null) {
-      base += ch;
+      if (allowInstrument) base += ch;
       continue;
     }
     const name = nameMatch[0].toLowerCase();
     const afterName = i + 1 + name.length;
     if (part[afterName] === "(") {
       const close = findClosingParen(part, afterName);
-      if (name === "has" || name === "not" || name === "is" || name === "where") {
-        if ((name === "is" || name === "where") && close >= 0) {
-          const args = splitTopLevel(part.slice(afterName + 1, close), (c) => c === ",");
-          if (args.length > 0 && args.every(isInstrumentSelector)) allInstrumentAlt = true;
-        }
-        i = close >= 0 ? close : part.length;
-        continue;
+      if (close >= 0 && (name === "is" || name === "where" || name === "has")) {
+        const args = splitTopLevel(part.slice(afterName + 1, close), (c) => c === ",");
+        const argCheck =
+          allowInstrument && (name === "is" || name === "where")
+            ? isExemptSelector
+            : hasInteractivePseudo;
+        if (args.length > 0 && args.every(argCheck)) return true;
       }
-    }
-    base += part.slice(i, afterName);
-    i = afterName - 1;
-  }
-  return allInstrumentAlt || INSTRUMENT_RE.test(base);
-};
-
-const isInstrumentSelector = (sel: string): boolean => selectorParts(sel).some(isInstrumentPart);
-
-const isInteractivePseudoOnly = (subject: string): boolean => {
-  for (let i = 0; i < subject.length; i += 1) {
-    const ch = subject[i] ?? "";
-    if (ch === "\\") {
-      i += 1;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      const quote = ch;
-      for (i += 1; i < subject.length; i += 1) {
-        if (subject[i] === "\\") i += 1;
-        else if (subject[i] === quote) break;
-      }
-      continue;
-    }
-    if (ch === "[") {
-      for (i += 1; i < subject.length; i += 1) {
-        if (subject[i] === "\\") i += 1;
-        else if (subject[i] === "]") break;
-      }
-      continue;
-    }
-    if (ch !== ":") continue;
-    if (subject[i + 1] === ":") {
-      i += 1;
-      continue;
-    }
-    const nameMatch = /^[a-z-]+/iu.exec(subject.slice(i + 1));
-    if (nameMatch === null) continue;
-    const name = nameMatch[0].toLowerCase();
-    const afterName = i + 1 + name.length;
-    if (subject[afterName] === "(") {
-      const close = findClosingParen(subject, afterName);
-      if ((name === "is" || name === "where" || name === "has") && close >= 0) {
-        const inner = subject.slice(afterName + 1, close);
-        const args = splitTopLevel(inner, (c) => c === ",");
-        if (args.length > 0 && args.every(hasInteractivePseudo)) return true;
-      }
-      i = close >= 0 ? close : subject.length;
+      i = close >= 0 ? close : part.length;
       continue;
     }
     if (INTERACTIVE_PSEUDO_NAMES.has(name)) return true;
+    if (allowInstrument) base += part.slice(i, afterName);
     i = afterName - 1;
   }
-  return false;
+  return allowInstrument && INSTRUMENT_RE.test(base);
 };
 
+const isExemptCompound = (part: string): boolean => matchesCompoundExemption(part, true);
+
+const isExemptSelector = (sel: string): boolean => splitCombinatorParts(sel).some(isExemptCompound);
+
 const hasInteractivePseudo = (sel: string): boolean =>
-  selectorParts(sel).some(isInteractivePseudoOnly);
+  splitCombinatorParts(sel).some((part) => matchesCompoundExemption(part, false));
 
 const isRelevantUtilityProp = (prop: string): boolean =>
   prop === "box-shadow" ||
@@ -915,7 +886,7 @@ const recordUtilityState = (
   const relevant = decls.filter((d) => isRelevantUtilityProp(d.prop));
   if (relevant.length === 0) return;
   const subject = selectorSubject(sel);
-  const isInteractive = hasInteractivePseudo(sel);
+  const isExempt = isExemptSelector(sel);
   const classes = plainUtilityClassesInSelector(subject);
   if (classes.length === 0) return;
   const bareMatch = /^\.([a-z0-9_-]+)$/iu.exec(sel);
@@ -931,12 +902,12 @@ const recordUtilityState = (
     });
   for (const cls of classes) {
     const hasActive = hasActiveForClass(cls);
-    if (isInteractive) {
+    if (isExempt) {
       if (hasActive) states.interactive.add(cls);
     } else if (bareMatch !== null) {
       if (hasActive) states.active.add(cls);
       else states.inactive.add(cls);
-    } else if (!isInstrumentSelector(sel) && hasActive) {
+    } else if (hasActive) {
       states.active.add(cls);
     }
   }

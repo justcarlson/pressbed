@@ -8,7 +8,7 @@ import {
   CHART_EXAMPLES,
   CHART_REQUIRED_FIELDS,
 } from "../src/archetype-starters.ts";
-import { bundle, UI_VERSION } from "../src/bundler.ts";
+import { Parser, bundle, UI_VERSION } from "../src/bundler.ts";
 import * as T from "../src/color/tokens.ts";
 import { execute } from "../src/cli.ts";
 import * as C from "../src/contract.ts";
@@ -508,6 +508,20 @@ describe("pressbed-ui init", () => {
 
   it.effect("verifies every archetype starter cleanly for default and --full", () =>
     Effect.gen(function* () {
+      const collectDataParts = (html: string): Map<string, Array<string>> => {
+        const parts = new Map<string, Array<string>>();
+        class DataPartCollector extends Parser {
+          protected override start(tag: string, attrs: ReadonlyMap<string, string>): void {
+            const part = attrs.get("data-part");
+            if (part === undefined) return;
+            const list = parts.get(part) ?? [];
+            list.push(tag);
+            parts.set(part, list);
+          }
+        }
+        new DataPartCollector().parse(html);
+        return parts;
+      };
       for (const archetype of C.ARCHETYPE_IDS) {
         const pack = C.ARCHETYPES[archetype].defaultPack;
         for (const extra of [[], ["--full"]] as const) {
@@ -517,13 +531,19 @@ describe("pressbed-ui init", () => {
             result.stdout,
             `<meta name="pressbed-ui" content="1 pack=${pack} archetype=${archetype}">`,
           );
+          const actualParts = collectDataParts(result.stdout);
           for (const entry of ARCHETYPE_DATA_PARTS[archetype]) {
-            if (entry.part === "dot-plot" || entry.part === "digest") continue;
-            assert.include(
-              result.stdout,
-              `data-part="${entry.part}"`,
-              `${archetype} missing data-part="${entry.part}"`,
-            );
+            const tags = actualParts.get(entry.part) ?? [];
+            if (entry.part !== "dot-plot" && entry.part !== "digest") {
+              assert.isAbove(tags.length, 0, `${archetype} missing data-part="${entry.part}"`);
+            }
+            for (const tag of tags) {
+              assert.strictEqual(
+                tag,
+                entry.element,
+                `${archetype} data-part="${entry.part}" emitted <${tag}>, catalog declares <${entry.element}>`,
+              );
+            }
           }
           assert.include(result.stdout, "<details>");
           assert.include(result.stdout, 'data-align="end"');

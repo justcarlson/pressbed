@@ -1,13 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
-import { bundle, MAX_HTML_BYTES } from "../src/bundler.ts";
+import { bundle, hasRenderedSvgGraphics, MAX_HTML_BYTES } from "../src/bundler.ts";
 import {
   PB_INTERACTIVE_RUNTIME_BYTES,
   PB_INTERACTIVE_RUNTIME_JS,
   PB_INTERACTIVE_RUNTIME_SHA256,
 } from "../src/interactive-runtime-bundle.ts";
-import { TRUSTED_VIZ_DIGESTS, verifyHtml } from "../src/verify.ts";
+import { orderedTargets, TRUSTED_VIZ_DIGESTS, verifyHtml } from "../src/verify.ts";
 import { PB_CHART_RUNTIME_JS, PB_CHART_RUNTIME_SHA256 } from "../src/viz/chart-runtime-bundle.ts";
 import { decodePlotJsonEffect } from "../src/viz/plot-adapter.ts";
 
@@ -132,6 +132,78 @@ describe("inline chart compilation and A1", () => {
         '<figure data-slot="viz"><script type="application/json" data-viz-data>{"rows":[{"a":1}]}</script></figure>',
       );
       assert.deepStrictEqual(verifyHtml(rowsOnly).errors, []);
+    }),
+  );
+
+  it.effect(
+    "preserves author figure attrs, figcaption, and sibling notes when compiling inline charts",
+    () =>
+      Effect.sync(() => {
+        const raw = page(
+          "1 pack=grid archetype=decision",
+          `<figure id="rev-fig" class="lead-chart wide" data-slot="viz" data-track="q4" aria-label="Revenue trend">` +
+            `<svg viewBox="0 0 100 100"><g></g></svg>` +
+            `<figcaption>Author Q4 revenue summary</figcaption>` +
+            `<script type="application/json" data-viz-data>${JSON.stringify(INTERACTIVE_SPEC)}</script>` +
+            `<p class="source-note">Source: Internal ledger.</p>` +
+            `</figure>`,
+        );
+        const [bundled, meta] = bundle(raw);
+        assert.deepStrictEqual(meta.warnings, []);
+        assert.include(bundled, 'id="rev-fig"');
+        assert.include(bundled, 'class="lead-chart wide"');
+        assert.include(bundled, 'data-track="q4"');
+        assert.include(bundled, 'aria-label="Revenue trend"');
+        assert.include(bundled, 'data-viz-tier="2"');
+        assert.include(bundled, 'data-pb-chart="1"');
+        assert.include(bundled, "<figcaption>Author Q4 revenue summary</figcaption>");
+        assert.notInclude(bundled, `>${INTERACTIVE_SPEC.title}</figcaption>`);
+        assert.include(bundled, '<p class="source-note">Source: Internal ledger.</p>');
+        assert.notInclude(bundled, "<g></g>");
+        assert.include(bundled, "data-viz-legend");
+        assert.include(bundled, "<details data-viz-table>");
+        assert.strictEqual(bundle(bundled)[0], bundled);
+        assert.isTrue(verifyHtml(bundled).ok);
+      }),
+  );
+
+  it.effect("requires visible SVG primitives outside inert containers in both bundler and A1", () =>
+    Effect.sync(() => {
+      const inertSvgs = [
+        "<svg><g></g></svg>",
+        '<svg><defs><path d="M0 0h10"/></defs></svg>',
+        '<svg><clipPath id="c"><rect width="10" height="10"/></clipPath></svg>',
+        '<svg><mask id="m"><circle r="5"/></mask></svg>',
+        '<svg><symbol id="s"><ellipse rx="4" ry="2"/></symbol></svg>',
+        '<svg><marker id="k"><polygon points="0,0 1,1 0,1"/></marker></svg>',
+        '<svg><pattern id="p"><line x1="0" y1="0" x2="1" y2="1"/></pattern></svg>',
+        "<svg><title>Empty</title><desc>None</desc><metadata>{}</metadata></svg>",
+      ];
+      for (const svg of inertSvgs) {
+        assert.isFalse(hasRenderedSvgGraphics(svg), svg);
+        const unrendered = page(
+          "1 pack=grid archetype=decision interactive=viz",
+          `<figure data-slot="viz">${svg}<script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        );
+        assert.include(
+          verifyHtml(unrendered).errors.map((e) => e.code),
+          "ui-viz-unrendered",
+          svg,
+        );
+        const [compiled] = bundle(unrendered);
+        assert.isTrue(hasRenderedSvgGraphics(compiled), svg);
+        assert.isTrue(verifyHtml(compiled).ok, svg);
+      }
+      const visibleSvgs = [
+        '<svg><defs><path id="p" d="M0 0h10"/></defs><use href="#p"/></svg>',
+        "<svg><g><rect width='4' height='4'/></g></svg>",
+        "<svg><text>Label</text></svg>",
+        '<svg><image href="data:image/png;base64,AA=="/></svg>',
+        '<svg><polyline points="0,0 1,1"/></svg>',
+      ];
+      for (const svg of visibleSvgs) {
+        assert.isTrue(hasRenderedSvgGraphics(svg), svg);
+      }
     }),
   );
 
@@ -270,6 +342,10 @@ describe("A5 offline strictness", () => {
         page("1", '<img src="https://example.com/a.png" alt="a">'),
         page(
           "1",
+          '<img srcset="data:image/png;base64,AAAA, https://example.test/double.png 2x" alt="b">',
+        ),
+        page(
+          "1",
           '<img srcset="data:image/png;base64,abc,def 1x, https://example.com/b.png 2x" alt="b">',
         ),
         page("1", '<picture><source src="http://example.com/a.webp"></picture>'),
@@ -284,6 +360,10 @@ describe("A5 offline strictness", () => {
           "",
           "<style>.hero{background-image:url('https://example.com/bg.png')}</style>",
         ),
+        page("1", "<p>x</p>", "", '<style>@import "https://example.test/theme.css";</style>'),
+        page("1", "<p>x</p>", "", "<style>@import 'https://example.test/theme.css';</style>"),
+        page("1", "<p>x</p>", "", '<style>@import "//example.test/a.css";</style>'),
+        page("1", "<p>x</p>", "", '<style>@import"https://example.test/tight.css";</style>'),
       ];
       for (const bad of badCases) {
         const report = verifyHtml(bad);
@@ -311,7 +391,7 @@ describe("A5 offline strictness", () => {
           '<img src="data:image/png;base64,iVBORw0KGgo=" alt="local">' +
           '<img srcset="data:image/png;base64,abc,def 1x" alt="local-set">',
         "",
-        "<style>/* url(https://example.com/ignored.png) */ p{color:inherit}</style>",
+        '<style>/* url(https://example.com/ignored.png) @import "https://example.com/no.css"; */ @import "local.css"; p{color:inherit}</style>',
       );
       assert.deepStrictEqual(verifyHtml(good).errors, []);
     }),
@@ -340,6 +420,7 @@ describe("A6 interactive runtime, interactive=app, and single-target verify", ()
         const [bundled, meta] = bundle(raw, target);
         assert.deepStrictEqual(meta.warnings, []);
         assert.strictEqual(meta.uiInteractive, "viz");
+        assert.strictEqual(orderedTargets(bundled, true)[0], target);
         assert.strictEqual((bundled.match(/<script data-pb-viz-bundle/gu) ?? []).length, 1);
         assert.strictEqual((bundled.match(/<script data-pb-interactive-bundle/gu) ?? []).length, 1);
         assert.strictEqual(bundle(bundled, target)[0], bundled);

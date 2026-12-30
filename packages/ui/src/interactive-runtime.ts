@@ -23,7 +23,12 @@ const LOW = (s?: string): string => (s ?? "").trim().toLowerCase();
 const BTN = (el: Element): void => {
   if (el.tagName === "BUTTON" && !HA(el, "type")) SA(el, "type", "button");
 };
-const BOOT = (el: HTMLElement): boolean => (DS(el).pbInit ? false : ((DS(el).pbInit = "1"), true));
+const TABS_SEEN = new WeakSet<Element>();
+const FILTER_SEEN = new WeakSet<Element>();
+const BIND_SEEN = new WeakSet<Element>();
+const SORT_SEEN = new WeakSet<Element>();
+const ONCE = (seen: WeakSet<Element>, el: Element): boolean =>
+  seen.has(el) ? false : (seen.add(el), true);
 const F = "false";
 const T = "true";
 const A_ALL = "all";
@@ -130,7 +135,7 @@ const evalExpr = (expr: string, vals: ReadonlyMap<string, string>): number => {
 
 const initTabs = (root: Root): void => {
   QA(root, S_TABS).forEach((box, ci) => {
-    if (!BOOT(box)) return;
+    if (!ONCE(TABS_SEEN, box)) return;
     const tabs = QA(box, "[data-pb-tab]").filter((el) => el.closest(S_TABS) === box);
     const panels = QA(box, "[data-pb-panel]").filter((el) => el.closest(S_TABS) === box);
     if (!tabs.length) return;
@@ -246,7 +251,7 @@ const initFilters = (root: Root): void => {
       }
     };
     for (const b of btns) {
-      if (!BOOT(b)) continue;
+      if (!ONCE(FILTER_SEEN, b)) continue;
       BTN(b);
       ON(b, "click", () => {
         const v = LOW(DS(b).pbFilterValue);
@@ -256,12 +261,12 @@ const initFilters = (root: Root): void => {
       });
     }
     for (const el of inps) {
-      if (BOOT(el)) {
+      if (ONCE(FILTER_SEEN, el)) {
         ON(el, "input", apply);
         ON(el, "change", apply);
       }
     }
-    for (const el of sels) if (BOOT(el)) ON(el, "change", apply);
+    for (const el of sels) if (ONCE(FILTER_SEEN, el)) ON(el, "change", apply);
     if (btns.length) sync();
     apply();
   }
@@ -298,7 +303,7 @@ const initBindings = (root: Root): void => {
     }
   };
   for (const el of inps) {
-    if (BOOT(el)) {
+    if (ONCE(BIND_SEEN, el)) {
       ON(el, "input", render);
       ON(el, "change", render);
     }
@@ -308,7 +313,7 @@ const initBindings = (root: Root): void => {
 
 const initSort = (root: Root): void => {
   for (const tbl of QA<HTMLTableElement>(root, "table[data-pb-sort]")) {
-    if (!BOOT(tbl)) continue;
+    if (!ONCE(SORT_SEEN, tbl)) continue;
     const row = Q(tbl, "thead tr");
     if (!row) continue;
     const ths = QA<HTMLTableCellElement>(row, "th");

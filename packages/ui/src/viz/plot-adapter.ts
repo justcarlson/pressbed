@@ -27,6 +27,7 @@ import {
 import { parseTimeValue } from "./finance-math.ts";
 
 import { htmlEscape } from "../py.ts";
+import { unescape as htmlUnescape } from "../html-parser.ts";
 
 export const PLOT_MARK_TYPES = [
   "dot",
@@ -347,15 +348,40 @@ export const decodePlotJsonEffect = Effect.fn("decodePlotJsonEffect")(function* 
     ),
   );
 });
-export const renderPlotFigureEffect = Effect.fn("renderPlotFigureEffect")(function* (
+export interface PlotFigureParts {
+  readonly attrs: ReadonlyArray<readonly [string, string]>;
+  readonly figcaption: string;
+  readonly body: string;
+  readonly data: string;
+  readonly table: string;
+}
+
+const parseFigureAttrPairs = (fragment: string): ReadonlyArray<readonly [string, string]> => {
+  const attrs: Array<readonly [string, string]> = [];
+  for (const match of fragment.matchAll(/\s+([a-z][a-z0-9-]*)(?:="([^"]*)")?/giu)) {
+    const key = match[1];
+    if (key !== undefined) attrs.push([key, htmlUnescape(match[2] ?? "")]);
+  }
+  return attrs;
+};
+
+export const renderPlotFigurePartsEffect = Effect.fn("renderPlotFigurePartsEffect")(function* (
   spec: PlotSpec,
 ) {
   const problem = invalidSpec(spec);
   if (problem) return yield* new PlotRenderError({ message: problem });
   return yield* Effect.try({
-    try: () => renderPlotFigure(spec),
+    try: () => renderPlotFigureParts(spec),
     catch: () => new PlotRenderError({ message: "Could not render plot." }),
   });
+});
+
+export const renderPlotFigureEffect = Effect.fn("renderPlotFigureEffect")(function* (
+  spec: PlotSpec,
+) {
+  const parts = yield* renderPlotFigurePartsEffect(spec);
+  const attrs = parts.attrs.map(([k, v]) => `${k}="${htmlEscape(v)}"`).join(" ");
+  return `<figure ${attrs}>${parts.figcaption}${parts.body}${parts.data}${parts.table}</figure>`;
 });
 export const renderPlotJsonEffect = Effect.fn("renderPlotJsonEffect")(function* (json: string) {
   return yield* renderPlotFigureEffect(yield* decodePlotJsonEffect(json));
@@ -1606,8 +1632,8 @@ const hudMarkup = (spec: PlotSpec) => {
   return `<div data-pb-hud>${item(last.series ?? "", name)}${values.join("")}</div>`;
 };
 
-/** Inert JSON for static charts, a validated JSON data block for pb-chart. */
-export const renderPlotFigure = (spec: PlotSpec): string => {
+/** Split a rendered Plot figure into attributes and structural parts for inline compilation. */
+export const renderPlotFigureParts = (spec: PlotSpec): PlotFigureParts => {
   const id = safeId(spec.id, "plot");
   const interactive = Boolean(spec.interactive || spec.frames?.length || spec.steps?.length);
   const sync =
@@ -1629,6 +1655,12 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     motion.figure,
     interactive ? ' data-pb-chart="1"' + attr("pb-sync-group", sync) : "",
   ].join("");
+  const attrs: ReadonlyArray<readonly [string, string]> = [
+    ["data-slot", "viz"],
+    ["data-viz-tier", "2"],
+    ["id", id],
+    ...parseFigureAttrPairs(hooks),
+  ];
   const stage = interactive
     ? `${hudMarkup(initial)}<div data-plot-scroll data-pb-stage tabindex="0" role="group" aria-label="${htmlEscape(spec.title)}">${poster}</div>`
     : `<div data-plot-scroll>${poster}</div>`;
@@ -1639,5 +1671,19 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const source = spec.source
     ? `<p data-slot="chart-source">${link(spec.source.label, spec.source.href)}</p>`
     : "";
-  return `<figure data-slot="viz" data-viz-tier="2" id="${id}"${hooks}><figcaption id="${id}-caption">${htmlEscape(spec.title)}${spec.caption ? ` <span>${htmlEscape(spec.caption)}</span>` : ""}</figcaption>${legend}${stage}${note}${source}${data}${tableMarkup(initial)}</figure>`;
+  const figcaption = `<figcaption id="${id}-caption">${htmlEscape(spec.title)}${spec.caption ? ` <span>${htmlEscape(spec.caption)}</span>` : ""}</figcaption>`;
+  return {
+    attrs,
+    figcaption,
+    body: `${legend}${stage}${note}${source}`,
+    data,
+    table: tableMarkup(initial),
+  };
+};
+
+/** Inert JSON for static charts, a validated JSON data block for pb-chart. */
+export const renderPlotFigure = (spec: PlotSpec): string => {
+  const parts = renderPlotFigureParts(spec);
+  const attrs = parts.attrs.map(([k, v]) => `${k}="${htmlEscape(v)}"`).join(" ");
+  return `<figure ${attrs}>${parts.figcaption}${parts.body}${parts.data}${parts.table}</figure>`;
 };

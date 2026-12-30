@@ -58,6 +58,10 @@ describe("pure-space lint precision (A2–A4)", () => {
         "diagram scope does not hide card accent bar",
         "[data-diagram] .card::before { width: 4px; background: var(--primary); }",
       ],
+      [
+        "border-left shorthand after border-left-width 0",
+        ".note { border-left-width: 0; border-left: 4px solid red; }",
+      ],
     ] as const) {
       it.effect(`flags ${label}`, () =>
         Effect.sync(() => {
@@ -94,6 +98,50 @@ describe("pure-space lint precision (A2–A4)", () => {
       ["card header bottom hairline", ".card header { border-bottom-width: 1px; }"],
       ["separator slot hairline", '[data-slot="separator"] { border-top-width: 1px; }'],
       ["zero border-left shorthand with solid", ".note { border-left: 0 solid transparent; }"],
+      [
+        "border-left-style solid paired with width 0",
+        ".note { border-left-style: solid; border-left-width: 0; }",
+      ],
+      [
+        "border-left-style solid paired with width 0px",
+        ".note { border-left-style: solid; border-left-width: 0px; }",
+      ],
+      [
+        "border-left-style solid paired with width 0rem",
+        ".note { border-left-style: solid; border-left-width: 0rem; }",
+      ],
+      [
+        "border-left-style solid paired with width 0em",
+        ".note { border-left-style: solid; border-left-width: 0em; }",
+      ],
+      [
+        "border-left-width 4px paired with style none",
+        ".note { border-left-width: 4px; border-left-style: none; }",
+      ],
+      [
+        "border-left-width 4px paired with style hidden",
+        ".note { border-left-width: 4px; border-left-style: hidden; }",
+      ],
+      [
+        "border-inline-start-style solid paired with width 0",
+        ".note { border-inline-start-style: solid; border-inline-start-width: 0; }",
+      ],
+      [
+        "border-left-style solid paired with border-width 0",
+        ".note { border-left-style: solid; border-width: 0; }",
+      ],
+      [
+        "border-style solid paired with border-width 0",
+        ".card { border-style: solid; border-width: 0; }",
+      ],
+      [
+        "border-style none paired with border-width 1px",
+        ".card { border-style: none; border-width: 1px; }",
+      ],
+      [
+        "border-left shorthand overridden by border-left-width 0",
+        ".note { border-left: 4px solid red; border-left-width: 0; }",
+      ],
     ] as const) {
       it.effect(`allows ${label}`, () =>
         Effect.sync(() => {
@@ -168,6 +216,22 @@ describe("pure-space lint precision (A2–A4)", () => {
       );
     }
 
+    it.effect("still flags utility class when defined both unprefixed and focus-visible", () =>
+      Effect.sync(() => {
+        const both = page(
+          ".ring-2 { box-shadow: 0 0 0 2px currentColor; } .ring-2:focus-visible { box-shadow: 0 0 0 3px red; }",
+          '<div class="ring-2">Always ringed</div>',
+        );
+        assert.lengthOf(pureSpace(both), 1);
+
+        const mixed = page(
+          ".ring-2:focus-visible { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2 border">Mixed</div>',
+        );
+        assert.lengthOf(pureSpace(mixed), 1);
+      }),
+    );
+
     for (const [label, html] of [
       ["button instrument", htmlOnly('<button class="border shadow-md">OK</button>')],
       ["input instrument", htmlOnly('<input class="border" type="text">')],
@@ -200,6 +264,20 @@ describe("pure-space lint precision (A2–A4)", () => {
       [
         "explicitly reset utility class in style",
         page(".border { border-width: 0; border-style: none; }", '<div class="border">Clean</div>'),
+      ],
+      [
+        "focus-visible-only utility class used in HTML",
+        page(
+          ".ring-2:focus-visible { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Focusable</div>',
+        ),
+      ],
+      [
+        "focus-and-active-only utility class used in HTML",
+        page(
+          ".ring-2:focus, .ring-2:active { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Interactive</div>',
+        ),
       ],
       ["box-shadow none on card", page(".card { box-shadow: none; }")],
     ] as const) {

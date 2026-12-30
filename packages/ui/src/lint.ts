@@ -134,6 +134,7 @@ const HTML_UTILITY_CLASS_RE =
 const HTML_UTILITY_INACTIVE_RE =
   /^(?:border-(?:0|none|hidden|transparent|[ls]-(?:0|none|hidden|transparent))|shadow-none|drop-shadow-none|ring-(?:0|none|inset|offset-[\w./[\]-]+))$/iu;
 const FOCUS_ACTIVE_VARIANT_RE = /(?:^|[:-])(?:focus(?:-visible|-within)?|active):/iu;
+const INTERACTIVE_UTILITY_SEL_RE = /^\.([a-z0-9_-]+)(?::(?:focus(?:-visible|-within)?|active))+$/iu;
 const UTILITY_CONTENT_TAGS = new Set([
   "div",
   "section",
@@ -167,6 +168,7 @@ interface Decl {
 interface UtilityStates {
   readonly active: Set<string>;
   readonly inactive: Set<string>;
+  readonly interactive: Set<string>;
 }
 
 interface FourSides {
@@ -407,6 +409,149 @@ const hasHorizontalHairlineOnly = (decls: ReadonlyArray<Decl>, edge: "top" | "bo
 const utilityClassesInSelector = (sel: string): ReadonlyArray<string> =>
   [...sel.matchAll(CSS_UTILITY_CLASS_RE)].map((m) => (m[1] ?? "").toLowerCase());
 
+type BorderSideKey = "top" | "right" | "bottom" | "left" | "inlineStart";
+
+interface BorderEdges {
+  readonly width: Record<BorderSideKey, string | undefined>;
+  readonly style: Record<BorderSideKey, string | undefined>;
+}
+
+const setEdgeShorthand = (
+  edges: BorderEdges,
+  sides: ReadonlyArray<BorderSideKey>,
+  value: string,
+) => {
+  const inactive = isInactiveShorthand(value);
+  const w = inactive ? "0" : "medium";
+  const s = inactive ? "none" : "solid";
+  for (const side of sides) {
+    edges.width[side] = w;
+    edges.style[side] = s;
+  }
+};
+
+const resolveBorderEdges = (decls: ReadonlyArray<Decl>): BorderEdges => {
+  const edges: BorderEdges = {
+    width: {
+      top: undefined,
+      right: undefined,
+      bottom: undefined,
+      left: undefined,
+      inlineStart: undefined,
+    },
+    style: {
+      top: undefined,
+      right: undefined,
+      bottom: undefined,
+      left: undefined,
+      inlineStart: undefined,
+    },
+  };
+  for (const { prop, value } of decls) {
+    if (prop === "border") {
+      setEdgeShorthand(edges, ["top", "right", "bottom", "left", "inlineStart"], value);
+    } else if (prop === "border-left") {
+      setEdgeShorthand(edges, ["left"], value);
+    } else if (prop === "border-inline-start") {
+      setEdgeShorthand(edges, ["inlineStart"], value);
+    } else if (prop === "border-width") {
+      const s = parseSides(value);
+      edges.width.top = s.top;
+      edges.width.right = s.right;
+      edges.width.bottom = s.bottom;
+      edges.width.left = s.left;
+      if (isInactiveWidthToken(s.left) && isInactiveWidthToken(s.right)) {
+        edges.width.inlineStart = "0";
+      } else if (!isInactiveWidthToken(s.left) && !isInactiveWidthToken(s.right)) {
+        edges.width.inlineStart = s.left;
+      }
+    } else if (prop === "border-style") {
+      const s = parseSides(value);
+      edges.style.top = s.top;
+      edges.style.right = s.right;
+      edges.style.bottom = s.bottom;
+      edges.style.left = s.left;
+      if (isInactiveStyleToken(s.left) && isInactiveStyleToken(s.right)) {
+        edges.style.inlineStart = "none";
+      } else if (!isInactiveStyleToken(s.left) && !isInactiveStyleToken(s.right)) {
+        edges.style.inlineStart = s.left;
+      }
+    } else if (prop === "border-top-width") edges.width.top = value;
+    else if (prop === "border-right-width") edges.width.right = value;
+    else if (prop === "border-bottom-width") edges.width.bottom = value;
+    else if (prop === "border-left-width") edges.width.left = value;
+    else if (prop === "border-inline-start-width") edges.width.inlineStart = value;
+    else if (prop === "border-inline-width") {
+      edges.width.left = value;
+      edges.width.right = value;
+      edges.width.inlineStart = value;
+    } else if (prop === "border-block-width") {
+      edges.width.top = value;
+      edges.width.bottom = value;
+    } else if (prop === "border-top-style") edges.style.top = value;
+    else if (prop === "border-right-style") edges.style.right = value;
+    else if (prop === "border-bottom-style") edges.style.bottom = value;
+    else if (prop === "border-left-style") edges.style.left = value;
+    else if (prop === "border-inline-start-style") edges.style.inlineStart = value;
+    else if (prop === "border-inline-style") {
+      edges.style.left = value;
+      edges.style.right = value;
+      edges.style.inlineStart = value;
+    } else if (prop === "border-block-style") {
+      edges.style.top = value;
+      edges.style.bottom = value;
+    }
+  }
+  return edges;
+};
+
+const isSideDisabled = (edges: BorderEdges, side: BorderSideKey): boolean => {
+  const w = edges.width[side];
+  const s = edges.style[side];
+  return (
+    (w !== undefined && isInactiveWidthToken(w)) || (s !== undefined && isInactiveStyleToken(s))
+  );
+};
+
+const isResolvedBorderInactive = (prop: string, value: string, edges: BorderEdges): boolean => {
+  if (isInactiveBorderDecl(prop, value)) return true;
+  if (prop === "border") {
+    return (["top", "right", "bottom", "left"] as const).every((s) => isSideDisabled(edges, s));
+  }
+  if (prop === "border-left" || prop === "border-left-width" || prop === "border-left-style") {
+    return isSideDisabled(edges, "left");
+  }
+  if (
+    prop === "border-inline-start" ||
+    prop === "border-inline-start-width" ||
+    prop === "border-inline-start-style"
+  ) {
+    return isSideDisabled(edges, "inlineStart");
+  }
+  if (prop === "border-top-width") return isSideDisabled(edges, "top");
+  if (prop === "border-right-width") return isSideDisabled(edges, "right");
+  if (prop === "border-bottom-width") return isSideDisabled(edges, "bottom");
+  if (prop === "border-block-width") {
+    return isSideDisabled(edges, "top") && isSideDisabled(edges, "bottom");
+  }
+  if (prop === "border-inline-width") {
+    return isSideDisabled(edges, "left") && isSideDisabled(edges, "right");
+  }
+  if (prop === "border-width") {
+    const sides = parseSides(value);
+    return (["top", "right", "bottom", "left"] as const).every(
+      (side) => isInactiveWidthToken(sides[side]) || isSideDisabled(edges, side),
+    );
+  }
+  if (prop === "border-style") {
+    const sides = parseSides(value);
+    return (["top", "right", "bottom", "left"] as const).every(
+      (side) => isInactiveStyleToken(sides[side]) || isSideDisabled(edges, side),
+    );
+  }
+  return false;
+};
+
 const isPureSpaceViolation = (
   sel: string,
   decls: ReadonlyArray<Decl>,
@@ -427,6 +572,7 @@ const isPureSpaceViolation = (
   const triangle = isCssTriangle(decls, pseudo, panel || utility);
   const hairlineSubject = !utility && !STRICT_PANEL_RE.test(subject) && HAIRLINE_RE.test(subject);
   const hasDropShadowUtility = utilityClasses.some((cls) => cls.startsWith("drop-shadow"));
+  const borderEdges = resolveBorderEdges(decls);
   const borderWidthLast = lastPropValue(decls, BORDER_WIDTH_PROPS);
   const borderWidthHairlineEdge =
     hairlineSubject && borderWidthLast !== undefined
@@ -447,31 +593,31 @@ const isPureSpaceViolation = (
     }
     if (diagramExempt || triangle) continue;
     if (LEFT_BORDER_SHORTHAND.has(prop) || LEFT_BORDER_LONGHAND.has(prop)) {
-      if (!isInactiveBorderDecl(prop, value)) return true;
+      if (!isResolvedBorderInactive(prop, value, borderEdges)) return true;
       continue;
     }
     if (prop === "border-width") {
-      if (isInactiveBorderDecl(prop, value)) continue;
+      if (isResolvedBorderInactive(prop, value, borderEdges)) continue;
       const sides = parseSides(value);
-      if (!isInactiveWidthToken(sides.left)) return true;
+      if (!isInactiveWidthToken(sides.left) && !isSideDisabled(borderEdges, "left")) return true;
       if ((panel || utility) && !(hairlineSubject && isSingleHorizontalWidth(sides))) return true;
       continue;
     }
     if (prop === "border-style") {
-      if (isInactiveBorderDecl(prop, value) || borderWidthHairline) continue;
+      if (isResolvedBorderInactive(prop, value, borderEdges) || borderWidthHairline) continue;
       const sides = parseSides(value);
-      if (!isInactiveStyleToken(sides.left)) return true;
+      if (!isInactiveStyleToken(sides.left) && !isSideDisabled(borderEdges, "left")) return true;
       if ((panel || utility) && !(hairlineSubject && isSingleHorizontalStyle(sides))) {
         return true;
       }
       continue;
     }
     if (prop === "border") {
-      if ((panel || utility) && !isInactiveBorderDecl(prop, value)) return true;
+      if ((panel || utility) && !isResolvedBorderInactive(prop, value, borderEdges)) return true;
       continue;
     }
     if ((panel || utility) && BOX_BORDER_WIDTH_PROPS.has(prop)) {
-      if (isInactiveBorderDecl(prop, value)) continue;
+      if (isResolvedBorderInactive(prop, value, borderEdges)) continue;
       if (
         hairlineSubject &&
         (prop === "border-top-width" || prop === "border-bottom-width") &&
@@ -507,17 +653,22 @@ const recordUtilityState = (
   decls: ReadonlyArray<Decl>,
   states: UtilityStates,
 ): void => {
-  const match = /^\.([a-z0-9_-]+)$/iu.exec(sel);
+  const interactiveMatch = INTERACTIVE_UTILITY_SEL_RE.exec(sel);
+  const bareMatch = interactiveMatch === null ? /^\.([a-z0-9_-]+)$/iu.exec(sel) : null;
+  const match = interactiveMatch ?? bareMatch;
   if (match === null) return;
   const cls = (match[1] ?? "").toLowerCase();
   const relevant = decls.filter((d) => isRelevantUtilityProp(d.prop));
   if (relevant.length === 0) return;
+  const borderEdges = resolveBorderEdges(decls);
   const hasActive = relevant.some(({ prop, value }) => {
     if (prop === "box-shadow") return !isInactiveShadow(value);
     if (prop === "filter") return cls.startsWith("drop-shadow") && isActiveDropShadowFilter(value);
-    return !isInactiveBorderDecl(prop, value);
+    return !isResolvedBorderInactive(prop, value, borderEdges);
   });
-  if (hasActive) {
+  if (interactiveMatch !== null) {
+    if (hasActive) states.interactive.add(cls);
+  } else if (hasActive) {
     states.active.add(cls);
   } else {
     states.inactive.add(cls);
@@ -683,7 +834,11 @@ const checkBreakpoints = (text: string, issues: Array<LintIssue>): void => {
 
 const checkRules = (text: string, issues: Array<LintIssue>): UtilityStates => {
   const flagged = new Set<string>();
-  const utilityStates: UtilityStates = { active: new Set(), inactive: new Set() };
+  const utilityStates: UtilityStates = {
+    active: new Set(),
+    inactive: new Set(),
+    interactive: new Set(),
+  };
   const flag = (key: string, code: string, message: string, fix: string, line: number): void => {
     if (flagged.has(key)) return;
     flagged.add(key);
@@ -763,7 +918,12 @@ const isBorderOrShadowUtilityToken = (token: string, states: UtilityStates): boo
   const colon = token.lastIndexOf(":");
   const stripped = (colon >= 0 ? token.slice(colon + 1) : token).replace(/^!/u, "").toLowerCase();
   if (stripped.length === 0 || HTML_UTILITY_INACTIVE_RE.test(stripped)) return false;
-  if (states.inactive.has(stripped) && !states.active.has(stripped)) return false;
+  if (
+    (states.inactive.has(stripped) || states.interactive.has(stripped)) &&
+    !states.active.has(stripped)
+  ) {
+    return false;
+  }
   return HTML_UTILITY_CLASS_RE.test(stripped);
 };
 

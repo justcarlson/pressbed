@@ -36,7 +36,12 @@ export const ARCHETYPE_DATA_PARTS: Readonly<
       role: "Heading and summary above a section",
       required: false,
     },
-    { part: "columns", element: "div", role: "Two-column comparison prose grid", required: false },
+    {
+      part: "columns",
+      element: "section",
+      role: "Two-column comparison prose grid",
+      required: false,
+    },
     { part: "reasons", element: "div", role: "Two-column rationale grid", required: false },
     { part: "body", element: "section", role: "Main decision body container", required: true },
     { part: "sources", element: "section", role: "Numbered reference list", required: false },

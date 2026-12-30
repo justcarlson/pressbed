@@ -9,6 +9,7 @@ import {
   META_KEYS,
   UI_VERSION,
   Parser,
+  SvgGraphicTracker,
   bundle,
   scan,
   stripComments,
@@ -69,19 +70,10 @@ const JS_URL_RE = /^(?:javascript|vbscript):/iu;
 const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 const EXTERNAL_URL_RE = /^(?:https?:|\/\/)/iu;
 const CSS_URL_RE = /\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)/giu;
+const CSS_IMPORT_RE =
+  /@import(?:\s+|\s*(?=["']|url\())(?:url\(\s*)?(?:"([^"]*)"|'([^']*)'|([^\s);"']+))/giu;
 const URL_ATTRS: ReadonlyArray<string> = ["href", "src", "action", "formaction", "xlink:href"];
 const SHA256_RE = /^[0-9a-f]{64}$/u;
-const SVG_GRAPHIC_TAGS: ReadonlySet<string> = new Set([
-  "path",
-  "rect",
-  "circle",
-  "line",
-  "polygon",
-  "polyline",
-  "ellipse",
-  "text",
-  "g",
-]);
 const UNSAFE_RUNTIME_RES: ReadonlyArray<RegExp> = [
   /\bnew\s+Function\b/u,
   /\beval\s*\(/u,
@@ -147,25 +139,34 @@ const srcsetHasExternalUrl = (srcset: string): boolean => {
     while (i < n && /[\s,]/u.test(srcset[i] ?? "")) i += 1;
     if (i >= n) break;
     const start = i;
-    while (i < n && !/\s/u.test(srcset[i] ?? "") && srcset[i] !== ",") i += 1;
-    const url = srcset.slice(start, i);
-    if (url.toLowerCase().startsWith("data:")) {
-      while (i < n && !/\s/u.test(srcset[i] ?? "")) i += 1;
-    }
+    while (i < n && !/\s/u.test(srcset[i] ?? "")) i += 1;
+    const rawUrl = srcset.slice(start, i);
+    const hasTrailingComma = rawUrl.endsWith(",");
+    const url = hasTrailingComma ? rawUrl.replace(/,+$/u, "") : rawUrl;
     if (isExternalAssetUrl(url)) return true;
-    while (i < n && srcset[i] !== ",") i += 1;
+    if (hasTrailingComma) continue;
+    let inParens = false;
+    while (i < n) {
+      const ch = srcset[i] ?? "";
+      i += 1;
+      if (ch === "(") inParens = true;
+      else if (ch === ")") inParens = false;
+      else if (ch === "," && !inParens) break;
+    }
   }
   return false;
 };
 
 const cssHasExternalUrl = (css: string): boolean => {
   const plain = stripComments(css);
-  CSS_URL_RE.lastIndex = 0;
-  let match = CSS_URL_RE.exec(plain);
-  while (match !== null) {
-    const raw = match[1] ?? match[2] ?? match[3] ?? "";
-    if (isExternalAssetUrl(raw)) return true;
-    match = CSS_URL_RE.exec(plain);
+  for (const re of [CSS_URL_RE, CSS_IMPORT_RE]) {
+    re.lastIndex = 0;
+    let match = re.exec(plain);
+    while (match !== null) {
+      const raw = match[1] ?? match[2] ?? match[3] ?? "";
+      if (isExternalAssetUrl(raw)) return true;
+      match = re.exec(plain);
+    }
   }
   return false;
 };
@@ -242,7 +243,7 @@ class SafetyParser extends Parser {
   private readonly allowExternalAssets: boolean;
   private readonly allowCustomJs: boolean;
   private readonly figureStack: Array<FigureFrame> = [];
-  private svgDepth = 0;
+  private readonly svgTracker = new SvgGraphicTracker();
   private openScript: ScriptRecord | undefined = undefined;
   private openTemplate: TemplateRecord | undefined = undefined;
   private openStyle: { readonly line: number; body: string } | undefined = undefined;
@@ -539,6 +540,7 @@ class SafetyParser extends Parser {
   }
 
   protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
+    if (this.openTemplate !== undefined) return;
     if (tag === "figure" && !closed) {
       this.figureStack.push({
         isViz: attrs.get("data-slot") === "viz",
@@ -546,9 +548,7 @@ class SafetyParser extends Parser {
         plotSpecLine: this.getpos()[0],
         hasRenderedSvg: false,
       });
-    } else if (tag === "svg" && !closed) {
-      this.svgDepth += 1;
-    } else if (this.svgDepth > 0 && SVG_GRAPHIC_TAGS.has(tag)) {
+    } else if (this.svgTracker.onStart(tag, closed)) {
       for (const frame of this.figureStack) {
         if (frame.isViz) frame.hasRenderedSvg = true;
       }
@@ -589,13 +589,15 @@ class SafetyParser extends Parser {
   }
 
   protected override end(tag: string): void {
-    if (tag === "svg" && this.svgDepth > 0) {
-      this.svgDepth -= 1;
-    } else if (tag === "template" && this.openTemplate !== undefined) {
+    if (tag === "template" && this.openTemplate !== undefined) {
       const tpl = this.openTemplate;
       this.openTemplate = undefined;
       if (tpl.insideViz && hasPlotMarks(tpl.body)) this.markPlotSpec(tpl.line);
-    } else if (tag === "style" && this.openStyle !== undefined) {
+      return;
+    }
+    if (this.openTemplate !== undefined) return;
+    this.svgTracker.onEnd(tag);
+    if (tag === "style" && this.openStyle !== undefined) {
       const style = this.openStyle;
       this.openStyle = undefined;
       if (!this.allowExternalAssets && cssHasExternalUrl(style.body)) {
@@ -695,10 +697,10 @@ const isChartFragment = (source: string) => {
   return childNodes.length === 1 && childNodes[0]?.nodeName === "figure";
 };
 
-const orderedTargets = (source: string, stamped: boolean): ReadonlyArray<Target> => {
+export const orderedTargets = (source: string, stamped: boolean): ReadonlyArray<Target> => {
   if (!stamped) return ["standalone"];
   if (/Content-Security-Policy/iu.test(source)) return ["postplan", "standalone", "t3-embed"];
-  if (source.includes(":where(body){") && !source.includes(":root{color-scheme:")) {
+  if (source.includes("@layer tp.tokens{:where(body){")) {
     return ["t3-embed", "standalone", "postplan"];
   }
   return ["standalone", "t3-embed", "postplan"];

@@ -190,6 +190,50 @@ describe("declarative bindings and safe expressions", () => {
       assert.strictEqual(root.querySelector("#tot")?.textContent, "$750.00");
     }),
   );
+
+  it.effect("drives both filtering and live bindings from a single input or select control", () =>
+    Effect.sync(() => {
+      const root = mount(
+        '<input id="q" data-pb-filter="region" data-pb-bind="q" type="search">' +
+          '<select id="reg" data-pb-filter="region" data-pb-bind="region">' +
+          '<option value="all" selected>All</option>' +
+          '<option value="north">North</option>' +
+          '<option value="south">South</option>' +
+          "</select>" +
+          '<span id="out-q" data-pb-out="q"></span>' +
+          '<span id="out-reg" data-pb-out="region"></span>' +
+          '<ul data-pb-filter-group="region">' +
+          '<li data-pb-item data-pb-tags="north">Alpha North</li>' +
+          '<li data-pb-item data-pb-tags="south">Beta South</li>' +
+          '<li data-pb-item data-pb-tags="north">Gamma North</li>' +
+          "</ul>",
+      );
+      initPbInteractive(root);
+      initPbInteractive(root);
+
+      const q = root.querySelector<HTMLInputElement>("#q")!;
+      const reg = root.querySelector<HTMLSelectElement>("#reg")!;
+      const items = [...root.querySelectorAll<HTMLElement>("[data-pb-item]")];
+
+      assert.strictEqual(root.querySelector("#out-reg")?.textContent, "all");
+
+      reg.value = "north";
+      reg.dispatchEvent(new Event("change", { bubbles: true }));
+      assert.strictEqual(root.querySelector("#out-reg")?.textContent, "north");
+      assert.deepStrictEqual(
+        items.map((el) => el.hidden),
+        [false, true, false],
+      );
+
+      q.value = "gamma";
+      q.dispatchEvent(new Event("input", { bubbles: true }));
+      assert.strictEqual(root.querySelector("#out-q")?.textContent, "gamma");
+      assert.deepStrictEqual(
+        items.map((el) => el.hidden),
+        [true, true, false],
+      );
+    }),
+  );
 });
 
 describe("declarative sortable tables", () => {

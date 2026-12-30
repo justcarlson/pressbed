@@ -51,7 +51,7 @@ await build({
   platform: "node",
   format: "esm",
   target: "node24",
-  minify: false,
+  minify: true,
   legalComments: "none",
   logLevel: "warning",
   plugins: [assetRoot],

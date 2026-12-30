@@ -2027,4 +2027,64 @@ describe("pb-chart deck runtime", () => {
         rootLf.remove();
       }),
   );
+
+  it.effect("scopes interactive chart lookups to the owning figure when nested (S15)", () =>
+    Effect.sync(() => {
+      resetDom();
+      const innerHtml = renderPlotFigure({
+        id: "inner-chart",
+        title: "Monthly cost",
+        interactive: true,
+        data: [
+          { id: "c", label: "May", x: "May", y: 888 },
+          { id: "d", label: "June", x: "June", y: 999 },
+        ],
+        marks: [{ type: "bar" }],
+      });
+      const outerHtml = renderPlotFigure({
+        id: "outer-chart",
+        title: "Share by region",
+        interactive: true,
+        data: [
+          { id: "a", label: "North", x: "North", y: 42 },
+          { id: "b", label: "South", x: "South", y: 28 },
+        ],
+        marks: [{ type: "bar" }],
+      });
+      // Place inner figure before outer's data-viz-data so descendant querySelector would hit inner first.
+      const nested = outerHtml.replace(
+        /<(?:script|template)\b[^>]*\bdata-viz-data\b/u,
+        `${innerHtml}$&`,
+      );
+      assert.notStrictEqual(nested, outerHtml);
+      const root = mount(nested);
+      const outer = q<HTMLElement>(root, "#outer-chart");
+      const inner = q<HTMLElement>(root, "#inner-chart");
+      const stop = initPbCharts(root);
+
+      const outerStage = q<HTMLElement>(outer, ":scope > [data-pb-stage]");
+      const outerHud = q<HTMLElement>(outer, ":scope > [data-pb-hud]");
+      const innerStage = q<HTMLElement>(inner, ":scope > [data-pb-stage]");
+      const innerHud = q<HTMLElement>(inner, ":scope > [data-pb-hud]");
+
+      dispatchKey(outerStage, "Home");
+      assert.include(outerHud.textContent ?? "", "North");
+      assert.include(outerHud.textContent ?? "", "42");
+      assert.notInclude(outerHud.textContent ?? "", "May");
+      assert.notInclude(outerHud.textContent ?? "", "888");
+
+      dispatchKey(outerStage, "End");
+      assert.include(outerHud.textContent ?? "", "South");
+      assert.include(outerHud.textContent ?? "", "28");
+      assert.notInclude(outerHud.textContent ?? "", "June");
+      assert.notInclude(outerHud.textContent ?? "", "999");
+
+      dispatchKey(innerStage, "Home");
+      assert.include(innerHud.textContent ?? "", "May");
+      assert.include(innerHud.textContent ?? "", "888");
+
+      stop();
+      root.remove();
+    }),
+  );
 });

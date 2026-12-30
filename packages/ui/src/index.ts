@@ -45,3 +45,8 @@ export {
   PB_CHART_RUNTIME_JS,
   PB_CHART_RUNTIME_SHA256,
 } from "./viz/chart-runtime-bundle.ts";
+export {
+  PB_INTERACTIVE_RUNTIME_BYTES,
+  PB_INTERACTIVE_RUNTIME_JS,
+  PB_INTERACTIVE_RUNTIME_SHA256,
+} from "./interactive-runtime-bundle.ts";

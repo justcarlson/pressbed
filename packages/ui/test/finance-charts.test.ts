@@ -1326,8 +1326,9 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
 
         const staticPage = financePage(first, "1 pack=index archetype=report");
         const [staticBundled] = bundle(staticPage);
-        assert.notInclude(staticBundled, "data-pb-viz-bundle");
-        assert.notInclude(staticBundled, PB_CHART_RUNTIME_SHA256);
+        assert.include(staticBundled, "data-pb-viz-bundle");
+        assert.include(staticBundled, PB_CHART_RUNTIME_SHA256);
+        assertPageClean(staticBundled);
 
         const optedOut = financePage(second, "0");
         assert.notInclude(bundle(optedOut)[0], "data-pb-viz-bundle");

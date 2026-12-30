@@ -3705,7 +3705,7 @@
   },
   "ui-bundle/ui lint unsafe": {
     "code": 1,
-    "stdout": "unsafe.html:1: error ui-script: The page has a script element. Fix: Remove it. Pressbed UI needs no JavaScript.\nunsafe.html: 1 errors, 0 warnings, 0 slots.\n",
+    "stdout": "unsafe.html:1: error ui-script: The page has a script element. Fix: Remove the script, use Pressbed certified data-pb-* controls, or opt into sandboxed custom scripts with interactive=app and --allow-custom-js.\nunsafe.html: 1 errors, 0 warnings, 0 slots.\n",
     "stderr": ""
   },
   "ui/ui init": {
@@ -3716,8 +3716,9 @@
       "pack": "press",
       "archetype": "article",
       "bare": false,
+      "full": true,
       "attributes": {},
-      "bytes": 549
+      "bytes": 2387
     },
     "stderr": ""
   },
@@ -3729,8 +3730,9 @@
       "pack": "press",
       "archetype": "article",
       "bare": false,
+      "full": true,
       "attributes": {},
-      "bytes": 549
+      "bytes": 2387
     },
     "stderr": ""
   },
@@ -3751,16 +3753,17 @@
       "pack": "press",
       "archetype": "article",
       "bare": false,
+      "full": true,
       "attributes": {
         "data-ui-seed": "#2563eb"
       },
-      "bytes": 572
+      "bytes": 2410
     },
     "stderr": ""
   },
   "ui/ui init to stdout": {
     "code": 0,
-    "stdout": "<!doctype html>\n<html lang=\"en\" data-ui-surface=\"slate\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n",
+    "stdout": "<!doctype html>\n<html lang=\"en\" data-ui-surface=\"slate\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header id=\"top\" data-part=\"cover\">\n<p data-part=\"folio\">Article</p>\n<h1>Untitled plan</h1>\n<p data-part=\"lead\">Opening sentence summarizing the thesis and why it matters now.</p>\n<p data-part=\"byline\"><span>Author Name</span><span>Updated 2026</span></p>\n</header>\n<nav aria-label=\"Sections\">\n<a href=\"#figures\">Key figures</a>\n<a href=\"#analysis\">Analysis</a>\n<a href=\"#data\">Reference data</a>\n<a href=\"#sources\">Sources</a>\n</nav>\n<section data-part=\"body\">\n<section id=\"figures\">\n<h2>Key figures</h2>\n<dl>\n<div><dt>Primary metric</dt><dd>112.4</dd></div>\n<div><dt>Baseline</dt><dd>100.0</dd></div>\n<div><dt>Change</dt><dd>+12.4%</dd></div>\n</dl>\n</section>\n<section id=\"analysis\">\n<h2>Analysis</h2>\n<p>Replace this paragraph with your main argument and supporting observations.</p>\n<!-- Optional chart: render with `pressbed ui chart spec.json` or insert <figure data-slot=\"viz\"><script type=\"application/json\" data-viz-data>{\"id\":\"summary\",\"title\":\"Quarterly trend\",\"data\":[{\"id\":\"q1\",\"label\":\"Q1\",\"x\":\"Q1\",\"y\":12},{\"id\":\"q2\",\"label\":\"Q2\",\"x\":\"Q2\",\"y\":19}],\"marks\":[{\"type\":\"bar\"}]}</script></figure> and add interactive=viz to meta pressbed-ui. -->\n</section>\n<section id=\"data\">\n<h2>Reference data</h2>\n<details>\n<summary>View reference table</summary>\n<table data-slot=\"table\">\n<thead><tr><th scope=\"col\">Item</th><th scope=\"col\" data-align=\"end\">Baseline</th><th scope=\"col\" data-align=\"end\">Current</th><th scope=\"col\" data-align=\"end\">Delta</th></tr></thead>\n<tbody>\n<tr><td data-label=\"Item\">Metric A</td><td data-label=\"Baseline\" data-align=\"end\">100.0</td><td data-label=\"Current\" data-align=\"end\">112.4</td><td data-label=\"Delta\" data-align=\"end\">+12.4%</td></tr>\n<tr><td data-label=\"Item\">Metric B</td><td data-label=\"Baseline\" data-align=\"end\">42.0</td><td data-label=\"Current\" data-align=\"end\">39.5</td><td data-label=\"Delta\" data-align=\"end\">-6.0%</td></tr>\n</tbody>\n</table>\n</details>\n</section>\n</section>\n<section id=\"sources\" data-part=\"sources\">\n<h2>Sources</h2>\n<ol>\n<li id=\"src-1\"><a href=\"#top\">Primary dataset or document (replace link)</a></li>\n</ol>\n</section>\n</main>\n</body>\n</html>\n",
     "stderr": ""
   },
   "ui/ui init to stdout json": {
@@ -3771,9 +3774,10 @@
       "pack": "press",
       "archetype": "article",
       "bare": false,
+      "full": true,
       "attributes": {},
-      "bytes": 549,
-      "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n"
+      "bytes": 2387,
+      "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n</head>\n<body>\n<main>\n<header id=\"top\" data-part=\"cover\">\n<p data-part=\"folio\">Article</p>\n<h1>Untitled plan</h1>\n<p data-part=\"lead\">Opening sentence summarizing the thesis and why it matters now.</p>\n<p data-part=\"byline\"><span>Author Name</span><span>Updated 2026</span></p>\n</header>\n<nav aria-label=\"Sections\">\n<a href=\"#figures\">Key figures</a>\n<a href=\"#analysis\">Analysis</a>\n<a href=\"#data\">Reference data</a>\n<a href=\"#sources\">Sources</a>\n</nav>\n<section data-part=\"body\">\n<section id=\"figures\">\n<h2>Key figures</h2>\n<dl>\n<div><dt>Primary metric</dt><dd>112.4</dd></div>\n<div><dt>Baseline</dt><dd>100.0</dd></div>\n<div><dt>Change</dt><dd>+12.4%</dd></div>\n</dl>\n</section>\n<section id=\"analysis\">\n<h2>Analysis</h2>\n<p>Replace this paragraph with your main argument and supporting observations.</p>\n<!-- Optional chart: render with `pressbed ui chart spec.json` or insert <figure data-slot=\"viz\"><script type=\"application/json\" data-viz-data>{\"id\":\"summary\",\"title\":\"Quarterly trend\",\"data\":[{\"id\":\"q1\",\"label\":\"Q1\",\"x\":\"Q1\",\"y\":12},{\"id\":\"q2\",\"label\":\"Q2\",\"x\":\"Q2\",\"y\":19}],\"marks\":[{\"type\":\"bar\"}]}</script></figure> and add interactive=viz to meta pressbed-ui. -->\n</section>\n<section id=\"data\">\n<h2>Reference data</h2>\n<details>\n<summary>View reference table</summary>\n<table data-slot=\"table\">\n<thead><tr><th scope=\"col\">Item</th><th scope=\"col\" data-align=\"end\">Baseline</th><th scope=\"col\" data-align=\"end\">Current</th><th scope=\"col\" data-align=\"end\">Delta</th></tr></thead>\n<tbody>\n<tr><td data-label=\"Item\">Metric A</td><td data-label=\"Baseline\" data-align=\"end\">100.0</td><td data-label=\"Current\" data-align=\"end\">112.4</td><td data-label=\"Delta\" data-align=\"end\">+12.4%</td></tr>\n<tr><td data-label=\"Item\">Metric B</td><td data-label=\"Baseline\" data-align=\"end\">42.0</td><td data-label=\"Current\" data-align=\"end\">39.5</td><td data-label=\"Delta\" data-align=\"end\">-6.0%</td></tr>\n</tbody>\n</table>\n</details>\n</section>\n</section>\n<section id=\"sources\" data-part=\"sources\">\n<h2>Sources</h2>\n<ol>\n<li id=\"src-1\"><a href=\"#top\">Primary dataset or document (replace link)</a></li>\n</ol>\n</section>\n</main>\n</body>\n</html>\n"
     },
     "stderr": ""
   },
@@ -3785,11 +3789,12 @@
       "pack": "press",
       "archetype": "article",
       "bare": false,
+      "full": true,
       "attributes": {
         "data-ui-accent": "cobalt",
         "data-ui-mode": "dark"
       },
-      "bytes": 605
+      "bytes": 2443
     },
     "stderr": ""
   },
@@ -3800,8 +3805,10 @@
       "uiVersion": "1.1.0",
       "optedIn": true,
       "bundled": false,
-      "slotCount": 0,
-      "slots": {},
+      "slotCount": 1,
+      "slots": {
+        "table": 1
+      },
       "errors": [],
       "warnings": [],
       "file": "plan.html"
@@ -3810,13 +3817,13 @@
   },
   "ui/ui verify starter strict": {
     "code": 0,
-    "stdout": "plan.html: 0 errors, 0 warnings, 0 slots.\n",
+    "stdout": "plan.html: 0 errors, 0 warnings, 1 slots.\n",
     "stderr": ""
   },
   "ui/written pages": [
-    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n",
-    "<!doctype html>\n<html lang=\"en\" data-ui-accent=\"cobalt\" data-ui-mode=\"dark\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Q &amp; A &lt;1&gt;</title>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Q &amp; A &lt;1&gt;</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n",
-    "<!doctype html>\n<html lang=\"en\" data-ui-seed=\"#2563eb\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n"
+    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n</head>\n<body>\n<main>\n<header id=\"top\" data-part=\"cover\">\n<p data-part=\"folio\">Article</p>\n<h1>Untitled plan</h1>\n<p data-part=\"lead\">Opening sentence summarizing the thesis and why it matters now.</p>\n<p data-part=\"byline\"><span>Author Name</span><span>Updated 2026</span></p>\n</header>\n<nav aria-label=\"Sections\">\n<a href=\"#figures\">Key figures</a>\n<a href=\"#analysis\">Analysis</a>\n<a href=\"#data\">Reference data</a>\n<a href=\"#sources\">Sources</a>\n</nav>\n<section data-part=\"body\">\n<section id=\"figures\">\n<h2>Key figures</h2>\n<dl>\n<div><dt>Primary metric</dt><dd>112.4</dd></div>\n<div><dt>Baseline</dt><dd>100.0</dd></div>\n<div><dt>Change</dt><dd>+12.4%</dd></div>\n</dl>\n</section>\n<section id=\"analysis\">\n<h2>Analysis</h2>\n<p>Replace this paragraph with your main argument and supporting observations.</p>\n<!-- Optional chart: render with `pressbed ui chart spec.json` or insert <figure data-slot=\"viz\"><script type=\"application/json\" data-viz-data>{\"id\":\"summary\",\"title\":\"Quarterly trend\",\"data\":[{\"id\":\"q1\",\"label\":\"Q1\",\"x\":\"Q1\",\"y\":12},{\"id\":\"q2\",\"label\":\"Q2\",\"x\":\"Q2\",\"y\":19}],\"marks\":[{\"type\":\"bar\"}]}</script></figure> and add interactive=viz to meta pressbed-ui. -->\n</section>\n<section id=\"data\">\n<h2>Reference data</h2>\n<details>\n<summary>View reference table</summary>\n<table data-slot=\"table\">\n<thead><tr><th scope=\"col\">Item</th><th scope=\"col\" data-align=\"end\">Baseline</th><th scope=\"col\" data-align=\"end\">Current</th><th scope=\"col\" data-align=\"end\">Delta</th></tr></thead>\n<tbody>\n<tr><td data-label=\"Item\">Metric A</td><td data-label=\"Baseline\" data-align=\"end\">100.0</td><td data-label=\"Current\" data-align=\"end\">112.4</td><td data-label=\"Delta\" data-align=\"end\">+12.4%</td></tr>\n<tr><td data-label=\"Item\">Metric B</td><td data-label=\"Baseline\" data-align=\"end\">42.0</td><td data-label=\"Current\" data-align=\"end\">39.5</td><td data-label=\"Delta\" data-align=\"end\">-6.0%</td></tr>\n</tbody>\n</table>\n</details>\n</section>\n</section>\n<section id=\"sources\" data-part=\"sources\">\n<h2>Sources</h2>\n<ol>\n<li id=\"src-1\"><a href=\"#top\">Primary dataset or document (replace link)</a></li>\n</ol>\n</section>\n</main>\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"en\" data-ui-accent=\"cobalt\" data-ui-mode=\"dark\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Q &amp; A &lt;1&gt;</title>\n</head>\n<body>\n<main>\n<header id=\"top\" data-part=\"cover\">\n<p data-part=\"folio\">Article</p>\n<h1>Q &amp; A &lt;1&gt;</h1>\n<p data-part=\"lead\">Opening sentence summarizing the thesis and why it matters now.</p>\n<p data-part=\"byline\"><span>Author Name</span><span>Updated 2026</span></p>\n</header>\n<nav aria-label=\"Sections\">\n<a href=\"#figures\">Key figures</a>\n<a href=\"#analysis\">Analysis</a>\n<a href=\"#data\">Reference data</a>\n<a href=\"#sources\">Sources</a>\n</nav>\n<section data-part=\"body\">\n<section id=\"figures\">\n<h2>Key figures</h2>\n<dl>\n<div><dt>Primary metric</dt><dd>112.4</dd></div>\n<div><dt>Baseline</dt><dd>100.0</dd></div>\n<div><dt>Change</dt><dd>+12.4%</dd></div>\n</dl>\n</section>\n<section id=\"analysis\">\n<h2>Analysis</h2>\n<p>Replace this paragraph with your main argument and supporting observations.</p>\n<!-- Optional chart: render with `pressbed ui chart spec.json` or insert <figure data-slot=\"viz\"><script type=\"application/json\" data-viz-data>{\"id\":\"summary\",\"title\":\"Quarterly trend\",\"data\":[{\"id\":\"q1\",\"label\":\"Q1\",\"x\":\"Q1\",\"y\":12},{\"id\":\"q2\",\"label\":\"Q2\",\"x\":\"Q2\",\"y\":19}],\"marks\":[{\"type\":\"bar\"}]}</script></figure> and add interactive=viz to meta pressbed-ui. -->\n</section>\n<section id=\"data\">\n<h2>Reference data</h2>\n<details>\n<summary>View reference table</summary>\n<table data-slot=\"table\">\n<thead><tr><th scope=\"col\">Item</th><th scope=\"col\" data-align=\"end\">Baseline</th><th scope=\"col\" data-align=\"end\">Current</th><th scope=\"col\" data-align=\"end\">Delta</th></tr></thead>\n<tbody>\n<tr><td data-label=\"Item\">Metric A</td><td data-label=\"Baseline\" data-align=\"end\">100.0</td><td data-label=\"Current\" data-align=\"end\">112.4</td><td data-label=\"Delta\" data-align=\"end\">+12.4%</td></tr>\n<tr><td data-label=\"Item\">Metric B</td><td data-label=\"Baseline\" data-align=\"end\">42.0</td><td data-label=\"Current\" data-align=\"end\">39.5</td><td data-label=\"Delta\" data-align=\"end\">-6.0%</td></tr>\n</tbody>\n</table>\n</details>\n</section>\n</section>\n<section id=\"sources\" data-part=\"sources\">\n<h2>Sources</h2>\n<ol>\n<li id=\"src-1\"><a href=\"#top\">Primary dataset or document (replace link)</a></li>\n</ol>\n</section>\n</main>\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"en\" data-ui-seed=\"#2563eb\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n</head>\n<body>\n<main>\n<header id=\"top\" data-part=\"cover\">\n<p data-part=\"folio\">Article</p>\n<h1>Untitled plan</h1>\n<p data-part=\"lead\">Opening sentence summarizing the thesis and why it matters now.</p>\n<p data-part=\"byline\"><span>Author Name</span><span>Updated 2026</span></p>\n</header>\n<nav aria-label=\"Sections\">\n<a href=\"#figures\">Key figures</a>\n<a href=\"#analysis\">Analysis</a>\n<a href=\"#data\">Reference data</a>\n<a href=\"#sources\">Sources</a>\n</nav>\n<section data-part=\"body\">\n<section id=\"figures\">\n<h2>Key figures</h2>\n<dl>\n<div><dt>Primary metric</dt><dd>112.4</dd></div>\n<div><dt>Baseline</dt><dd>100.0</dd></div>\n<div><dt>Change</dt><dd>+12.4%</dd></div>\n</dl>\n</section>\n<section id=\"analysis\">\n<h2>Analysis</h2>\n<p>Replace this paragraph with your main argument and supporting observations.</p>\n<!-- Optional chart: render with `pressbed ui chart spec.json` or insert <figure data-slot=\"viz\"><script type=\"application/json\" data-viz-data>{\"id\":\"summary\",\"title\":\"Quarterly trend\",\"data\":[{\"id\":\"q1\",\"label\":\"Q1\",\"x\":\"Q1\",\"y\":12},{\"id\":\"q2\",\"label\":\"Q2\",\"x\":\"Q2\",\"y\":19}],\"marks\":[{\"type\":\"bar\"}]}</script></figure> and add interactive=viz to meta pressbed-ui. -->\n</section>\n<section id=\"data\">\n<h2>Reference data</h2>\n<details>\n<summary>View reference table</summary>\n<table data-slot=\"table\">\n<thead><tr><th scope=\"col\">Item</th><th scope=\"col\" data-align=\"end\">Baseline</th><th scope=\"col\" data-align=\"end\">Current</th><th scope=\"col\" data-align=\"end\">Delta</th></tr></thead>\n<tbody>\n<tr><td data-label=\"Item\">Metric A</td><td data-label=\"Baseline\" data-align=\"end\">100.0</td><td data-label=\"Current\" data-align=\"end\">112.4</td><td data-label=\"Delta\" data-align=\"end\">+12.4%</td></tr>\n<tr><td data-label=\"Item\">Metric B</td><td data-label=\"Baseline\" data-align=\"end\">42.0</td><td data-label=\"Current\" data-align=\"end\">39.5</td><td data-label=\"Delta\" data-align=\"end\">-6.0%</td></tr>\n</tbody>\n</table>\n</details>\n</section>\n</section>\n<section id=\"sources\" data-part=\"sources\">\n<h2>Sources</h2>\n<ol>\n<li id=\"src-1\"><a href=\"#top\">Primary dataset or document (replace link)</a></li>\n</ol>\n</section>\n</main>\n</body>\n</html>\n"
   ],
   "upload/empty folder": {
     "code": 2,

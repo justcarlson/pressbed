@@ -40,6 +40,10 @@ const first = <T extends Element = HTMLElement>(parent: ParentNode, selector: st
   parent.querySelector<T>(selector);
 const all = <T extends Element = HTMLElement>(parent: ParentNode, selector: string) =>
   Array.from(parent.querySelectorAll<T>(selector));
+const ownAll = <T extends Element = HTMLElement>(figure: Element, selector: string) =>
+  all<T>(figure, selector).filter((el) => el.closest('figure[data-slot="viz"]') === figure);
+const own = <T extends Element = HTMLElement>(figure: Element, selector: string) =>
+  ownAll<T>(figure, selector)[0] ?? null;
 const clamp = (n: number, high: number, low = 0) => max(low, min(n, high));
 const attr = (node: Element, name: string, value: string | boolean | number | undefined) => {
   if (value === false || value === undefined) node.removeAttribute(name);
@@ -83,12 +87,12 @@ const buildSteps = (figure: Figure, count: number, update: (step: number) => voi
   figure.stepCount = max(
     1,
     count,
-    ...all(figure, "[data-pb-step]").map((node) => num(hooks(node).pbStep) || 0),
+    ...ownAll(figure, "[data-pb-step]").map((node) => num(hooks(node).pbStep) || 0),
   );
   const apply = () => {
     const step = hooks(figure).pbStepsActive ? current : Infinity;
     if (step !== Infinity)
-      for (const mark of all(figure, "[data-pb-step]")) {
+      for (const mark of ownAll(figure, "[data-pb-step]")) {
         const hide = num(hooks(mark).pbStep) > step;
         if (!hide && hooks(mark).pbStepHidden) {
           const display = mark.style.display;
@@ -1426,13 +1430,13 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
   // Keep the original nodes out of the live DOM. No string reparsing or HTML sinks.
   const poster = svg.cloneNode(true) as SVGSVGElement;
   const restore = () => svg.replaceChildren(...(poster.cloneNode(true) as Element).childNodes);
-  const stage = first(figure, "[data-pb-stage],[data-plot-scroll]") ?? figure;
+  const stage = own(figure, "[data-pb-stage],[data-plot-scroll]") ?? figure;
   const oldStyle = stage.getAttribute("style");
   const oldTab = stage.getAttribute("tabindex");
   const wasStage = stage.hasAttribute("data-pb-stage");
   set(stage, { "data-pb-stage": "", tabindex: 0 });
   const before = stage === figure ? svg : stage;
-  const oldHud = first(figure, "[data-pb-hud]");
+  const oldHud = own(figure, "[data-pb-hud]");
   const hud = oldHud ?? html("div", "pb-hud");
   const hudChildren = [...hud.childNodes];
   const toolbar = html("div", "pb-toolbar");
@@ -1803,7 +1807,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
       : undefined;
   const legend: Stop[] = [];
   if (options.legendToggle !== false) {
-    for (const span of all(figure, "[data-viz-legend] > span[data-pb-layer]")) {
+    for (const span of ownAll(figure, "[data-viz-legend] > span[data-pb-layer]")) {
       const name = hooks(span).pbLayer!;
       const btn = button(span.parentElement!, "", () => {
         if (hidden.has(name)) hidden.delete(name);
@@ -1830,7 +1834,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     rows = spec.data;
     pinned = undefined;
     hidden.clear();
-    for (const btn of all(figure, "[data-pb-legend-btn]")) pressed(btn, true);
+    for (const btn of ownAll(figure, "[data-pb-legend-btn]")) pressed(btn, true);
     log = initialLog;
     normalize = initialMode;
     refresh();
@@ -1860,7 +1864,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     waiting = rect.top >= window.innerHeight || rect.bottom <= 0;
   }
   state.pbAnimState = waiting || slide || anim === "manual" ? "waiting" : "play";
-  const announcer = first(figure, "[data-viz-announcer]");
+  const announcer = own(figure, "[data-viz-announcer]");
   let saved: Node[] | undefined;
   const fitSlide = () => {
     const body = slide && first(slide, "[data-slide-body]");
@@ -1938,7 +1942,7 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
     player?.destroy();
     handlers.delete(receive);
     if (group && !handlers.size) groups.delete(group);
-    if (!announcer) first(figure, "[data-viz-announcer]")?.remove();
+    if (!announcer) own(figure, "[data-viz-announcer]")?.remove();
     toolbar.remove();
     if (oldHud) hud.replaceChildren(...hudChildren);
     else hud.remove();
@@ -1958,11 +1962,11 @@ const mountChart = (figure: Figure, svg: SVGSVGElement, spec: PlotSpec): Stop =>
 export const initPbCharts = (root: Root = document): Stop => {
   const stops: Stop[] = [];
   for (const figure of all<Figure>(root, charts)) {
-    const svg = first<SVGSVGElement>(
+    const svg = own<SVGSVGElement>(
       figure,
       "[data-plot-scroll] svg,svg[data-pb-plot-box],:scope > svg",
     );
-    const source = first<HTMLTemplateElement>(
+    const source = own<HTMLTemplateElement>(
       figure,
       'script[type="application/json"][data-viz-data],template[data-viz-data]',
     );

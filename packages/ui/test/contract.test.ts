@@ -267,8 +267,9 @@ describe("design contract catalog", () => {
       assert.throws(() => decodeMode("system"));
 
       const profiles: ReadonlyArray<InteractionProfile> = INTERACTION_PROFILES;
-      assert.deepStrictEqual(profiles, ["static", "viz"]);
+      assert.deepStrictEqual(profiles, ["static", "viz", "app"]);
       assert.deepStrictEqual(decodeProfile("viz"), "viz");
+      assert.deepStrictEqual(decodeProfile("app"), "app");
 
       const declaration: DesignDeclaration = {
         pack: "grid",

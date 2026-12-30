@@ -8,17 +8,23 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Option, Predicate } from "effect";
+import { Effect, Option, Predicate, Schema } from "effect";
 import { flattenSingleHtml } from "./postplan-flatten.ts";
 import { listDir, readText, UI_DIR } from "./assets.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
 import * as C from "./contract.ts";
 import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "./html-parser.ts";
-import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
+import { PY_SPACE, htmlEscape, pyRound, pyStrip } from "./py.ts";
+import {
+  PB_INTERACTIVE_RUNTIME_JS,
+  PB_INTERACTIVE_RUNTIME_SHA256,
+} from "./interactive-runtime-bundle.ts";
 import { PB_CHART_RUNTIME_JS, PB_CHART_RUNTIME_SHA256 } from "./viz/chart-runtime-bundle.ts";
+import { decodePlotJsonEffect, renderPlotFigurePartsEffect } from "./viz/plot-adapter.ts";
 
 export const UI_VERSION = "1.1.0";
+export const MAX_HTML_BYTES = 512 * 1024;
 /**
  * `postplan` is `standalone` flattened to one self-contained file: external links go, and the
  * page carries a meta CSP that lets nothing load from outside.
@@ -273,7 +279,9 @@ export class Features {
   meters = false;
   vizNeeded = false;
   pbChartNeeded = false;
+  pbInteractiveNeeded = false;
   hasOtherVizBundle = false;
+  hasOtherInteractiveBundle = false;
   customCss: Array<string> = [];
   themeColor = false;
   warnings: Array<string> = [];
@@ -387,8 +395,9 @@ class StampFinder extends Parser {
       this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
     } else if (
       tag === "script" &&
-      a.has("data-pb-viz-bundle") &&
-      a.get("data-pb-viz-sha256") === PB_CHART_RUNTIME_SHA256
+      ((a.has("data-pb-viz-bundle") && a.get("data-pb-viz-sha256") === PB_CHART_RUNTIME_SHA256) ||
+        (a.has("data-pb-interactive-bundle") &&
+          a.get("data-pb-viz-sha256") === PB_INTERACTIVE_RUNTIME_SHA256))
     ) {
       if (closed) this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
       else this.openScript = this.tokenStart;
@@ -549,11 +558,26 @@ export class Scanner extends Parser {
       f.pbChartNeeded = true;
     }
     if (
+      a.has("data-pb-tabs") ||
+      a.has("data-pb-filter") ||
+      a.has("data-pb-bind") ||
+      a.has("data-pb-sort")
+    ) {
+      f.pbInteractiveNeeded = true;
+    }
+    if (
       tag === "script" &&
       a.has("data-pb-viz-bundle") &&
       a.get("data-pb-viz-sha256") !== PB_CHART_RUNTIME_SHA256
     ) {
       f.hasOtherVizBundle = true;
+    }
+    if (
+      tag === "script" &&
+      a.has("data-pb-interactive-bundle") &&
+      a.get("data-pb-viz-sha256") !== PB_INTERACTIVE_RUNTIME_SHA256
+    ) {
+      f.hasOtherInteractiveBundle = true;
     }
     const slot = a.get("data-slot");
     if (Predicate.isNotUndefined(slot)) {
@@ -731,7 +755,8 @@ export class Composer {
     }
     const rawInteractive = root.get("data-ui-interactive");
     if (Predicate.isUndefined(rawInteractive)) {
-      this.rootInteractive = "static";
+      this.rootInteractive =
+        f.optedIn && (f.pbChartNeeded || f.pbInteractiveNeeded) ? "viz" : "static";
     } else if (C.isInteractionProfile(rawInteractive)) {
       this.rootInteractive = rawInteractive;
     } else {
@@ -1125,6 +1150,9 @@ export class Composer {
       if (this.wants(chunk.condition)) parts.push(chunk.css);
       if (chunk.file === TOKENS_AFTER && chunk.id === "canvas") parts.push(this.tokensCss());
     }
+    if (this.f.pbInteractiveNeeded) {
+      parts.push("[data-pb-item][hidden],[data-pb-panel][hidden]{display:none!important}");
+    }
     return parts.join("");
   }
 }
@@ -1185,6 +1213,583 @@ const NO_FILES: ReadonlyMap<string, Uint8Array> = new Map();
 
 const utf8Length = (text: string): number => Buffer.byteLength(text, "utf8");
 
+const decodeJsonRecord = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
+
+const hasMarksKey = (raw: string): boolean => {
+  const parsed = decodeJsonRecord(raw);
+  if (Option.isSome(parsed)) return Object.hasOwn(parsed.value, "marks");
+  return /"marks"\s*:/u.test(raw);
+};
+
+const SVG_GRAPHIC_TAGS: ReadonlySet<string> = new Set([
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "text",
+]);
+
+const SVG_NON_REF_INERT_TAGS: ReadonlySet<string> = new Set([
+  "clippath",
+  "mask",
+  "marker",
+  "pattern",
+  "title",
+  "desc",
+  "metadata",
+]);
+
+const SVG_INERT_TAGS: ReadonlySet<string> = new Set(["defs", "symbol", ...SVG_NON_REF_INERT_TAGS]);
+
+const SVG_REF_CONTAINER_TAGS: ReadonlySet<string> = new Set(["symbol", "g", "svg"]);
+
+interface SvgStackEntry {
+  readonly tag: string;
+  readonly id: string | undefined;
+  readonly isDefs: boolean;
+  readonly isInert: boolean;
+  readonly isNonRefInert: boolean;
+}
+
+interface SvgRootState {
+  readonly stack: Array<SvgStackEntry>;
+  readonly renderableIds: Set<string>;
+  readonly useRefs: Set<string>;
+  readonly refDependents: Map<string, Set<string>>;
+}
+
+const markSvgIdRenderable = (root: SvgRootState, id: string): boolean => {
+  if (root.renderableIds.has(id)) return false;
+  const pending = [id];
+  let matched = false;
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (current === undefined || root.renderableIds.has(current)) continue;
+    root.renderableIds.add(current);
+    if (root.useRefs.has(current)) matched = true;
+    const dependents = root.refDependents.get(current);
+    if (dependents !== undefined) {
+      for (const dep of dependents) {
+        if (!root.renderableIds.has(dep)) pending.push(dep);
+      }
+    }
+  }
+  return matched;
+};
+
+const addSvgRefDependent = (root: SvgRootState, targetId: string, dependentId: string): void => {
+  let set = root.refDependents.get(targetId);
+  if (set === undefined) {
+    set = new Set();
+    root.refDependents.set(targetId, set);
+  }
+  set.add(dependentId);
+};
+
+const extractSvgFragmentRef = (
+  attrs: ReadonlyMap<string, string> | undefined,
+): string | undefined => {
+  const raw = (attrs?.get("href") ?? attrs?.get("xlink:href") ?? "").trim();
+  if (!raw.startsWith("#") || raw.length <= 1) return undefined;
+  return raw.slice(1);
+};
+
+/** Tracks one scope per top-level SVG so only concrete primitives (or same-SVG `<use>` refs to them) count as rendered. */
+export class SvgGraphicTracker {
+  private root: SvgRootState | undefined = undefined;
+
+  onStart(tag: string, closed: boolean, attrs?: ReadonlyMap<string, string>): boolean {
+    if (tag === "svg" && this.root === undefined) {
+      if (!closed) {
+        this.root = {
+          stack: [],
+          renderableIds: new Set(),
+          useRefs: new Set(),
+          refDependents: new Map(),
+        };
+      }
+      return false;
+    }
+    const root = this.root;
+    if (root === undefined) return false;
+    const idRaw = attrs?.get("id")?.trim();
+    const id = idRaw !== undefined && idRaw.length > 0 ? idRaw : undefined;
+    const isDefs = tag === "defs";
+    const isInert = SVG_INERT_TAGS.has(tag);
+    const isNonRefInert = SVG_NON_REF_INERT_TAGS.has(tag);
+    const inInert = isInert || root.stack.some((entry) => entry.isInert);
+    const inNonRefInert = isNonRefInert || root.stack.some((entry) => entry.isNonRefInert);
+    const isGraphic = SVG_GRAPHIC_TAGS.has(tag);
+    let matched = false;
+    const visitAncestors = (visit: (ancestorId: string) => void): void => {
+      // Walk outward across <g>/nested <svg>, stop before <defs> (never rendered via <use>) or after <symbol>.
+      for (let i = root.stack.length - 1; i >= 0; i -= 1) {
+        const entry = root.stack[i];
+        if (entry === undefined) continue;
+        if (entry.isDefs) break;
+        if (entry.id !== undefined) visit(entry.id);
+        if (entry.tag === "symbol") break;
+      }
+    };
+    if (isGraphic) {
+      if (!inInert) {
+        matched = true;
+      } else if (!inNonRefInert) {
+        if (id !== undefined && markSvgIdRenderable(root, id)) matched = true;
+        visitAncestors((ancestorId) => {
+          if (markSvgIdRenderable(root, ancestorId)) matched = true;
+        });
+      }
+    } else if (tag === "use") {
+      const ref = extractSvgFragmentRef(attrs);
+      if (ref !== undefined) {
+        if (!inInert) {
+          if (root.renderableIds.has(ref)) {
+            matched = true;
+          } else {
+            root.useRefs.add(ref);
+          }
+        } else if (!inNonRefInert) {
+          const refRenderable = root.renderableIds.has(ref);
+          if (id !== undefined) {
+            addSvgRefDependent(root, ref, id);
+            if (refRenderable && markSvgIdRenderable(root, id)) matched = true;
+          }
+          visitAncestors((ancestorId) => {
+            addSvgRefDependent(root, ref, ancestorId);
+            if (refRenderable && markSvgIdRenderable(root, ancestorId)) matched = true;
+          });
+        }
+      }
+    }
+    if (!closed && !VOID_ELEMENTS.has(tag)) {
+      const refId =
+        (isGraphic || SVG_REF_CONTAINER_TAGS.has(tag)) && !inNonRefInert ? id : undefined;
+      root.stack.push({ tag, id: refId, isDefs, isInert, isNonRefInert });
+    }
+    return matched;
+  }
+
+  onEnd(tag: string): void {
+    const root = this.root;
+    if (root === undefined) return;
+    if (tag === "svg" && !root.stack.some((entry) => entry.tag === "svg")) {
+      this.root = undefined;
+      return;
+    }
+    for (let i = root.stack.length - 1; i >= 0; i -= 1) {
+      if (root.stack[i]?.tag === tag) {
+        root.stack.length = i;
+        return;
+      }
+    }
+  }
+}
+
+/** Return true when `html` contains an `<svg>` with a visible graphic primitive outside inert containers. */
+export const hasRenderedSvgGraphics = (html: string): boolean => {
+  if (!/<svg\b/iu.test(html)) return false;
+  let found = false;
+  const tracker = new SvgGraphicTracker();
+  class GraphicFinder extends Parser {
+    protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
+      if (!found && tracker.onStart(tag, closed, a)) found = true;
+    }
+    protected override end(tag: string): void {
+      if (!found) tracker.onEnd(tag);
+    }
+  }
+  new GraphicFinder().parse(html);
+  return found;
+};
+
+interface FigureRange {
+  readonly kind: "figcaption" | "svg" | "spec";
+  readonly begin: number;
+  readonly end: number;
+  readonly openEnd?: number;
+  readonly specIndex?: number;
+  readonly captionAttrs?: ReadonlyMap<string, string>;
+  readonly captionSelfClosing?: boolean;
+}
+
+interface VizFigureFrame {
+  readonly isViz: boolean;
+  readonly begin: number;
+  readonly openEnd: number;
+  readonly attrs: ReadonlyMap<string, string>;
+  hasSvg: boolean;
+  readonly specs: Array<string>;
+  readonly childStack: Array<string>;
+  openCaption:
+    | {
+        readonly begin: number;
+        readonly openEnd: number;
+        readonly depth: number;
+        readonly attrs: ReadonlyMap<string, string>;
+      }
+    | undefined;
+  openSvg: { readonly begin: number; readonly depth: number } | undefined;
+  readonly ranges: Array<FigureRange>;
+}
+
+interface Replacement {
+  readonly begin: number;
+  readonly end: number;
+  readonly html: string;
+}
+
+const mergeFigureAttrs = (
+  authorAttrs: ReadonlyMap<string, string>,
+  compiledAttrs: ReadonlyArray<readonly [string, string]>,
+): ReadonlyArray<readonly [string, string]> => {
+  const compiledMap = new Map(compiledAttrs);
+  const authorClass = authorAttrs.get("class") ?? "";
+  const compiledClass = compiledMap.get("class") ?? "";
+  const mergedClass =
+    authorClass.length > 0 || compiledClass.length > 0
+      ? Array.from(
+          new Set(`${authorClass} ${compiledClass}`.split(/\s+/u).filter((tok) => tok.length > 0)),
+        ).join(" ")
+      : "";
+  const merged = new Map<string, string>();
+  for (const [key, value] of authorAttrs) {
+    merged.set(key, key === "class" ? mergedClass : value);
+  }
+  for (const [key, value] of compiledAttrs) {
+    if (key === "class") {
+      if (mergedClass.length > 0 && !merged.has("class")) merged.set("class", mergedClass);
+      continue;
+    }
+    if (key === "id") {
+      if (!(merged.get("id") ?? "").trim()) merged.set("id", value);
+      continue;
+    }
+    if (!merged.has(key)) merged.set(key, value);
+  }
+  return Array.from(merged.entries());
+};
+
+const formatFigureAttrs = (attrs: ReadonlyArray<readonly [string, string]>): string =>
+  attrs.map(([k, v]) => (v.length === 0 ? k : `${k}="${htmlEscape(v)}"`)).join(" ");
+
+class InlineChartCompiler extends Parser {
+  private readonly html: string;
+  private readonly stack: Array<VizFigureFrame> = [];
+  private readonly svgTracker = new SvgGraphicTracker();
+  private templateDepth = 0;
+  private openSpec:
+    | {
+        readonly frame: VizFigureFrame;
+        readonly tag: "script" | "template";
+        readonly begin: number;
+        readonly specIndex: number;
+        body: string;
+      }
+    | undefined = undefined;
+  readonly replacements: Array<Replacement> = [];
+  readonly warnings: Array<string> = [];
+
+  constructor(html: string) {
+    super();
+    this.html = html;
+  }
+
+  private endOffset(): number {
+    const closeBracket = this.html.indexOf(">", this.tokenStart);
+    return closeBracket >= 0 ? closeBracket + 1 : this.tokenStart;
+  }
+
+  protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
+    if (this.openSpec !== undefined) return;
+    if (this.templateDepth > 0) {
+      if (tag === "template" && !closed) this.templateDepth += 1;
+      return;
+    }
+    const currentFrame = this.stack[this.stack.length - 1];
+    if (tag === "template" && !closed) {
+      if (currentFrame !== undefined && currentFrame.isViz && a.has("data-viz-data")) {
+        this.openSpec = {
+          frame: currentFrame,
+          tag: "template",
+          begin: this.tokenStart,
+          specIndex: currentFrame.specs.length,
+          body: "",
+        };
+        return;
+      }
+      this.templateDepth += 1;
+      return;
+    }
+    if (this.svgTracker.onStart(tag, closed, a)) {
+      for (let i = this.stack.length - 1; i >= 0; i -= 1) {
+        const current = this.stack[i];
+        if (current !== undefined && current.isViz) {
+          current.hasSvg = true;
+          break;
+        }
+      }
+    }
+    if (tag === "figure" && !closed) {
+      const parent = this.stack[this.stack.length - 1];
+      if (parent !== undefined) parent.childStack.push("figure");
+      this.stack.push({
+        isViz: a.get("data-slot") === C.VIZ_SLOT,
+        begin: this.tokenStart,
+        openEnd: this.afterTag(),
+        attrs: a,
+        hasSvg: false,
+        specs: [],
+        childStack: [],
+        openCaption: undefined,
+        openSvg: undefined,
+        ranges: [],
+      });
+      return;
+    }
+    const frame = this.stack[this.stack.length - 1];
+    if (frame === undefined) return;
+    if (frame.isViz && !closed) {
+      const isJsonScript =
+        tag === "script" &&
+        !a.has("src") &&
+        (a.get("type") ?? "").trim().toLowerCase() === "application/json" &&
+        a.has("data-viz-data");
+      const isTemplate = tag === "template" && a.has("data-viz-data");
+      if (isJsonScript || isTemplate) {
+        this.openSpec = {
+          frame,
+          tag: isJsonScript ? "script" : "template",
+          begin: this.tokenStart,
+          specIndex: frame.specs.length,
+          body: "",
+        };
+        return;
+      }
+    }
+    if (frame.isViz) {
+      if (
+        tag === "figcaption" &&
+        frame.childStack.length === 0 &&
+        frame.openCaption === undefined
+      ) {
+        if (closed) {
+          const openEnd = this.afterTag();
+          frame.ranges.push({
+            kind: "figcaption",
+            begin: this.tokenStart,
+            end: openEnd,
+            openEnd,
+            captionAttrs: a,
+            captionSelfClosing: true,
+          });
+        } else {
+          frame.openCaption = {
+            begin: this.tokenStart,
+            openEnd: this.afterTag(),
+            depth: frame.childStack.length,
+            attrs: a,
+          };
+        }
+      } else if (tag === "svg" && frame.openSvg === undefined && frame.openCaption === undefined) {
+        if (closed) {
+          frame.ranges.push({ kind: "svg", begin: this.tokenStart, end: this.afterTag() });
+        } else {
+          frame.openSvg = { begin: this.tokenStart, depth: frame.childStack.length };
+        }
+      }
+    }
+    if (!closed && !VOID_ELEMENTS.has(tag)) frame.childStack.push(tag);
+  }
+
+  protected override data(data: string): void {
+    if (this.openSpec !== undefined) this.openSpec.body += data;
+  }
+
+  protected override end(tag: string): void {
+    if (this.openSpec !== undefined) {
+      if (tag === this.openSpec.tag) {
+        this.openSpec.frame.specs.push(this.openSpec.body);
+        this.openSpec.frame.ranges.push({
+          kind: "spec",
+          begin: this.openSpec.begin,
+          end: this.endOffset(),
+          specIndex: this.openSpec.specIndex,
+        });
+        this.openSpec = undefined;
+      }
+      return;
+    }
+    if (this.templateDepth > 0) {
+      if (tag === "template") this.templateDepth -= 1;
+      return;
+    }
+    this.svgTracker.onEnd(tag);
+    if (this.stack.length === 0) return;
+    if (tag === "figure") {
+      const frame = this.stack.pop();
+      const parent = this.stack[this.stack.length - 1];
+      if (parent !== undefined) {
+        const idx = parent.childStack.lastIndexOf("figure");
+        if (idx >= 0) parent.childStack.length = idx;
+      }
+      if (frame === undefined || !frame.isViz || frame.hasSvg) return;
+      const specIndex = frame.specs.findIndex(hasMarksKey);
+      if (specIndex < 0) return;
+      const specJson = frame.specs[specIndex] ?? "";
+      const closeBracket = this.html.indexOf(">", this.tokenStart);
+      if (closeBracket < 0) return;
+      const end = closeBracket + 1;
+      const result = Effect.runSync(
+        decodePlotJsonEffect(specJson).pipe(
+          Effect.flatMap(renderPlotFigurePartsEffect),
+          Effect.map((parts) => ({ ok: true as const, parts })),
+          Effect.catchTags({
+            PlotSpecDecodeError: (error) =>
+              Effect.succeed({ ok: false as const, message: error.message }),
+            PlotRenderError: (error) =>
+              Effect.succeed({ ok: false as const, message: error.message }),
+          }),
+        ),
+      );
+      if (result.ok) {
+        const mergedAttrs = mergeFigureAttrs(frame.attrs, result.parts.attrs);
+        const captionRanges = frame.ranges
+          .filter((r) => r.kind === "figcaption")
+          .sort((a, b) => a.begin - b.begin);
+        const removeRanges = frame.ranges
+          .filter(
+            (r) =>
+              r.kind === "figcaption" ||
+              r.kind === "svg" ||
+              (r.kind === "spec" && r.specIndex === specIndex),
+          )
+          .sort((a, b) => a.begin - b.begin || b.end - a.end);
+        const siblingParts: Array<string> = [];
+        let cursor = frame.openEnd;
+        for (const r of removeRanges) {
+          if (r.begin < cursor) continue;
+          siblingParts.push(this.html.slice(cursor, r.begin));
+          cursor = Math.max(cursor, r.end);
+        }
+        siblingParts.push(this.html.slice(cursor, this.tokenStart));
+        const siblings = siblingParts.join("").trim();
+        let figcaption = result.parts.figcaption;
+        let body = result.parts.body;
+        if (captionRanges.length > 0) {
+          const first = captionRanges[0];
+          const existingId = first?.captionAttrs?.get("id")?.trim() ?? "";
+          const figId =
+            mergedAttrs.find(([k]) => k === "id")?.[1]?.trim() ||
+            result.parts.attrs.find(([k]) => k === "id")?.[1]?.trim() ||
+            "plot";
+          const effectiveCaptionId = existingId.length > 0 ? existingId : `${figId}-caption`;
+          const escapedId = htmlEscape(effectiveCaptionId);
+          figcaption = captionRanges
+            .map((r, i) => {
+              if (i !== 0 || existingId.length > 0) return this.html.slice(r.begin, r.end);
+              const openEnd = r.openEnd;
+              if (openEnd !== undefined && openEnd > r.begin && openEnd <= r.end) {
+                if (!r.captionAttrs?.has("id")) {
+                  const insertAt = r.captionSelfClosing ? openEnd - 2 : openEnd - 1;
+                  return `${this.html.slice(r.begin, insertAt)} id="${escapedId}"${this.html.slice(insertAt, r.end)}`;
+                }
+                const attrs = new Map(r.captionAttrs);
+                attrs.set("id", effectiveCaptionId);
+                const patchedOpen = `<figcaption ${formatFigureAttrs(Array.from(attrs.entries()))}${r.captionSelfClosing ? "/>" : ">"}`;
+                return `${patchedOpen}${this.html.slice(openEnd, r.end)}`;
+              }
+              const attrs = new Map(r.captionAttrs);
+              attrs.set("id", effectiveCaptionId);
+              return `<figcaption ${formatFigureAttrs(Array.from(attrs.entries()))}${r.captionSelfClosing ? "/>" : ">"}`;
+            })
+            .join("");
+          body = body.replace(/<svg\b[^>]*\baria-labelledby="[^"]*"[^>]*>/iu, (svgOpen) =>
+            svgOpen.replace(/\baria-labelledby="[^"]*"/iu, `aria-labelledby="${escapedId}"`),
+          );
+        }
+        const html =
+          `<figure ${formatFigureAttrs(mergedAttrs)}>` +
+          `${figcaption}${body}${siblings}${result.parts.data}${result.parts.table}` +
+          `</figure>`;
+        this.replacements.push({ begin: frame.begin, end, html });
+      } else {
+        this.warnings.push(`Inline chart spec failed to compile: ${result.message}`);
+      }
+      return;
+    }
+    const frame = this.stack[this.stack.length - 1];
+    if (frame === undefined) return;
+    const idx = frame.childStack.lastIndexOf(tag);
+    if (idx >= 0) frame.childStack.length = idx;
+    if (
+      frame.openCaption !== undefined &&
+      tag === "figcaption" &&
+      frame.childStack.length <= frame.openCaption.depth
+    ) {
+      frame.ranges.push({
+        kind: "figcaption",
+        begin: frame.openCaption.begin,
+        end: this.endOffset(),
+        openEnd: frame.openCaption.openEnd,
+        captionAttrs: frame.openCaption.attrs,
+        captionSelfClosing: false,
+      });
+      frame.openCaption = undefined;
+    }
+    if (
+      frame.openSvg !== undefined &&
+      tag === "svg" &&
+      frame.childStack.length <= frame.openSvg.depth
+    ) {
+      frame.ranges.push({ kind: "svg", begin: frame.openSvg.begin, end: this.endOffset() });
+      frame.openSvg = undefined;
+    }
+  }
+}
+
+const MAX_INLINE_CHART_PASSES = 32;
+
+const compileInlineCharts = (
+  html: string,
+): { readonly html: string; readonly warnings: ReadonlyArray<string> } => {
+  if (!html.includes("data-viz-data")) return { html, warnings: [] };
+  let current = html;
+  let warnings: ReadonlyArray<string> = [];
+  for (let pass = 0; pass < MAX_INLINE_CHART_PASSES; pass += 1) {
+    const compiler = run(new InlineChartCompiler(current), current);
+    warnings = compiler.warnings;
+    if (compiler.replacements.length === 0) break;
+    // Compile innermost figures first so nested viz figures settle in one bundle() call.
+    const innermost = compiler.replacements.filter(
+      (a) =>
+        !compiler.replacements.some(
+          (b) =>
+            a !== b && a.begin <= b.begin && b.end <= a.end && (a.begin < b.begin || a.end > b.end),
+        ),
+    );
+    const sorted = [...innermost].sort((a, b) => a.begin - b.begin);
+    const out: Array<string> = [];
+    let cursor = 0;
+    for (const item of sorted) {
+      if (item.begin < cursor) continue;
+      out.push(current.slice(cursor, item.begin), item.html);
+      cursor = item.end;
+    }
+    out.push(current.slice(cursor));
+    const next = out.join("");
+    if (next === current) break;
+    current = next;
+    if (innermost.length === compiler.replacements.length) break;
+  }
+  return { html: current, warnings };
+};
+
 /**
  * Stamp the Pigment style block into a page.
  * The function returns the new page and a metadata record. A second run gives the same page.
@@ -1193,9 +1798,11 @@ export const bundle = (
   html: string,
   target: Target = "standalone",
 ): readonly [string, BundleMeta] => {
-  const source = stripStamp(html);
+  const compiled = compileInlineCharts(stripStamp(html));
+  const source = compiled.html;
   const features = scan(source);
   const composer = new Composer(features, target);
+  composer.warnings.push(...compiled.warnings);
   const css = composer.css();
   const style = `<style id="tp-ui" data-tailplan-ui="${UI_VERSION}">${css}</style>`;
   const [kind, ident, pinned] = composer.ctx(ROOT);
@@ -1216,14 +1823,32 @@ export const bundle = (
   const at = anchor ?? (doctype === null ? 0 : doctype[0].length);
   const injectedHead = metas + style;
   let stamped = source.slice(0, at) + injectedHead + source.slice(at);
-  if (composer.rootInteractive === "viz" && features.pbChartNeeded && !features.hasOtherVizBundle) {
-    const runtimeTag = `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`;
+  const runtimeTags: Array<string> = [];
+  if (composer.rootInteractive === "viz" || composer.rootInteractive === "app") {
+    if (features.pbChartNeeded && !features.hasOtherVizBundle) {
+      runtimeTags.push(
+        `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`,
+      );
+    }
+    if (features.pbInteractiveNeeded && !features.hasOtherInteractiveBundle) {
+      runtimeTags.push(
+        `<script data-pb-interactive-bundle data-pb-viz-sha256="${PB_INTERACTIVE_RUNTIME_SHA256}">${PB_INTERACTIVE_RUNTIME_JS}</script>`,
+      );
+    }
+  }
+  if (runtimeTags.length > 0) {
     const bodyAt = Predicate.isNotUndefined(features.bodyEnd)
       ? features.bodyEnd + (features.bodyEnd >= at ? injectedHead.length : 0)
       : stamped.length;
-    stamped = stamped.slice(0, bodyAt) + runtimeTag + stamped.slice(bodyAt);
+    stamped = stamped.slice(0, bodyAt) + runtimeTags.join("") + stamped.slice(bodyAt);
   }
   const out = target === "postplan" ? flattenSingleHtml(stamped, "index.html", NO_FILES) : stamped;
+  const outBytes = utf8Length(out);
+  if (outBytes > MAX_HTML_BYTES) {
+    composer.warnings.push(
+      `Bundled HTML is ${outBytes} bytes, exceeding the ${MAX_HTML_BYTES}-byte (512 KiB) limit.`,
+    );
+  }
   const rootAccent = composer.rootAccent;
   let uiAccent: string;
   if (Predicate.isNotUndefined(rootAccent)) {

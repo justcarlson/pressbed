@@ -5,6 +5,12 @@
  */
 import { Effect, FileSystem, Option, Schema, Stdio, Stream } from "effect";
 import { Argument, CliError, Command, Flag } from "effect/cli";
+import {
+  ARCHETYPE_DATA_PARTS,
+  CHART_EXAMPLES,
+  CHART_REQUIRED_FIELDS,
+  richStarterBodies,
+} from "./archetype-starters.ts";
 import { TARGETS, UI_VERSION, bundle, chunks, isHue } from "./bundler.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
@@ -13,7 +19,14 @@ import * as C from "./contract.ts";
 import { getCloseMatches } from "./difflib.ts";
 import { htmlEscape } from "./py.ts";
 import { dumps } from "./pyjson.ts";
-import { CATEGORIES, catalog, getItem, knownSlots } from "./registry.ts";
+import {
+  CATEGORIES,
+  catalog,
+  defaultCatalogItems,
+  getItem,
+  knownSlots,
+  type RegistryItem,
+} from "./registry.ts";
 import {
   decodePlotJsonEffect,
   renderPlotFigureEffect,
@@ -150,18 +163,30 @@ const checkOptions = {
   file: Argument.String("file").pipe(Argument.withDescription("HTML file, or - for stdin")),
   strict: toggle("strict", "Fail on warnings too"),
   json: toggle("json", "Print the report as JSON"),
+  allowCustomJs: toggle(
+    "allow-custom-js",
+    "Allow sandboxed inline author scripts with interactive=app",
+  ),
+  allowExternalAssets: toggle(
+    "allow-external-assets",
+    "Allow external https: stylesheets, images, media, and fonts",
+  ),
 };
 
 const checkPage = Effect.fn("check")(function* ({
   file,
   strict,
   json,
+  allowCustomJs,
+  allowExternalAssets,
 }: {
   readonly file: string;
   readonly strict: boolean;
   readonly json: boolean;
+  readonly allowCustomJs: boolean;
+  readonly allowExternalAssets: boolean;
 }) {
-  const report = verifyHtml(yield* readInput(file));
+  const report = verifyHtml(yield* readInput(file), { allowCustomJs, allowExternalAssets });
   const failed = report.errors.length > 0 || (strict && report.warnings.length > 0);
   if (json) {
     yield* printJson({ ...report, ok: !failed, file });
@@ -222,6 +247,10 @@ const printDesignCatalog = Effect.fn("printDesignCatalog")(function* () {
     yield* line(
       `  ${archetype.id.padEnd(archetypeWidth)}  ${archetype.name}: ${archetype.description} Packs: ${first}, ${second}.`,
     );
+    const parts = ARCHETYPE_DATA_PARTS[archetype.id].map((entry) =>
+      entry.required ? entry.part : `${entry.part}?`,
+    );
+    yield* line(`  ${"".padEnd(archetypeWidth)}  Parts: ${parts.join(", ")}`);
   }
   yield* line();
   yield* line(`Curated pairings (${C.SUPPORTED_PAIRINGS.length})`);
@@ -255,10 +284,12 @@ const chartCatalog = {
   options: Object.keys(PlotSpecSchema.fields),
   datum: Object.keys(PlotDatumSchema.fields),
   mark: Object.keys(PlotMarkSchema.fields),
+  requiredFields: CHART_REQUIRED_FIELDS,
   formats: NUMBER_FORMAT_KINDS,
   subPanes: ["volume", "rsi", "macd", "drawdown"] as const,
   animations: ["auto", "draw", "rise", "reveal", "fade", "none"] as const,
   presentations: C.PRESENTATION_MODES,
+  examples: CHART_EXAMPLES,
   guide: [
     "Compare categories with bar, dot or lollipop. Use stackedBar or stackedBar100 for parts of a total. Positive and negative values stack separately.",
     "Compare before (y2) and after (y) with dumbbell. Set startLabel and endLabel for the key. Use range for an interval.",
@@ -304,6 +335,15 @@ const chartCatalog = {
   } satisfies PlotSpec,
 };
 
+const compactCatalogItem = (item: RegistryItem) => ({
+  slot: item.slot,
+  category: item.category,
+  summary: item.summary,
+  ...(item.subslots.length > 0 ? { subslots: item.subslots } : {}),
+  ...(item.variants.length > 0 ? { variants: item.variants } : {}),
+  ...(item.sizes !== undefined && item.sizes.length > 0 ? { sizes: item.sizes } : {}),
+});
+
 const catalogCommand = Command.make(
   "catalog",
   {
@@ -314,9 +354,10 @@ const catalogCommand = Command.make(
     slot: optional("slot", "Show one slot with copyable markup"),
     designs: toggle("designs", "List packs, archetypes, curated pairings, and intent routing"),
     charts: toggle("charts", "List chart marks, spec options and selection guidance"),
+    all: toggle("all", "Include legacy and wireframe slots"),
     json: toggle("json", "Print the catalog as JSON"),
   },
-  Effect.fn("catalog")(function* ({ category, slot, designs, charts, json }) {
+  Effect.fn("catalog")(function* ({ category, slot, designs, charts, all, json }) {
     if (charts) {
       if (json) return yield* printJson(chartCatalog);
       yield* line("Chart guide for pressbed ui chart spec.json");
@@ -331,7 +372,13 @@ const catalogCommand = Command.make(
         "presentations",
       ] as const)
         yield* line(`${key.padEnd(14)} ${chartCatalog[key].join(", ")}`);
+      yield* line(
+        `required       spec(${chartCatalog.requiredFields.spec.join(", ")}) datum(${chartCatalog.requiredFields.datum.join(", ")}) mark(${chartCatalog.requiredFields.mark.join(", ")})`,
+      );
       for (const tip of chartCatalog.guide) yield* line("• " + tip);
+      yield* line("Examples:");
+      for (const [family, spec] of Object.entries(chartCatalog.examples))
+        yield* line(`  ${family.padEnd(12)} ${spec}`);
       return yield* printJson(chartCatalog.example);
     }
     if (designs) {
@@ -341,7 +388,10 @@ const catalogCommand = Command.make(
           contractVersion: C.DESIGN_CONTRACT_VERSION,
           packs: C.LAUNCH_PACKS,
           legacyPacks: [C.PACKS["warm-editorial"]],
-          archetypes: Object.values(C.ARCHETYPES),
+          archetypes: Object.values(C.ARCHETYPES).map((archetype) => ({
+            ...archetype,
+            dataParts: ARCHETYPE_DATA_PARTS[archetype.id],
+          })),
           pairings: C.SUPPORTED_PAIRINGS,
           selectionPolicy: C.SELECTION_POLICY_V2,
         });
@@ -372,10 +422,29 @@ const catalogCommand = Command.make(
       return yield* line(item.markup);
     }
     const doc = catalog();
-    const items = doc.items.filter((i) =>
-      Option.match(category, { onNone: () => true, onSome: (c) => i.category === c }),
-    );
-    if (json) return yield* printJson({ version: doc.version, count: items.length, items });
+    const trimmed = !all && Option.isNone(category);
+    const items = trimmed
+      ? defaultCatalogItems(doc)
+      : doc.items.filter((i) =>
+          Option.match(category, { onNone: () => true, onSome: (c) => i.category === c }),
+        );
+    if (json) {
+      if (trimmed) {
+        return yield* emit(
+          "stdout",
+          `${dumps(
+            {
+              version: doc.version,
+              count: items.length,
+              trimmed: true,
+              items: items.map(compactCatalogItem),
+            },
+            { compact: true },
+          )}\n`,
+        );
+      }
+      return yield* printJson({ version: doc.version, count: items.length, items });
+    }
     const width = items.reduce((w, i) => Math.max(w, i.slot.length), 4);
     for (const name of CATEGORIES) {
       const group = items.filter((i) => i.category === name);
@@ -384,6 +453,7 @@ const catalogCommand = Command.make(
       for (const item of group) yield* line(`  ${item.slot.padEnd(width)}  ${item.summary}`);
     }
     yield* line(`\nRun "${PROG} catalog --slot SLOT" for markup.`);
+    if (trimmed) yield* line(`Run "${PROG} catalog --all" to include legacy and wireframe slots.`);
   }),
 ).pipe(Command.withDescription("Browse the catalog slots"));
 
@@ -578,21 +648,6 @@ const initAttributes = Effect.fn("initAttributes")(function* (input: {
   );
 });
 
-const starterBodies: Readonly<Record<C.ArchetypeId, (title: string) => string>> = {
-  article: (title) =>
-    `<header data-part="cover"><p data-part="folio">Article</p><h1>${title}</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>`,
-  decision: (title) =>
-    `<header data-part="cover"><div><h1>${title}</h1><p data-part="lead"><strong>Recommendation</strong>State the decision and its main reason.</p></div><div><h2 data-part="eyeline">Decision control</h2><dl data-part="control"><div><dt>Status</dt><dd>Draft</dd></div><div><dt>Owner</dt><dd>Author</dd></div></dl></div></header><section data-part="columns"><div><h2>Context</h2><p>Explain the problem and constraints.</p></div><div><h2>Tradeoffs</h2><p>Compare the alternatives and why this option wins.</p></div></section>`,
-  spec: (title) =>
-    `<header data-part="cover"><p data-part="folio">Spec</p><h1>${title}</h1><p data-part="lead">One sentence on what this specification covers.</p></header><section data-part="body"><h2>Scope</h2><p>State what this specification covers and what it leaves out.</p><h2>Requirements</h2><ol><li>Describe the first requirement.</li><li>Describe the second requirement.</li></ol></section>`,
-  comparison: (title) =>
-    `<header data-part="cover"><p data-part="folio">Comparison</p><h1>${title}</h1><p data-part="lead">State the candidates and the decision this comparison supports.</p></header><section data-part="body"><h2>Criteria</h2><table><thead><tr><th scope="col">Criterion</th><th scope="col">Candidate A</th><th scope="col">Candidate B</th></tr></thead><tbody><tr><td>First criterion</td><td>Describe candidate A.</td><td>Describe candidate B.</td></tr></tbody></table></section>`,
-  portfolio: (title) =>
-    `<header data-part="cover"><p data-part="folio">Portfolio</p><h1>${title}</h1><p data-part="lead">One sentence on the work and the point of view behind it.</p></header><section data-part="body"><figure><p data-part="specimen">Lead specimen</p><figcaption>Name the lead specimen and its date.</figcaption></figure><h2>Selected work</h2><ul><li><h3>Project title</h3><p>One line on the brief and the result.</p></li></ul></section>`,
-  report: (title) =>
-    `<header data-part="cover"><p data-part="folio">Report</p><h1>${title}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`,
-};
-
 const hasLayoutChunk = (archetype: C.ArchetypeId | undefined): boolean =>
   archetype !== undefined &&
   chunks().some(
@@ -707,11 +762,26 @@ const initCommand = Command.make(
       "Layout archetype id: article, decision, spec, comparison, portfolio, or report",
     ),
     bare: toggle("bare", "Write a minimal bare HTML5 starter without archetype scaffolding"),
+    full: toggle("full", "Write the full Pure-Space archetype starter skeleton"),
     deck: toggle("deck", "Write a 16:9 live-streamable Pure-Space slide deck starter"),
     force: toggle("force", "Replace an existing file"),
     json: toggle("json", "Print the result as JSON"),
   },
-  Effect.fn("init")(function* ({ file, title, force, json, pack, archetype, bare, deck, ...rest }) {
+  Effect.fn("init")(function* ({
+    file,
+    title,
+    force,
+    json,
+    pack,
+    archetype,
+    bare,
+    full,
+    deck,
+    ...rest
+  }) {
+    if (bare && full) {
+      return yield* new UsageError({ message: "give --full or --bare, not both" });
+    }
     const attrs = yield* initAttributes(rest);
     const selection = yield* resolveStarterSelection({
       pack: deck && Option.isNone(pack) ? Option.some("index") : pack,
@@ -730,7 +800,7 @@ const initCommand = Command.make(
       : selection.kind === "bare"
         ? `<main><h1>${escapedTitle}</h1><p>Start writing here.</p></main>`
         : `<main>
-${starterBodies[selection.kind](escapedTitle)}
+${richStarterBodies[selection.kind](escapedTitle)}
 </main>`;
     const page = starterHtml(
       text,
@@ -745,6 +815,7 @@ ${starterBodies[selection.kind](escapedTitle)}
       pack: selection.pack ?? null,
       archetype: selection.archetype ?? null,
       bare,
+      full: !bare && !deck,
       attributes: Object.fromEntries(attrs.map(([key, value]) => [`data-ui-${key}`, value])),
       bytes: byteLength(page),
     };

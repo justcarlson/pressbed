@@ -8,7 +8,7 @@ import { axisTicks, niceScale, tickText } from "./scale.ts";
 import { labelMark, textWidth, type PlotLabel, type PlotPoint } from "./plot-labels.ts";
 import * as Plot from "@observablehq/plot";
 import { parseHTML } from "linkedom/worker";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { DitherStyleSchema, svgDitherPattern } from "../dither.ts";
 import {
   FINANCE_MARK_TYPES,
@@ -27,6 +27,7 @@ import {
 import { parseTimeValue } from "./finance-math.ts";
 
 import { htmlEscape } from "../py.ts";
+import { unescape as htmlUnescape } from "../html-parser.ts";
 
 export const PLOT_MARK_TYPES = [
   "dot",
@@ -247,7 +248,59 @@ export const PlotSpecSchema = Schema.Struct({
 export type PlotSpec = Schema.Schema.Type<typeof PlotSpecSchema>;
 
 const PlotSpecJson = Schema.fromJsonString(PlotSpecSchema);
-const decodePlotSpec = Schema.decodeUnknownOption(PlotSpecJson);
+const decodePlotSpecResult = Schema.decodeUnknownResult(PlotSpecJson);
+const formatSchemaIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+const PLOT_SPEC_EXAMPLE =
+  'Example: {"id":"chart","title":"Title","data":[{"id":"a","label":"A","y":1}],"marks":[{"type":"bar"}]}';
+
+const EXPECTED_FIELD_TYPES: Readonly<Record<string, string>> = {
+  id: "string",
+  title: "string",
+  label: "string",
+  y: "number",
+  type: "string",
+  data: "array",
+  marks: "array",
+  href: "string",
+  kind: "string",
+};
+
+const formatFieldPath = (
+  path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>,
+): string => {
+  let out = "";
+  for (const segment of path) {
+    const key = typeof segment === "object" ? segment.key : segment;
+    if (typeof key === "number") {
+      out += `[${key}]`;
+    } else {
+      const text = String(key);
+      out += out.length > 0 ? `.${text}` : text;
+    }
+  }
+  return out;
+};
+
+const formatPlotDecodeError = (fault: Schema.SchemaError): string => {
+  const issues = formatSchemaIssues(fault.issue).issues;
+  const parts = issues.map((issue) => {
+    const path = issue.path ?? [];
+    const field = formatFieldPath(path);
+    const rawLeaf = path.at(-1);
+    const leaf = rawLeaf !== undefined && typeof rawLeaf === "object" ? rawLeaf.key : rawLeaf;
+    const expected = typeof leaf === "string" ? EXPECTED_FIELD_TYPES[leaf] : undefined;
+    if (field.length === 0) return issue.message;
+    if (issue.message === "Missing key") {
+      return expected !== undefined
+        ? `Missing required field "${field}" (expected ${expected})`
+        : `Missing required field "${field}"`;
+    }
+    return `Invalid field "${field}": ${issue.message}`;
+  });
+  const detail = parts.length > 0 ? parts.join("; ") : fault.message;
+  return `Invalid plot spec: ${detail}. ${PLOT_SPEC_EXAMPLE}`;
+};
 
 export type PlotSpecValidation =
   | { readonly ok: true; readonly spec: PlotSpec }
@@ -255,12 +308,12 @@ export type PlotSpecValidation =
 
 /** Validate a raw JSON plot spec without dynamic code generation or CSV parsing. */
 export const validatePlotSpecJson = (raw: string): PlotSpecValidation => {
-  const decoded = decodePlotSpec(raw);
-  if (Option.isSome(decoded)) {
-    const error = invalidSpec(decoded.value);
-    return error ? { ok: false, error } : { ok: true, spec: decoded.value };
+  const decoded = decodePlotSpecResult(raw);
+  if (Result.isSuccess(decoded)) {
+    const error = invalidSpec(decoded.success);
+    return error ? { ok: false, error } : { ok: true, spec: decoded.success };
   }
-  return { ok: false, error: "Invalid plot spec JSON: expected a JSON-only plot specification." };
+  return { ok: false, error: formatPlotDecodeError(decoded.failure) };
 };
 
 const jsonForTemplate = (value: unknown): string =>
@@ -291,19 +344,44 @@ export const decodePlotJsonEffect = Effect.fn("decodePlotJsonEffect")(function* 
   return yield* decodeJson(json).pipe(
     Effect.mapError(
       (fault: Schema.SchemaError) =>
-        new PlotSpecDecodeError({ message: "Invalid plot spec: " + fault.message }),
+        new PlotSpecDecodeError({ message: formatPlotDecodeError(fault) }),
     ),
   );
 });
-export const renderPlotFigureEffect = Effect.fn("renderPlotFigureEffect")(function* (
+export interface PlotFigureParts {
+  readonly attrs: ReadonlyArray<readonly [string, string]>;
+  readonly figcaption: string;
+  readonly body: string;
+  readonly data: string;
+  readonly table: string;
+}
+
+const parseFigureAttrPairs = (fragment: string): ReadonlyArray<readonly [string, string]> => {
+  const attrs: Array<readonly [string, string]> = [];
+  for (const match of fragment.matchAll(/\s+([a-z][a-z0-9-]*)(?:="([^"]*)")?/giu)) {
+    const key = match[1];
+    if (key !== undefined) attrs.push([key, htmlUnescape(match[2] ?? "")]);
+  }
+  return attrs;
+};
+
+export const renderPlotFigurePartsEffect = Effect.fn("renderPlotFigurePartsEffect")(function* (
   spec: PlotSpec,
 ) {
   const problem = invalidSpec(spec);
   if (problem) return yield* new PlotRenderError({ message: problem });
   return yield* Effect.try({
-    try: () => renderPlotFigure(spec),
+    try: () => renderPlotFigureParts(spec),
     catch: () => new PlotRenderError({ message: "Could not render plot." }),
   });
+});
+
+export const renderPlotFigureEffect = Effect.fn("renderPlotFigureEffect")(function* (
+  spec: PlotSpec,
+) {
+  const parts = yield* renderPlotFigurePartsEffect(spec);
+  const attrs = parts.attrs.map(([k, v]) => `${k}="${htmlEscape(v)}"`).join(" ");
+  return `<figure ${attrs}>${parts.figcaption}${parts.body}${parts.data}${parts.table}</figure>`;
 });
 export const renderPlotJsonEffect = Effect.fn("renderPlotJsonEffect")(function* (json: string) {
   return yield* renderPlotFigureEffect(yield* decodePlotJsonEffect(json));
@@ -1554,8 +1632,8 @@ const hudMarkup = (spec: PlotSpec) => {
   return `<div data-pb-hud>${item(last.series ?? "", name)}${values.join("")}</div>`;
 };
 
-/** Inert JSON for static charts, a validated JSON data block for pb-chart. */
-export const renderPlotFigure = (spec: PlotSpec): string => {
+/** Split a rendered Plot figure into attributes and structural parts for inline compilation. */
+export const renderPlotFigureParts = (spec: PlotSpec): PlotFigureParts => {
   const id = safeId(spec.id, "plot");
   const interactive = Boolean(spec.interactive || spec.frames?.length || spec.steps?.length);
   const sync =
@@ -1577,6 +1655,12 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     motion.figure,
     interactive ? ' data-pb-chart="1"' + attr("pb-sync-group", sync) : "",
   ].join("");
+  const attrs: ReadonlyArray<readonly [string, string]> = [
+    ["data-slot", "viz"],
+    ["data-viz-tier", "2"],
+    ["id", id],
+    ...parseFigureAttrPairs(hooks),
+  ];
   const stage = interactive
     ? `${hudMarkup(initial)}<div data-plot-scroll data-pb-stage tabindex="0" role="group" aria-label="${htmlEscape(spec.title)}">${poster}</div>`
     : `<div data-plot-scroll>${poster}</div>`;
@@ -1587,5 +1671,19 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const source = spec.source
     ? `<p data-slot="chart-source">${link(spec.source.label, spec.source.href)}</p>`
     : "";
-  return `<figure data-slot="viz" data-viz-tier="2" id="${id}"${hooks}><figcaption id="${id}-caption">${htmlEscape(spec.title)}${spec.caption ? ` <span>${htmlEscape(spec.caption)}</span>` : ""}</figcaption>${legend}${stage}${note}${source}${data}${tableMarkup(initial)}</figure>`;
+  const figcaption = `<figcaption id="${id}-caption">${htmlEscape(spec.title)}${spec.caption ? ` <span>${htmlEscape(spec.caption)}</span>` : ""}</figcaption>`;
+  return {
+    attrs,
+    figcaption,
+    body: `${legend}${stage}${note}${source}`,
+    data,
+    table: tableMarkup(initial),
+  };
+};
+
+/** Inert JSON for static charts, a validated JSON data block for pb-chart. */
+export const renderPlotFigure = (spec: PlotSpec): string => {
+  const parts = renderPlotFigureParts(spec);
+  const attrs = parts.attrs.map(([k, v]) => `${k}="${htmlEscape(v)}"`).join(" ");
+  return `<figure ${attrs}>${parts.figcaption}${parts.body}${parts.data}${parts.table}</figure>`;
 };

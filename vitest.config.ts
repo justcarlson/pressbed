@@ -10,6 +10,7 @@ export const defaultMaxWorkers = (cores: number): number =>
 
 const SINGLE_TAB_BROWSER_TESTS = [
   "packages/ui/test/table.test.ts",
+  "packages/ui/test/interactive-browser.test.ts",
   "packages/cli/test/worker.test.ts",
   "packages/server/test/artifact-viewer.test.ts",
   "packages/server/test/e2e-canvi/artifact-api-and-cli.test.ts",

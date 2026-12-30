@@ -365,6 +365,36 @@ describe("pure-space lint precision (A2–A4)", () => {
           '<div class="ring-2">Hoverable</div>',
         );
         assert.lengthOf(pureSpace(mixedIs), 1);
+
+        const mixedWhere = page(
+          ".ring-2:where(.wrapper:focus-visible *, .plain) { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="wrapper" tabindex="0"><div class="ring-2">Mixed where</div></div>',
+        );
+        assert.lengthOf(pureSpace(mixedWhere), 1);
+
+        const hasNotFocus = page(
+          ".card:has(:not(:focus-visible)) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><a href="#summary">View</a></div>',
+        );
+        assert.lengthOf(pureSpace(hasNotFocus), 1);
+
+        const hasMixedStatic = page(
+          ".card:has(:focus-visible, .static) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><a href="#summary">View</a></div>',
+        );
+        assert.lengthOf(pureSpace(hasMixedStatic), 1);
+
+        const hasMixedAnchor = page(
+          ".card:has(:focus-visible, a) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><a href="#summary">View</a></div>',
+        );
+        assert.lengthOf(pureSpace(hasMixedAnchor), 1);
+
+        const notHasFocus = page(
+          ".card:not(:has(:focus-visible)) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><a href="#summary">View</a></div>',
+        );
+        assert.lengthOf(pureSpace(notHasFocus), 1);
       }),
     );
 
@@ -441,6 +471,48 @@ describe("pure-space lint precision (A2–A4)", () => {
         page(
           ".ring-2:is(:focus-visible, :active) { box-shadow: 0 0 0 2px currentColor; }",
           '<div class="ring-2">Is focus or active</div>',
+        ),
+      ],
+      [
+        "where(.wrapper:focus-visible *) utility class used in HTML (S9)",
+        page(
+          ".ring-2:where(.wrapper:focus-visible *) { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="wrapper" tabindex="0"><div class="ring-2">Where wrapper focus</div></div>',
+        ),
+      ],
+      [
+        "where(.wrapper:focus-visible .card) descendant selector (S9)",
+        page(
+          ":where(.wrapper:focus-visible .card) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="wrapper" tabindex="0"><div class="card">Where descendant focus</div></div>',
+        ),
+      ],
+      [
+        "card:is(.wrapper:focus-visible *) wrapper selector (S9)",
+        page(
+          ".card:is(.wrapper:focus-visible *) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="wrapper" tabindex="0"><div class="card">Is wrapper focus</div></div>',
+        ),
+      ],
+      [
+        "card:has(:focus-visible) selector (S9)",
+        page(
+          ".card:has(:focus-visible) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><a href="#summary">View</a></div>',
+        ),
+      ],
+      [
+        "card:has(> input:focus-visible) selector (S9)",
+        page(
+          ".card:has(> input:focus-visible) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><input type="text"></div>',
+        ),
+      ],
+      [
+        "nested :is(:has(:focus-visible), :active) selector (S9)",
+        page(
+          ".card:is(:has(:focus-visible), :active) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card"><a href="#summary">View</a></div>',
         ),
       ],
       ["box-shadow none on card", page(".card { box-shadow: none; }")],

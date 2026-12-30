@@ -798,11 +798,10 @@ const isInteractivePseudoOnly = (subject: string): boolean => {
         else if (c === "(") depth += 1;
         else if (c === ")") depth -= 1;
       }
-      if ((name === "is" || name === "where") && depth === 0) {
+      if ((name === "is" || name === "where" || name === "has") && depth === 0) {
         const inner = subject.slice(afterName + 1, j - 1);
         const args = splitTopLevel(inner, (c) => c === ",");
-        if (args.length > 0 && args.every((arg) => isInteractivePseudoOnly(selectorSubject(arg))))
-          return true;
+        if (args.length > 0 && args.every(hasInteractivePseudo)) return true;
       }
       i = j - 1;
       continue;

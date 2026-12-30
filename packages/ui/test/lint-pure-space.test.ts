@@ -455,6 +455,66 @@ describe("pure-space lint precision (A2–A4)", () => {
           '<button type="button">OK</button><div class="ring-2" tabindex="0">Ring</div>',
         );
         assert.lengthOf(pureSpace(whereInstrumentAndNegatedFocus), 1);
+
+        for (const [label, css, body] of [
+          [
+            "button + .ring-2 (S9)",
+            "button + .ring-2 { box-shadow: 0 0 0 2px red; }",
+            '<button type="button">OK</button><div class="ring-2" tabindex="0">Ring</div>',
+          ],
+          [
+            "button ~ .card (S9)",
+            "button ~ .card { border: 1px solid red; }",
+            '<button type="button">OK</button><div class="card" tabindex="0">Card</div>',
+          ],
+          [
+            ":is(button + .card, .card:focus-visible) (S9)",
+            ":is(button + .card, .card:focus-visible) { box-shadow: 0 0 0 2px red; }",
+            '<button type="button">OK</button><div class="card" tabindex="0">Card</div>',
+          ],
+          [
+            ":where(button ~ .ring-2, .ring-2:focus-visible) (S9)",
+            ":where(button ~ .ring-2, .ring-2:focus-visible) { box-shadow: 0 0 0 2px red; }",
+            '<button type="button">OK</button><div class="ring-2" tabindex="0">Ring</div>',
+          ],
+          [
+            ":is(button, .card:focus-visible) + .card (S9)",
+            ":is(button, .card:focus-visible) + .card { box-shadow: 0 0 0 2px red; }",
+            '<button type="button">OK</button><div class="card" tabindex="0">Card</div>',
+          ],
+          [
+            '[data-slot="viz"] + .card (S9)',
+            '[data-slot="viz"] + .card { border: 1px solid red; }',
+            '<figure data-slot="viz"></figure><div class="card">Card</div>',
+          ],
+          [
+            '.card:is([aria-label="Select a plan"], :focus-visible) (S18)',
+            '.card:is([aria-label="Select a plan"], :focus-visible) { box-shadow: 0 0 0 2px red; }',
+            '<section tabindex="0" aria-label="Select a plan" class="card">Plan</section>',
+          ],
+          [
+            ':where([aria-label="Select a plan"], .card:focus-visible) (S18)',
+            ':where([aria-label="Select a plan"], .card:focus-visible) { box-shadow: 0 0 0 2px red; }',
+            '<section tabindex="0" aria-label="Select a plan" class="card">Plan</section>',
+          ],
+          [
+            '.card[aria-label="Select a plan"] (S18)',
+            '.card[aria-label="Select a plan"] { border: 1px solid red; }',
+            '<section aria-label="Select a plan" class="card">Plan</section>',
+          ],
+          [
+            '.card[title="chart"] (S18)',
+            '.card[title="chart"] { border: 1px solid red; }',
+            '<section title="chart" class="card">Plan</section>',
+          ],
+          [
+            '.card[data-name="button"] (S18)',
+            '.card[data-name="button"] { border: 1px solid red; }',
+            '<section data-name="button" class="card">Plan</section>',
+          ],
+        ] as const) {
+          assert.lengthOf(pureSpace(page(css, body)), 1, label);
+        }
       }),
     );
 
@@ -707,6 +767,14 @@ describe("pure-space lint precision (A2–A4)", () => {
           ".chart .axis { border-left: 1px solid var(--border); }",
           "dialog .inner { border: 1px solid var(--border); }",
           'figure[data-slot="viz"] rect { border: 1px solid var(--border); }',
+          "[data-pb-chart] .hud { border: 1px solid var(--border); }",
+          '[role="dialog"] .inner { border: 1px solid var(--border); }',
+          "[data-pb-deck] .slide { border: 1px solid var(--border); }",
+          '[data-viz-tier="2"] .bar { border: 1px solid var(--border); }',
+          '[data-slot="table"] .cell { border: 1px solid var(--border); }',
+          '[role="tablist"] .tab { border: 1px solid var(--border); }',
+          "button:focus-visible + .card { box-shadow: 0 0 0 2px var(--primary); }",
+          '.card:is([aria-label="Select a plan"]:focus-visible, :active) { box-shadow: 0 0 0 2px var(--primary); }',
           ".card:is(select, button) { border: 1px solid var(--border); }",
           ":is(dialog, .chart) .inner { border: 1px solid var(--border); }",
           '[data-slot="viz"] .mark { border: 1px solid var(--border); }',

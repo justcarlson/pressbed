@@ -240,12 +240,122 @@ const splitSelectors = (selector: string): ReadonlyArray<string> =>
 const isSelectorCombinator = (ch: string): boolean =>
   ch === " " || ch === "\t" || ch === "\n" || ch === ">" || ch === "+" || ch === "~";
 
-const splitCombinatorParts = (selector: string): ReadonlyArray<string> =>
-  splitTopLevel(selector, isSelectorCombinator);
+const INSTRUMENT_ATTR_SLOTS = new Set([
+  "viz",
+  "chart",
+  "meter",
+  "dialog",
+  "table",
+  "button",
+  "input",
+  "select",
+  "textarea",
+]);
+const INSTRUMENT_ATTR_ROLES = new Set([
+  "dialog",
+  "meter",
+  "progressbar",
+  "slider",
+  "tablist",
+  "tab",
+  "button",
+]);
+const INSTRUMENT_DATA_ATTR_RE = /^(?:data-pb-(?:chart|deck)|data-viz-[\w-]+)(?:\s*[~|^$*]?=|$)/iu;
+const ATTR_KV_RE = /^(data-slot|role)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))(?:\s+[is])?$/iu;
+
+const isInstrumentAttr = (raw: string): boolean => {
+  if (!raw.startsWith("[") || !raw.endsWith("]")) return false;
+  const inner = pyStrip(raw.slice(1, -1));
+  if (INSTRUMENT_DATA_ATTR_RE.test(inner)) return true;
+  const match = ATTR_KV_RE.exec(inner);
+  if (match === null) return false;
+  const name = (match[1] ?? "").toLowerCase();
+  const value = (match[2] ?? match[3] ?? match[4] ?? "").toLowerCase();
+  return name === "data-slot" ? INSTRUMENT_ATTR_SLOTS.has(value) : INSTRUMENT_ATTR_ROLES.has(value);
+};
+
+interface CombinatorPart {
+  readonly part: string;
+  readonly nextCombinator: "descendant" | "sibling" | undefined;
+}
+
+const splitCombinatorParts = (selector: string): ReadonlyArray<CombinatorPart> => {
+  const parts: Array<CombinatorPart> = [];
+  let start = 0;
+  let brackets = 0;
+  let parens = 0;
+  let quote = "";
+  let i = 0;
+  while (i < selector.length) {
+    const ch = selector[i] ?? "";
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (quote.length > 0) {
+      if (ch === quote) quote = "";
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "[") {
+      brackets += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === "]") {
+      brackets = Math.max(0, brackets - 1);
+      i += 1;
+      continue;
+    }
+    if (ch === "(") {
+      parens += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === ")") {
+      parens = Math.max(0, parens - 1);
+      i += 1;
+      continue;
+    }
+    if (brackets === 0 && parens === 0 && isSelectorCombinator(ch)) {
+      const slice = pyStrip(selector.slice(start, i));
+      let sibling = ch === "+" || ch === "~";
+      let j = i + 1;
+      while (j < selector.length) {
+        const next = selector[j] ?? "";
+        if (!isSelectorCombinator(next)) break;
+        if (next === "+" || next === "~") sibling = true;
+        j += 1;
+      }
+      if (slice.length > 0) {
+        parts.push({ part: slice, nextCombinator: sibling ? "sibling" : "descendant" });
+      }
+      start = j;
+      i = j;
+      continue;
+    }
+    i += 1;
+  }
+  const tail = pyStrip(selector.slice(start));
+  if (tail.length > 0) {
+    parts.push({ part: tail, nextCombinator: undefined });
+  } else if (parts.length > 0) {
+    const last = parts[parts.length - 1];
+    if (last !== undefined) {
+      parts[parts.length - 1] = { part: last.part, nextCombinator: undefined };
+    }
+  }
+  return parts;
+};
 
 const selectorSubject = (selector: string): string => {
   const parts = splitCombinatorParts(selector);
-  return parts[parts.length - 1] ?? selector;
+  return parts[parts.length - 1]?.part ?? selector;
 };
 
 const splitTokens = (value: string): ReadonlyArray<string> =>
@@ -820,7 +930,10 @@ const matchesCompoundExemption = (part: string, allowInstrument: boolean): boole
     }
     if (ch === "[") {
       const end = skipBracketed(part, i);
-      if (allowInstrument) base += part.slice(i, end + 1);
+      if (allowInstrument) {
+        if (isInstrumentAttr(part.slice(i, end + 1))) return true;
+        base += " ";
+      }
       i = end;
       continue;
     }
@@ -860,12 +973,13 @@ const matchesCompoundExemption = (part: string, allowInstrument: boolean): boole
   return allowInstrument && INSTRUMENT_RE.test(base);
 };
 
-const isExemptCompound = (part: string): boolean => matchesCompoundExemption(part, true);
-
-const isExemptSelector = (sel: string): boolean => splitCombinatorParts(sel).some(isExemptCompound);
+const isExemptSelector = (sel: string): boolean =>
+  splitCombinatorParts(sel).some(({ part, nextCombinator }) =>
+    matchesCompoundExemption(part, nextCombinator !== "sibling"),
+  );
 
 const hasInteractivePseudo = (sel: string): boolean =>
-  splitCombinatorParts(sel).some((part) => matchesCompoundExemption(part, false));
+  splitCombinatorParts(sel).some(({ part }) => matchesCompoundExemption(part, false));
 
 const isRelevantUtilityProp = (prop: string): boolean =>
   prop === "box-shadow" ||

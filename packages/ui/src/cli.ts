@@ -38,6 +38,12 @@ import {
 } from "./viz/plot-adapter.ts";
 import { NUMBER_FORMAT_KINDS } from "./viz/finance-format.ts";
 import { PROG, verifyHtml } from "./verify.ts";
+import {
+  DEFAULT_VISUAL_THEMES,
+  resolveVisualViewportsEffect,
+  verifyVisualHtmlEffect,
+  type VisualTheme,
+} from "./visual/index.ts";
 
 /** A bad argument. The command exits 2. */
 export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {
@@ -213,6 +219,94 @@ const checkCommand = (name: string) =>
   Command.make(name, checkOptions, checkPage).pipe(
     Command.withDescription("Check a page offline: lint, slots, no script, no form"),
   );
+
+// visual
+
+const resolveVisualThemes = Effect.fn("resolveVisualThemes")(function* (
+  spec: Option.Option<string>,
+): Effect.fn.Return<ReadonlyArray<VisualTheme>, UsageError> {
+  if (Option.isNone(spec)) return DEFAULT_VISUAL_THEMES;
+  const trimmed = spec.value.trim();
+  if (trimmed === "" || trimmed.toLowerCase() === "all" || trimmed.toLowerCase() === "both") {
+    return DEFAULT_VISUAL_THEMES;
+  }
+  const out: Array<VisualTheme> = [];
+  const seen = new Set<VisualTheme>();
+  for (const rawPart of trimmed.split(",")) {
+    const token = rawPart.trim().toLowerCase();
+    if (token === "all" || token === "both") {
+      for (const mode of DEFAULT_VISUAL_THEMES) {
+        if (!seen.has(mode)) {
+          seen.add(mode);
+          out.push(mode);
+        }
+      }
+      continue;
+    }
+    if (token === "light" || token === "dark") {
+      if (!seen.has(token)) {
+        seen.add(token);
+        out.push(token);
+      }
+      continue;
+    }
+    return yield* new UsageError({
+      message: `unknown theme "${rawPart.trim()}". Expected light, dark, or both.`,
+    });
+  }
+  return out;
+});
+
+const visualCommand = Command.make(
+  "visual",
+  {
+    file: Argument.String("file").pipe(Argument.withDescription("HTML file, or - for stdin")),
+    json: toggle("json", "Print the report as JSON"),
+    strict: toggle("strict", "Exit 1 if any visual defect is found"),
+    outDir: optional("out-dir", "Save PNG screenshots and report.json into DIR"),
+    viewports: optional("viewports", 'Viewport list: "all", comma-separated IDs, or WxH'),
+    themes: optional("themes", 'Theme list: "light", "dark", or "light,dark"'),
+  },
+  Effect.fn("visual")(function* ({ file, json, strict, outDir, viewports, themes }) {
+    const usage = ({ message }: { readonly message: string }) => new UsageError({ message });
+    const resolvedViewports = yield* resolveVisualViewportsEffect(
+      Option.getOrUndefined(viewports),
+    ).pipe(Effect.mapError(usage));
+    const resolvedThemes = yield* resolveVisualThemes(themes);
+    const html = yield* readInput(file);
+    const result = yield* verifyVisualHtmlEffect(html, {
+      viewports: resolvedViewports,
+      themes: resolvedThemes,
+      outDir: Option.getOrUndefined(outDir),
+    }).pipe(Effect.mapError(usage));
+    const s = result.score;
+    if (json) {
+      yield* printJson({
+        ok: result.ok,
+        file,
+        viewCount: result.viewCount,
+        runtimeMs: result.runtimeMs,
+        pixel_visibility_score: s.pixel_visibility_score,
+        layout_alignment_score: s.layout_alignment_score,
+        control_craft_score: s.control_craft_score,
+        overall_score: s.overall_score,
+        defect_count: s.defect_count,
+        defects: s.defects,
+        screenshots: result.screenshots,
+      });
+    } else {
+      yield* line(
+        `${file}: ${result.viewCount} views (${result.runtimeMs}ms), score ${s.overall_score} (vis=${s.pixel_visibility_score} layout=${s.layout_alignment_score} craft=${s.control_craft_score}), ${s.defect_count} defects`,
+      );
+      for (const d of s.defects) {
+        yield* line(`- [${d.category}] (${d.viewId}) ${d.code}: ${d.detail}`);
+      }
+    }
+    if (strict && !result.ok) return yield* new CheckFailed();
+  }),
+).pipe(
+  Command.withDescription("Render a page in headless Chromium and score pixels, layout, and craft"),
+);
 
 // catalog
 
@@ -940,6 +1034,7 @@ export const root = Command.make(PROG).pipe(
     chartCommand,
     checkCommand("verify"),
     checkCommand("check"),
+    visualCommand,
     catalogCommand,
     tokensCommand,
   ]),

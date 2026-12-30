@@ -2,8 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { lint } from "../src/lint.ts";
 
-const page = (css: string, body = "<main><p>Text</p></main>"): string =>
-  `<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`;
+const page = (css: string, body = "<main><p>Text</p></main>", htmlAttrs = ""): string =>
+  `<!doctype html><html lang="en" data-ui-mode="light"${htmlAttrs ? ` ${htmlAttrs}` : ""}><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`;
 
 const htmlOnly = (body: string): string =>
   `<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8"></head><body>${body}</body></html>`;
@@ -73,6 +73,26 @@ describe("pure-space lint precision (A2–A4)", () => {
       [
         "important border-left shorthand not overridden by non-important width 0 (S13)",
         ".card { border-left: 4px solid currentColor !important; border-left-width: 0; }",
+      ],
+      [
+        "border-left none overridden by border-left-style solid uses medium width (S13)",
+        ".card { border-left: none; border-left-style: solid; }",
+      ],
+      [
+        "border-left width reset to initial uses medium width (S13)",
+        ".card { border-left: 4px solid; border-left-width: initial; }",
+      ],
+      [
+        "border-left width reset to unset uses medium width (S13)",
+        ".card { border-left: 4px solid; border-left-width: unset; }",
+      ],
+      [
+        "important with whitespace before keyword not overridden by width 0 (S13)",
+        ".card { border-left: 4px solid currentColor ! important; border-left-width: 0; }",
+      ],
+      [
+        "direction rtl with border-inline-start-width 0 leaves left border active (S10)",
+        ".card { direction: rtl; border-left: 4px solid red; border-inline-start-width: 0; }",
       ],
     ] as const) {
       it.effect(`flags ${label}`, () =>
@@ -158,6 +178,26 @@ describe("pure-space lint precision (A2–A4)", () => {
         "border-left-style solid paired with border-inline-start-width 0 (S10)",
         ".card { border-left-style: solid; border-inline-start-width: 0; }",
       ],
+      [
+        "border-left-style solid paired with two-value border-inline-width 0 0 (S10)",
+        ".card { border-left-style: solid; border-inline-width: 0 0; }",
+      ],
+      [
+        "border-block-width 0 0 disables block border edges (S10)",
+        ".card { border-block-style: solid; border-block-width: 0 0; }",
+      ],
+      [
+        "border-inline-style none none disables inline border edges (S10)",
+        ".card { border-inline-width: 4px; border-inline-style: none none; }",
+      ],
+      [
+        "border-block-style none none disables block border edges (S10)",
+        ".card { border-block-width: 4px; border-block-style: none none; }",
+      ],
+      [
+        "direction rtl with border-inline-end-width 0 clears left border (S10)",
+        ".card { direction: rtl; border-left: 4px solid red; border-inline-end-width: 0; }",
+      ],
     ] as const) {
       it.effect(`allows ${label}`, () =>
         Effect.sync(() => {
@@ -165,6 +205,33 @@ describe("pure-space lint precision (A2–A4)", () => {
         }),
       );
     }
+
+    it.effect(
+      "respects html dir=rtl when resolving inline-start and inline-end borders (S10)",
+      () =>
+        Effect.sync(() => {
+          assert.lengthOf(
+            pureSpace(
+              page(
+                ".card { border-left: 4px solid; border-inline-start-width: 0; }",
+                "<main><p>Text</p></main>",
+                'dir="rtl"',
+              ),
+            ),
+            1,
+          );
+          assert.deepStrictEqual(
+            lint(
+              page(
+                ".card { border-left: 4px solid; border-inline-end-width: 0; }",
+                "<main><p>Text</p></main>",
+                'dir="rtl"',
+              ),
+            ),
+            [],
+          );
+        }),
+    );
   });
 
   describe("A3: utility border and shadow classes", () => {
@@ -245,6 +312,18 @@ describe("pure-space lint precision (A2–A4)", () => {
           '<div class="ring-2 border">Mixed</div>',
         );
         assert.lengthOf(pureSpace(mixed), 1);
+
+        const negatedFocus = page(
+          ".ring-2:not(:focus-visible) { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Not focused</div>',
+        );
+        assert.lengthOf(pureSpace(negatedFocus), 1);
+
+        const mixedIs = page(
+          ".ring-2:is(:focus-visible, :hover) { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Hoverable</div>',
+        );
+        assert.lengthOf(pureSpace(mixedIs), 1);
       }),
     );
 
@@ -307,6 +386,20 @@ describe("pure-space lint precision (A2–A4)", () => {
         page(
           "div.ring-2:focus-visible { box-shadow: 0 0 0 2px currentColor; }",
           '<div class="ring-2">Typed focus</div>',
+        ),
+      ],
+      [
+        "where(:focus-visible) utility class used in HTML (S9)",
+        page(
+          ".ring-2:where(:focus-visible) { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Where focus</div>',
+        ),
+      ],
+      [
+        "is(:focus-visible, :active) utility class used in HTML (S9)",
+        page(
+          ".ring-2:is(:focus-visible, :active) { box-shadow: 0 0 0 2px currentColor; }",
+          '<div class="ring-2">Is focus or active</div>',
         ),
       ],
       ["box-shadow none on card", page(".card { box-shadow: none; }")],

@@ -196,6 +196,32 @@ describe("inline chart compilation and A1", () => {
       assert.include(bundledWithId, 'aria-labelledby="regions"');
       assert.notInclude(bundledWithId, `aria-labelledby="${BAR_SPEC.id}-caption"`);
       assert.isTrue(verifyHtml(bundledWithId).ok);
+
+      const gtAttr = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz"><figcaption title="Sales > target">Share by region</figcaption><template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+      );
+      const [bundledGt, metaGt] = bundle(gtAttr);
+      assert.deepStrictEqual(metaGt.warnings, []);
+      assert.include(
+        bundledGt,
+        `<figcaption title="Sales > target" id="${BAR_SPEC.id}-caption">Share by region</figcaption>`,
+      );
+      assert.include(bundledGt, `aria-labelledby="${BAR_SPEC.id}-caption"`);
+      assert.isTrue(verifyHtml(bundledGt).ok);
+
+      const selfClosingGt = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz"><figcaption title="Sales > target"/><template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+      );
+      const [bundledSelf, metaSelf] = bundle(selfClosingGt);
+      assert.deepStrictEqual(metaSelf.warnings, []);
+      assert.include(
+        bundledSelf,
+        `<figcaption title="Sales > target" id="${BAR_SPEC.id}-caption"/>`,
+      );
+      assert.include(bundledSelf, `aria-labelledby="${BAR_SPEC.id}-caption"`);
+      assert.isTrue(verifyHtml(bundledSelf).ok);
     }),
   );
 
@@ -236,6 +262,10 @@ describe("inline chart compilation and A1", () => {
         '<svg viewBox="0 0 300 240"><use href="#chart-bars"/></svg>',
         '<svg><image href="data:image/png;base64,AA=="/></svg>',
         '<svg><defs><g id="empty"></g></defs><use href="#empty"/></svg>',
+        '<svg><defs><svg><rect width="10" height="10"/></svg></defs></svg>',
+        '<svg><defs><mask id="m"><rect width="10" height="10"/></mask></defs><use href="#m"/></svg>',
+        '<svg><defs><g id="bars"><clipPath id="clip"><rect width="10" height="10"/></clipPath></g></defs><use href="#bars"/></svg>',
+        '<svg><defs><g id="bars"><defs><rect width="10" height="10"/></defs></g></defs><use href="#bars"/></svg>',
       ];
       for (const svg of inertSvgs) {
         assert.isFalse(hasRenderedSvgGraphics(svg), svg);

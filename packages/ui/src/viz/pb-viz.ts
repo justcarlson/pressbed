@@ -317,7 +317,12 @@ const ANNOUNCER_STYLE =
   "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0";
 
 const ensureAnnouncer = (figure: HTMLElement): HTMLElement => {
-  const existing = figure.querySelector<HTMLElement>("[data-viz-announcer]");
+  const existing =
+    Array.from(figure.querySelectorAll<HTMLElement>("[data-viz-announcer]")).find(
+      (el) =>
+        !figure.matches('figure[data-slot="viz"]') ||
+        el.closest('figure[data-slot="viz"]') === figure,
+    ) ?? null;
   if (existing !== null) return existing;
   const node = document.createElement("span");
   node.setAttribute("data-viz-announcer", "");

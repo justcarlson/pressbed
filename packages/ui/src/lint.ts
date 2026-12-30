@@ -108,7 +108,9 @@ const TRANSPARENT_SHADOW_RE =
   /^0\s+0\s+(?:#0{3,4}|#0{6}|#0{8}|transparent|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\))$/iu;
 const HAIRLINE_PX_RE = /^(?:0+(?:\.\d+)?|\.\d+|1(?:\.0+)?)px$/iu;
 const HAIRLINE_REM_RE = /^(?:0+(?:\.\d+)?|\.\d+)(?:rem|em)$/iu;
-const IMPORTANT_RE = /\s*!important\s*$/iu;
+const IMPORTANT_RE = /\s*!\s*important\s*$/iu;
+const DOC_RTL_RE = /<(?:html|body)\b[^>]*\bdir\s*=\s*(?:"rtl"|'rtl'|rtl)(?=[\s>/])/iu;
+const DIRECTION_PROPS = new Set(["direction"]);
 const LEFT_BORDER_SHORTHAND = new Set(["border-left", "border-inline-start"]);
 const LEFT_BORDER_LONGHAND = new Set([
   "border-left-width",
@@ -134,7 +136,7 @@ const HTML_UTILITY_CLASS_RE =
 const HTML_UTILITY_INACTIVE_RE =
   /^(?:border-(?:0|none|hidden|transparent|[ls]-(?:0|none|hidden|transparent))|shadow-none|drop-shadow-none|ring-(?:0|none|inset|offset-[\w./[\]-]+))$/iu;
 const FOCUS_ACTIVE_VARIANT_RE = /(?:^|[:-])(?:focus(?:-visible|-within)?|active):/iu;
-const INTERACTIVE_PSEUDO_RE = /:(?:focus(?:-visible|-within)?|active)(?![\w-])/iu;
+const INTERACTIVE_PSEUDO_NAMES = new Set(["focus", "focus-visible", "focus-within", "active"]);
 const BORDER_STYLE_KEYWORDS = new Set([
   "none",
   "hidden",
@@ -292,8 +294,7 @@ const isZeroLength = (token: string): boolean => ZERO_LENGTH_RE.test(token);
 
 const isInactiveKeyword = (token: string): boolean => INACTIVE_KEYWORD_RE.test(token);
 
-const isInactiveWidthToken = (token: string): boolean =>
-  token.length === 0 || isZeroLength(token) || isInactiveKeyword(token);
+const isInactiveWidthToken = (token: string): boolean => token.length === 0 || isZeroLength(token);
 
 const isInactiveStyleToken = (token: string): boolean =>
   token.length === 0 || isInactiveKeyword(token);
@@ -408,10 +409,11 @@ const hasHorizontalHairlineOnly = (
   decls: ReadonlyArray<Decl>,
   edge: "top" | "bottom",
   edges: BorderEdges,
+  rtl: boolean,
 ): boolean => {
   const other = edge === "top" ? "border-bottom-width" : "border-top-width";
   for (const { prop, value } of decls) {
-    if (isResolvedBorderInactive(prop, value, edges)) continue;
+    if (isResolvedBorderInactive(prop, value, edges, rtl)) continue;
     if (
       prop === "border" ||
       LEFT_BORDER_SHORTHAND.has(prop) ||
@@ -467,15 +469,22 @@ const assignEdgeProp = (
   edge[field] = { value, important };
 };
 
+const isRuleRtl = (decls: ReadonlyArray<Decl>, docRtl: boolean): boolean => {
+  const dir = lastPropValue(decls, DIRECTION_PROPS)?.toLowerCase();
+  if (dir === "rtl") return true;
+  if (dir === "ltr") return false;
+  return docRtl;
+};
+
 const parseBorderShorthand = (
   value: string,
 ): { readonly width: string; readonly style: string } => {
   const trimmed = pyStrip(value);
-  if (trimmed.length === 0) return { width: "0", style: "none" };
+  if (trimmed.length === 0) return { width: "medium", style: "none" };
   const tokens = splitTokens(trimmed);
   if (tokens.length === 1 && isInactiveKeyword(tokens[0] ?? "")) {
     const kw = (tokens[0] ?? "").toLowerCase();
-    return { width: kw === "none" || kw === "hidden" ? "0" : kw, style: kw };
+    return { width: "medium", style: kw };
   }
   let width: string | undefined;
   let style: string | undefined;
@@ -498,7 +507,7 @@ const parseBorderShorthand = (
         (t) => isZeroLength(t) || t.toLowerCase() === "none" || t.toLowerCase() === "hidden",
       )
     ) {
-      return { width: width ?? "0", style: "none" };
+      return { width: width ?? "medium", style: "none" };
     }
     if (tokens.some((t) => /^var\(/iu.test(t))) {
       return { width: width ?? "medium", style: "solid" };
@@ -506,12 +515,12 @@ const parseBorderShorthand = (
     return { width: width ?? "medium", style: "none" };
   }
   if (width === undefined) {
-    width = style === "none" || style === "hidden" ? "0" : "medium";
+    width = "medium";
   }
   return { width, style };
 };
 
-const borderPropEdges = (prop: string): ReadonlyArray<BorderSideKey> | undefined => {
+const borderPropEdges = (prop: string, rtl: boolean): ReadonlyArray<BorderSideKey> | undefined => {
   if (prop === "border" || prop === "border-width" || prop === "border-style") {
     return ALL_BORDER_SIDES;
   }
@@ -525,15 +534,15 @@ const borderPropEdges = (prop: string): ReadonlyArray<BorderSideKey> | undefined
   ) {
     return ["top"];
   }
+  if (prop === "border-right" || prop === "border-right-width" || prop === "border-right-style") {
+    return ["right"];
+  }
   if (
-    prop === "border-right" ||
-    prop === "border-right-width" ||
-    prop === "border-right-style" ||
     prop === "border-inline-end" ||
     prop === "border-inline-end-width" ||
     prop === "border-inline-end-style"
   ) {
-    return ["right"];
+    return [rtl ? "left" : "right"];
   }
   if (
     prop === "border-bottom" ||
@@ -545,15 +554,15 @@ const borderPropEdges = (prop: string): ReadonlyArray<BorderSideKey> | undefined
   ) {
     return ["bottom"];
   }
+  if (prop === "border-left" || prop === "border-left-width" || prop === "border-left-style") {
+    return ["left"];
+  }
   if (
-    prop === "border-left" ||
-    prop === "border-left-width" ||
-    prop === "border-left-style" ||
     prop === "border-inline-start" ||
     prop === "border-inline-start-width" ||
     prop === "border-inline-start-style"
   ) {
-    return ["left"];
+    return [rtl ? "right" : "left"];
   }
   if (
     prop === "border-inline" ||
@@ -581,7 +590,7 @@ const setEdgeShorthand = (
   }
 };
 
-const resolveBorderEdges = (decls: ReadonlyArray<Decl>): BorderEdges => {
+const resolveBorderEdges = (decls: ReadonlyArray<Decl>, rtl: boolean): BorderEdges => {
   const edges: BorderEdges = {
     top: { width: undefined, style: undefined },
     right: { width: undefined, style: undefined },
@@ -589,7 +598,7 @@ const resolveBorderEdges = (decls: ReadonlyArray<Decl>): BorderEdges => {
     left: { width: undefined, style: undefined },
   };
   for (const { prop, value, important } of decls) {
-    const sides = borderPropEdges(prop);
+    const sides = borderPropEdges(prop, rtl);
     if (sides === undefined) continue;
     if (prop === "border-width") {
       const parsed = parseSides(value);
@@ -599,6 +608,20 @@ const resolveBorderEdges = (decls: ReadonlyArray<Decl>): BorderEdges => {
       const parsed = parseSides(value);
       for (const side of ALL_BORDER_SIDES)
         assignEdgeProp(edges[side], "style", parsed[side], important);
+    } else if (prop === "border-inline-width" || prop === "border-inline-style") {
+      const tokens = splitTokens(value);
+      const startVal = tokens[0] ?? value;
+      const endVal = tokens.length >= 2 ? (tokens[1] ?? startVal) : startVal;
+      const field = prop.endsWith("-width") ? "width" : "style";
+      assignEdgeProp(edges[rtl ? "right" : "left"], field, startVal, important);
+      assignEdgeProp(edges[rtl ? "left" : "right"], field, endVal, important);
+    } else if (prop === "border-block-width" || prop === "border-block-style") {
+      const tokens = splitTokens(value);
+      const startVal = tokens[0] ?? value;
+      const endVal = tokens.length >= 2 ? (tokens[1] ?? startVal) : startVal;
+      const field = prop.endsWith("-width") ? "width" : "style";
+      assignEdgeProp(edges.top, field, startVal, important);
+      assignEdgeProp(edges.bottom, field, endVal, important);
     } else if (prop.endsWith("-width")) {
       for (const side of sides) assignEdgeProp(edges[side], "width", value, important);
     } else if (prop.endsWith("-style")) {
@@ -619,8 +642,13 @@ const isSideDisabled = (edges: BorderEdges, side: BorderSideKey): boolean => {
   );
 };
 
-const isResolvedBorderInactive = (prop: string, value: string, edges: BorderEdges): boolean => {
-  const sides = borderPropEdges(prop);
+const isResolvedBorderInactive = (
+  prop: string,
+  value: string,
+  edges: BorderEdges,
+  rtl: boolean,
+): boolean => {
+  const sides = borderPropEdges(prop, rtl);
   if (sides === undefined) return isInactiveBorderDecl(prop, value);
   return sides.every((side) => isSideDisabled(edges, side));
 };
@@ -629,6 +657,7 @@ const isPureSpaceViolation = (
   sel: string,
   decls: ReadonlyArray<Decl>,
   rawDecls: string,
+  docRtl: boolean,
 ): boolean => {
   if (INSTRUMENT_RE.test(sel)) return false;
   const subject = selectorSubject(sel);
@@ -645,7 +674,8 @@ const isPureSpaceViolation = (
   const triangle = isCssTriangle(decls, pseudo, panel || utility);
   const hairlineSubject = !utility && !STRICT_PANEL_RE.test(subject) && HAIRLINE_RE.test(subject);
   const hasDropShadowUtility = utilityClasses.some((cls) => cls.startsWith("drop-shadow"));
-  const borderEdges = resolveBorderEdges(decls);
+  const rtl = isRuleRtl(decls, docRtl);
+  const borderEdges = resolveBorderEdges(decls, rtl);
   const borderWidthLast = lastPropValue(decls, BORDER_WIDTH_PROPS);
   const borderWidthHairlineEdge =
     hairlineSubject && borderWidthLast !== undefined
@@ -653,7 +683,7 @@ const isPureSpaceViolation = (
       : undefined;
   const borderWidthHairline =
     borderWidthHairlineEdge !== undefined &&
-    hasHorizontalHairlineOnly(decls, borderWidthHairlineEdge, borderEdges);
+    hasHorizontalHairlineOnly(decls, borderWidthHairlineEdge, borderEdges, rtl);
 
   for (const { prop, value } of decls) {
     if (prop === "box-shadow") {
@@ -666,18 +696,18 @@ const isPureSpaceViolation = (
     }
     if (diagramExempt || triangle) continue;
     if (LEFT_BORDER_SHORTHAND.has(prop) || LEFT_BORDER_LONGHAND.has(prop)) {
-      if (!isResolvedBorderInactive(prop, value, borderEdges)) return true;
+      if (!isResolvedBorderInactive(prop, value, borderEdges, rtl)) return true;
       continue;
     }
     if (prop === "border-width") {
-      if (isResolvedBorderInactive(prop, value, borderEdges)) continue;
+      if (isResolvedBorderInactive(prop, value, borderEdges, rtl)) continue;
       const sides = parseSides(value);
       if (!isInactiveWidthToken(sides.left) && !isSideDisabled(borderEdges, "left")) return true;
       if ((panel || utility) && !(hairlineSubject && isSingleHorizontalWidth(sides))) return true;
       continue;
     }
     if (prop === "border-style") {
-      if (isResolvedBorderInactive(prop, value, borderEdges) || borderWidthHairline) continue;
+      if (isResolvedBorderInactive(prop, value, borderEdges, rtl) || borderWidthHairline) continue;
       const sides = parseSides(value);
       if (!isInactiveStyleToken(sides.left) && !isSideDisabled(borderEdges, "left")) return true;
       if ((panel || utility) && !(hairlineSubject && isSingleHorizontalStyle(sides))) {
@@ -686,11 +716,12 @@ const isPureSpaceViolation = (
       continue;
     }
     if (prop === "border") {
-      if ((panel || utility) && !isResolvedBorderInactive(prop, value, borderEdges)) return true;
+      if ((panel || utility) && !isResolvedBorderInactive(prop, value, borderEdges, rtl))
+        return true;
       continue;
     }
     if ((panel || utility) && BOX_BORDER_WIDTH_PROPS.has(prop)) {
-      if (isResolvedBorderInactive(prop, value, borderEdges)) continue;
+      if (isResolvedBorderInactive(prop, value, borderEdges, rtl)) continue;
       if (
         hairlineSubject &&
         (prop === "border-top-width" || prop === "border-bottom-width") &&
@@ -699,6 +730,7 @@ const isPureSpaceViolation = (
           decls,
           prop === "border-top-width" ? "top" : "bottom",
           borderEdges,
+          rtl,
         )
       ) {
         continue;
@@ -715,6 +747,70 @@ const isPureSpaceViolation = (
   );
 };
 
+const isInteractivePseudoOnly = (subject: string): boolean => {
+  for (let i = 0; i < subject.length; i += 1) {
+    const ch = subject[i] ?? "";
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      for (i += 1; i < subject.length; i += 1) {
+        if (subject[i] === "\\") i += 1;
+        else if (subject[i] === quote) break;
+      }
+      continue;
+    }
+    if (ch === "[") {
+      for (i += 1; i < subject.length; i += 1) {
+        if (subject[i] === "\\") i += 1;
+        else if (subject[i] === "]") break;
+      }
+      continue;
+    }
+    if (ch !== ":") continue;
+    if (subject[i + 1] === ":") {
+      i += 1;
+      continue;
+    }
+    const nameMatch = /^[a-z-]+/iu.exec(subject.slice(i + 1));
+    if (nameMatch === null) continue;
+    const name = nameMatch[0].toLowerCase();
+    const afterName = i + 1 + name.length;
+    if (subject[afterName] === "(") {
+      let depth = 1;
+      let j = afterName + 1;
+      let quote = "";
+      for (; j < subject.length && depth > 0; j += 1) {
+        const c = subject[j] ?? "";
+        if (c === "\\") {
+          j += 1;
+          continue;
+        }
+        if (quote.length > 0) {
+          if (c === quote) quote = "";
+          continue;
+        }
+        if (c === '"' || c === "'") quote = c;
+        else if (c === "(") depth += 1;
+        else if (c === ")") depth -= 1;
+      }
+      if ((name === "is" || name === "where") && depth === 0) {
+        const inner = subject.slice(afterName + 1, j - 1);
+        const args = splitTopLevel(inner, (c) => c === ",");
+        if (args.length > 0 && args.every((arg) => isInteractivePseudoOnly(selectorSubject(arg))))
+          return true;
+      }
+      i = j - 1;
+      continue;
+    }
+    if (INTERACTIVE_PSEUDO_NAMES.has(name)) return true;
+    i = afterName - 1;
+  }
+  return false;
+};
+
 const isRelevantUtilityProp = (prop: string): boolean =>
   prop === "box-shadow" ||
   prop === "filter" ||
@@ -729,23 +825,24 @@ const recordUtilityState = (
   sel: string,
   decls: ReadonlyArray<Decl>,
   states: UtilityStates,
+  docRtl: boolean,
 ): void => {
   const relevant = decls.filter((d) => isRelevantUtilityProp(d.prop));
   if (relevant.length === 0) return;
   const subject = selectorSubject(sel);
-  const subjectNoFuncs = subject.replace(/:[a-z-]+\([^)]*\)/giu, "");
-  const isInteractive = INTERACTIVE_PSEUDO_RE.test(subjectNoFuncs);
+  const isInteractive = isInteractivePseudoOnly(subject);
   const classes = plainUtilityClassesInSelector(subject);
   if (classes.length === 0) return;
   const bareMatch = /^\.([a-z0-9_-]+)$/iu.exec(sel);
-  const borderEdges = resolveBorderEdges(decls);
+  const rtl = isRuleRtl(decls, docRtl);
+  const borderEdges = resolveBorderEdges(decls, rtl);
   const hasActiveForClass = (cls: string): boolean =>
     relevant.some(({ prop, value }) => {
       if (prop === "box-shadow") return !isInactiveShadow(value);
       if (prop === "filter") {
         return cls.startsWith("drop-shadow") && isActiveDropShadowFilter(value);
       }
-      return !isResolvedBorderInactive(prop, value, borderEdges);
+      return !isResolvedBorderInactive(prop, value, borderEdges, rtl);
     });
   for (const cls of classes) {
     const hasActive = hasActiveForClass(cls);
@@ -760,9 +857,9 @@ const recordUtilityState = (
   }
 };
 
-const boxedContent = (selector: string, decls: string): boolean => {
+const boxedContent = (selector: string, decls: string, docRtl: boolean): boolean => {
   const parsed = parseDecls(decls);
-  return splitSelectors(selector).some((sel) => isPureSpaceViolation(sel, parsed, decls));
+  return splitSelectors(selector).some((sel) => isPureSpaceViolation(sel, parsed, decls, docRtl));
 };
 
 export interface LintIssue {
@@ -929,11 +1026,12 @@ const checkRules = (text: string, issues: Array<LintIssue>): UtilityStates => {
     flagged.add(key);
     issues.push(issue(code, message, fix, line));
   };
+  const docRtl = DOC_RTL_RE.test(text);
   for (const { offset, selector, decls } of rules(text)) {
     const line = lineOf(text, offset);
     const parsedDecls = parseDecls(decls);
     for (const sel of splitSelectors(selector)) {
-      recordUtilityState(sel, parsedDecls, utilityStates);
+      recordUtilityState(sel, parsedDecls, utilityStates, docRtl);
     }
     if (GEORGIA_RE.test(decls)) {
       flag(
@@ -944,7 +1042,7 @@ const checkRules = (text: string, issues: Array<LintIssue>): UtilityStates => {
         line,
       );
     }
-    if (boxedContent(selector, decls)) {
+    if (boxedContent(selector, decls, docRtl)) {
       flag("space", "ui-pure-space", PURE_SPACE_MESSAGE, PURE_SPACE_FIX, line);
     }
     if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector)) {

@@ -1255,6 +1255,8 @@ interface SvgRootState {
   readonly stack: Array<SvgStackEntry>;
   readonly graphicIds: Set<string>;
   readonly useRefs: Set<string>;
+  readonly inheritedInert: boolean;
+  readonly inheritedNonRefInert: boolean;
 }
 
 const extractSvgFragmentRef = (
@@ -1271,7 +1273,23 @@ export class SvgGraphicTracker {
 
   onStart(tag: string, closed: boolean, attrs?: ReadonlyMap<string, string>): boolean {
     if (tag === "svg") {
-      if (!closed) this.roots.push({ stack: [], graphicIds: new Set(), useRefs: new Set() });
+      const parent = this.roots[this.roots.length - 1];
+      const inheritedInert =
+        parent !== undefined &&
+        (parent.inheritedInert || parent.stack.some((entry) => entry.inert));
+      const inheritedNonRefInert =
+        parent !== undefined &&
+        (parent.inheritedNonRefInert ||
+          parent.stack.some((entry) => entry.inert && !SVG_REF_CONTAINER_TAGS.has(entry.tag)));
+      if (!closed) {
+        this.roots.push({
+          stack: [],
+          graphicIds: new Set(),
+          useRefs: new Set(),
+          inheritedInert,
+          inheritedNonRefInert,
+        });
+      }
       return false;
     }
     const root = this.roots[this.roots.length - 1];
@@ -1279,25 +1297,30 @@ export class SvgGraphicTracker {
     const idRaw = attrs?.get("id")?.trim();
     const id = idRaw !== undefined && idRaw.length > 0 ? idRaw : undefined;
     const isInert = SVG_INERT_TAGS.has(tag);
-    const inInert = isInert || root.stack.some((entry) => entry.inert);
+    const inInert = isInert || root.inheritedInert || root.stack.some((entry) => entry.inert);
     const isGraphic = SVG_GRAPHIC_TAGS.has(tag);
-    const inNonRefInert = root.stack.some(
-      (entry) => entry.inert && !SVG_REF_CONTAINER_TAGS.has(entry.tag),
-    );
+    const inNonRefInert =
+      root.inheritedNonRefInert ||
+      (isInert && !SVG_REF_CONTAINER_TAGS.has(tag)) ||
+      root.stack.some((entry) => entry.inert && !SVG_REF_CONTAINER_TAGS.has(entry.tag));
     let matched = false;
     if (isGraphic) {
       if (!inInert) {
         matched = true;
-      } else {
-        if (id !== undefined && !inNonRefInert) {
+      } else if (!inNonRefInert) {
+        if (id !== undefined) {
           root.graphicIds.add(id);
           if (root.useRefs.has(id)) matched = true;
         }
-        for (const entry of root.stack) {
+        // Walk outward and stop at the nearest inert boundary (e.g. nested defs/symbol) so outer wrappers stay excluded.
+        for (let i = root.stack.length - 1; i >= 0; i -= 1) {
+          const entry = root.stack[i];
+          if (entry === undefined) continue;
           if (entry.id !== undefined) {
             root.graphicIds.add(entry.id);
             if (root.useRefs.has(entry.id)) matched = true;
           }
+          if (entry.inert) break;
         }
       }
     } else if (tag === "use" && !inInert) {
@@ -1356,6 +1379,7 @@ interface FigureRange {
   readonly kind: "figcaption" | "svg" | "spec";
   readonly begin: number;
   readonly end: number;
+  readonly openEnd?: number;
   readonly specIndex?: number;
   readonly captionAttrs?: ReadonlyMap<string, string>;
   readonly captionSelfClosing?: boolean;
@@ -1372,6 +1396,7 @@ interface VizFigureFrame {
   openCaption:
     | {
         readonly begin: number;
+        readonly openEnd: number;
         readonly depth: number;
         readonly attrs: ReadonlyMap<string, string>;
       }
@@ -1501,15 +1526,22 @@ class InlineChartCompiler extends Parser {
         frame.openCaption === undefined
       ) {
         if (closed) {
+          const openEnd = this.afterTag();
           frame.ranges.push({
             kind: "figcaption",
             begin: this.tokenStart,
-            end: this.afterTag(),
+            end: openEnd,
+            openEnd,
             captionAttrs: a,
             captionSelfClosing: true,
           });
         } else {
-          frame.openCaption = { begin: this.tokenStart, depth: frame.childStack.length, attrs: a };
+          frame.openCaption = {
+            begin: this.tokenStart,
+            openEnd: this.afterTag(),
+            depth: frame.childStack.length,
+            attrs: a,
+          };
         }
       } else if (tag === "svg" && frame.openSvg === undefined && frame.openCaption === undefined) {
         if (closed) {
@@ -1604,12 +1636,20 @@ class InlineChartCompiler extends Parser {
           figcaption = captionRanges
             .map((r, i) => {
               if (i !== 0 || existingId.length > 0) return this.html.slice(r.begin, r.end);
+              const openEnd = r.openEnd;
+              if (openEnd !== undefined && openEnd > r.begin && openEnd <= r.end) {
+                if (!r.captionAttrs?.has("id")) {
+                  const insertAt = r.captionSelfClosing ? openEnd - 2 : openEnd - 1;
+                  return `${this.html.slice(r.begin, insertAt)} id="${escapedId}"${this.html.slice(insertAt, r.end)}`;
+                }
+                const attrs = new Map(r.captionAttrs);
+                attrs.set("id", effectiveCaptionId);
+                const patchedOpen = `<figcaption ${formatFigureAttrs(Array.from(attrs.entries()))}${r.captionSelfClosing ? "/>" : ">"}`;
+                return `${patchedOpen}${this.html.slice(openEnd, r.end)}`;
+              }
               const attrs = new Map(r.captionAttrs);
               attrs.set("id", effectiveCaptionId);
-              const patchedOpen = `<figcaption ${formatFigureAttrs(Array.from(attrs.entries()))}${r.captionSelfClosing ? "/>" : ">"}`;
-              const openClose = this.html.indexOf(">", r.begin);
-              if (openClose < 0 || openClose >= r.end) return patchedOpen;
-              return `${patchedOpen}${this.html.slice(openClose + 1, r.end)}`;
+              return `<figcaption ${formatFigureAttrs(Array.from(attrs.entries()))}${r.captionSelfClosing ? "/>" : ">"}`;
             })
             .join("");
           body = body.replace(/<svg\b[^>]*\baria-labelledby="[^"]*"[^>]*>/iu, (svgOpen) =>
@@ -1639,6 +1679,7 @@ class InlineChartCompiler extends Parser {
         kind: "figcaption",
         begin: frame.openCaption.begin,
         end: this.endOffset(),
+        openEnd: frame.openCaption.openEnd,
         captionAttrs: frame.openCaption.attrs,
         captionSelfClosing: false,
       });

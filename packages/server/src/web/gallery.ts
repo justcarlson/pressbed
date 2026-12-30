@@ -489,7 +489,7 @@ export const sourceHtml = (baseUrl = ""): string => {
   return markup`
     <!doctype html><html lang="en" data-ui-theme="${PAGE_THEME}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="pressbed-ui" content="1"><title>Pressbed UI</title>
+    <meta name="pressbed-ui" content="1 interactive=static"><title>Pressbed UI</title>
     <style>${GALLERY_CSS}${mixerCss()}</style></head>
     <body>${Effect.runSync(iconSprite())}<main class="g">${body.join("")}</main></body></html>`;
 };

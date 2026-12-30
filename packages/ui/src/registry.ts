@@ -102,6 +102,23 @@ export const catalog = (): Catalog => {
 /** Used by the base and density layers, plus the reserved viz figure slot. */
 export const BASE_SLOTS: ReadonlyArray<string> = ["prose", "device-screen", "kbd-hint", "viz"];
 
+/** Boxed legacy card slots excluded from the default Pure-Space catalog view. */
+export const LEGACY_PURE_SPACE_SLOTS: ReadonlySet<string> = new Set([
+  "card",
+  "card-header",
+  "card-title",
+  "card-description",
+  "card-action",
+  "card-content",
+  "card-footer",
+]);
+
+/** Return the Pure-Space catalog items, excluding wireframes and legacy boxed card slots. */
+export const defaultCatalogItems = (cat: Catalog = catalog()): ReadonlyArray<RegistryItem> =>
+  cat.items.filter(
+    (item) => item.category !== "wireframes" && !LEGACY_PURE_SPACE_SLOTS.has(item.slot),
+  );
+
 /** Return every data-slot value that the catalog knows, subslots and base slots included. */
 export const knownSlots = (): ReadonlySet<string> => {
   const slots = new Set(BASE_SLOTS);

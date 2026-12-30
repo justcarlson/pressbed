@@ -1,0 +1,415 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { createHash } from "node:crypto";
+import { bundle, MAX_HTML_BYTES } from "../src/bundler.ts";
+import {
+  PB_INTERACTIVE_RUNTIME_BYTES,
+  PB_INTERACTIVE_RUNTIME_JS,
+  PB_INTERACTIVE_RUNTIME_SHA256,
+} from "../src/interactive-runtime-bundle.ts";
+import { TRUSTED_VIZ_DIGESTS, verifyHtml } from "../src/verify.ts";
+import { PB_CHART_RUNTIME_JS, PB_CHART_RUNTIME_SHA256 } from "../src/viz/chart-runtime-bundle.ts";
+import { decodePlotJsonEffect } from "../src/viz/plot-adapter.ts";
+
+const page = (metaContent: string, body: string, htmlAttrs = "", extraHead = ""): string =>
+  `<!doctype html><html lang="en"${htmlAttrs ? ` ${htmlAttrs}` : ""}><head>` +
+  '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+  `<meta name="pressbed-ui" content="${metaContent}">${extraHead}<title>Inline charts</title></head>` +
+  `<body><main><h1>Inline charts</h1>${body}</main></body></html>`;
+
+const BAR_SPEC = {
+  id: "sales",
+  title: "Quarterly sales",
+  data: [
+    { id: "q1", label: "Q1", x: "Q1", y: 12, series: "Actual" },
+    { id: "q2", label: "Q2", x: "Q2", y: 18, series: "Actual" },
+    { id: "q1p", label: "Q1", x: "Q1", y: 10, series: "Plan" },
+    { id: "q2p", label: "Q2", x: "Q2", y: 15, series: "Plan" },
+  ],
+  marks: [{ type: "bar" }],
+};
+
+const INTERACTIVE_SPEC = {
+  ...BAR_SPEC,
+  id: "sales-live",
+  interactive: true,
+};
+
+describe("inline chart compilation and A1", () => {
+  it.effect("compiles inline script and template plot specs and preserves strict idempotency", () =>
+    Effect.sync(() => {
+      for (const tag of ["script", "template"] as const) {
+        const specTag =
+          tag === "script"
+            ? `<script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script>`
+            : `<template data-viz-data>${JSON.stringify(BAR_SPEC)}</template>`;
+        const raw = page(
+          "1 pack=grid archetype=decision",
+          `<figure data-slot="viz">${specTag}</figure>`,
+        );
+        const [bundled, meta] = bundle(raw);
+        assert.deepStrictEqual(meta.warnings, []);
+        assert.strictEqual(meta.uiInteractive, "static");
+        assert.include(bundled, "<svg ");
+        assert.include(bundled, "data-viz-legend");
+        assert.include(bundled, "<details data-viz-table>");
+        assert.notInclude(bundled, 'data-pb-chart="1"');
+        assert.notInclude(bundled, "data-pb-viz-bundle");
+        assert.strictEqual(bundle(bundled)[0], bundled);
+        const report = verifyHtml(bundled);
+        assert.deepStrictEqual(report.errors, []);
+        assert.deepStrictEqual(report.warnings, []);
+        assert.isTrue(report.ok);
+      }
+    }),
+  );
+
+  it.effect("compiles interactive inline plot specs, auto-infers viz, and hydrates once", () =>
+    Effect.sync(() => {
+      const raw = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(INTERACTIVE_SPEC)}</script></figure>`,
+      );
+      const [bundled, meta] = bundle(raw);
+      assert.deepStrictEqual(meta.warnings, []);
+      assert.strictEqual(meta.uiInteractive, "viz");
+      assert.include(bundled, 'data-pb-chart="1"');
+      assert.include(bundled, "<svg ");
+      assert.strictEqual((bundled.match(/<script data-pb-viz-bundle/gu) ?? []).length, 1);
+      assert.include(bundled, `data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}"`);
+      assert.strictEqual(bundle(bundled)[0], bundled);
+      const report = verifyHtml(bundled);
+      assert.deepStrictEqual(report.errors, []);
+      assert.deepStrictEqual(report.warnings, []);
+      assert.isTrue(report.ok);
+    }),
+  );
+
+  it.effect("keeps invalid inline plot specs intact with a clear warning", () =>
+    Effect.sync(() => {
+      const bad = JSON.stringify({
+        title: "Missing id",
+        data: [{ id: "a", label: "A", y: 1 }],
+        marks: [{ type: "bar" }],
+      });
+      const figure = `<figure data-slot="viz"><script type="application/json" data-viz-data>${bad}</script></figure>`;
+      const [bundled, meta] = bundle(page("1 pack=grid archetype=decision", figure));
+      assert.include(bundled, figure);
+      assert.isAbove(meta.warnings.length, 0);
+      assert.include(meta.warnings[0] ?? "", 'Missing required field "id" (expected string)');
+      assert.include(
+        meta.warnings[0] ?? "",
+        'Example: {"id":"chart","title":"Title","data":[{"id":"a","label":"A","y":1}],"marks":[{"type":"bar"}]}',
+      );
+    }),
+  );
+
+  it.effect("flags unrendered plot specs and empty SVGs with ui-viz-unrendered", () =>
+    Effect.sync(() => {
+      const unrenderedScript = page(
+        "1 pack=grid archetype=decision interactive=viz",
+        `<figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+      );
+      const report1 = verifyHtml(unrenderedScript);
+      const err1 = report1.errors.find((e) => e.code === "ui-viz-unrendered");
+      assert.isDefined(err1);
+      assert.strictEqual(
+        err1?.fix,
+        "Run pressbed ui bundle to compile inline data-viz-data charts into static SVG.",
+      );
+
+      const emptySvg = page(
+        "1 pack=grid archetype=decision interactive=viz",
+        `<figure data-slot="viz"><svg viewBox="0 0 100 100"><defs></defs></svg><template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+      );
+      assert.include(
+        verifyHtml(emptySvg).errors.map((e) => e.code),
+        "ui-viz-unrendered",
+      );
+
+      const rowsOnly = page(
+        "1 pack=grid archetype=decision interactive=viz",
+        '<figure data-slot="viz"><script type="application/json" data-viz-data>{"rows":[{"a":1}]}</script></figure>',
+      );
+      assert.deepStrictEqual(verifyHtml(rowsOnly).errors, []);
+    }),
+  );
+
+  it.effect("reports field paths and compact example from decodePlotJsonEffect", () =>
+    Effect.gen(function* () {
+      const missingId = yield* Effect.flip(
+        decodePlotJsonEffect(
+          JSON.stringify({
+            title: "T",
+            data: [{ id: "a", label: "A", y: 1 }],
+            marks: [{ type: "bar" }],
+          }),
+        ),
+      );
+      assert.include(missingId.message, 'Missing required field "id" (expected string)');
+      assert.include(
+        missingId.message,
+        'Example: {"id":"chart","title":"Title","data":[{"id":"a","label":"A","y":1}],"marks":[{"type":"bar"}]}',
+      );
+
+      const badMark = yield* Effect.flip(
+        decodePlotJsonEffect(
+          JSON.stringify({
+            id: "c",
+            title: "T",
+            data: [{ id: "a", label: "A", y: 1 }],
+            marks: [{ type: "not-a-mark" }],
+          }),
+        ),
+      );
+      assert.include(badMark.message, 'Invalid field "marks[0].type"');
+      assert.include(badMark.message, "Example:");
+    }),
+  );
+
+  it.effect("warns when bundled HTML exceeds 512 KiB", () =>
+    Effect.sync(() => {
+      const oversized = page("1", `<p>${"x".repeat(MAX_HTML_BYTES + 100)}</p>`);
+      const [bundled, meta] = bundle(oversized);
+      assert.isTrue(meta.warnings.some((w) => w.includes("512 KiB")));
+      const report = verifyHtml(bundled);
+      assert.isTrue(report.warnings.some((w) => w.code === "ui-size-limit"));
+    }),
+  );
+});
+
+describe("narrow auto-inference and A7 script advice", () => {
+  it.effect("auto-infers viz only for certified markers and honors explicit static override", () =>
+    Effect.sync(() => {
+      const markers = [
+        '<div data-pb-chart="1"></div>',
+        '<section data-pb-deck="1"></section>',
+        '<section data-slot="deck"></section>',
+        '<div data-pb-tabs><button data-pb-tab="a">A</button><div data-pb-panel="a">A</div></div>',
+        '<input data-pb-filter="g">',
+        '<input data-pb-bind="x">',
+        "<table data-pb-sort><thead><tr><th>A</th></tr></thead><tbody></tbody></table>",
+      ];
+      for (const body of markers) {
+        const [, meta] = bundle(page("1", body));
+        assert.strictEqual(meta.uiInteractive, "viz", body);
+
+        const [forcedMetaOut, forcedMeta] = bundle(page("1 interactive=static", body));
+        assert.strictEqual(forcedMeta.uiInteractive, "static", body);
+        assert.notInclude(forcedMetaOut, "data-pb-viz-bundle");
+        assert.notInclude(forcedMetaOut, "data-pb-interactive-bundle");
+
+        const [forcedHtmlOut, forcedHtml] = bundle(
+          page("1 interactive=viz", body, 'data-ui-interactive="static"'),
+        );
+        assert.strictEqual(forcedHtml.uiInteractive, "static", body);
+        assert.notInclude(forcedHtmlOut, "data-pb-viz-bundle");
+        assert.notInclude(forcedHtmlOut, "data-pb-interactive-bundle");
+
+        const [optedOut, optedOutMeta] = bundle(page("0", body));
+        assert.strictEqual(optedOutMeta.uiInteractive, "static", body);
+        assert.notInclude(optedOut, "data-pb-viz-bundle");
+        assert.notInclude(optedOut, "data-pb-interactive-bundle");
+      }
+
+      const [, arbitraryMeta] = bundle(page("1", "<script>console.log(1)</script>"));
+      assert.strictEqual(arbitraryMeta.uiInteractive, "static");
+    }),
+  );
+
+  it.effect("gives accurate A7 fix advice for viz scripts versus author scripts", () =>
+    Effect.sync(() => {
+      const vizData = verifyHtml(
+        page(
+          "1 interactive=static",
+          '<figure data-slot="viz"><script type="application/json" data-viz-data>{"rows":[]}</script></figure>',
+        ),
+      );
+      assert.strictEqual(
+        vizData.errors[0]?.fix,
+        'Add interactive=viz to <meta name="pressbed-ui"> or run pressbed ui bundle.',
+      );
+
+      const vizBundle = verifyHtml(
+        page(
+          "1 interactive=static",
+          `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`,
+        ),
+      );
+      assert.strictEqual(
+        vizBundle.errors[0]?.fix,
+        'Add interactive=viz to <meta name="pressbed-ui"> or run pressbed ui bundle.',
+      );
+
+      const interactiveBundle = verifyHtml(
+        page(
+          "1 interactive=static",
+          `<script data-pb-interactive-bundle data-pb-viz-sha256="${PB_INTERACTIVE_RUNTIME_SHA256}">${PB_INTERACTIVE_RUNTIME_JS}</script>`,
+        ),
+      );
+      assert.strictEqual(
+        interactiveBundle.errors[0]?.fix,
+        'Add interactive=viz to <meta name="pressbed-ui"> or run pressbed ui bundle.',
+      );
+
+      const authorScript = verifyHtml(page("1", "<script>console.log(1)</script>"));
+      assert.strictEqual(
+        authorScript.errors[0]?.fix,
+        "Remove the script, use Pressbed certified data-pb-* controls, or opt into sandboxed custom scripts with interactive=app and --allow-custom-js.",
+      );
+    }),
+  );
+});
+
+describe("A5 offline strictness", () => {
+  it.effect("rejects external asset URLs while keeping hyperlinks and data URIs allowed", () =>
+    Effect.sync(() => {
+      const badCases = [
+        page("1", "<p>x</p>", "", '<link rel="stylesheet" href="https://example.com/a.css">'),
+        page("1", "<p>x</p>", "", '<link rel="stylesheet" href="//cdn.example.com/a.css">'),
+        page("1", '<img src="https://example.com/a.png" alt="a">'),
+        page(
+          "1",
+          '<img srcset="data:image/png;base64,abc,def 1x, https://example.com/b.png 2x" alt="b">',
+        ),
+        page("1", '<picture><source src="http://example.com/a.webp"></picture>'),
+        page("1", '<picture><source srcset="//cdn.example.com/a.webp 1x"></picture>'),
+        page("1", '<video src="https://example.com/v.mp4"></video>'),
+        page("1", '<video poster="https://example.com/p.jpg"></video>'),
+        page("1", '<audio src="https://example.com/a.mp3"></audio>'),
+        page("1", '<div style="background: url(https://example.com/bg.png)">bg</div>'),
+        page(
+          "1",
+          "<p>x</p>",
+          "",
+          "<style>.hero{background-image:url('https://example.com/bg.png')}</style>",
+        ),
+      ];
+      for (const bad of badCases) {
+        const report = verifyHtml(bad);
+        assert.include(
+          report.errors.map((e) => e.code),
+          "ui-external-asset",
+          bad,
+        );
+        assert.strictEqual(
+          report.errors.find((e) => e.code === "ui-external-asset")?.fix,
+          "Inline assets as data: URIs or remove external URLs to keep the page offline.",
+        );
+        const allowed = verifyHtml(bad, { allowExternalAssets: true });
+        assert.notInclude(
+          allowed.errors.map((e) => e.code),
+          "ui-external-asset",
+          bad,
+        );
+      }
+
+      const good = page(
+        "1",
+        '<a href="https://example.com">Link</a>' +
+          '<map name="m"><area href="https://example.com" shape="rect" coords="0,0,10,10" alt="Area"></map>' +
+          '<img src="data:image/png;base64,iVBORw0KGgo=" alt="local">' +
+          '<img srcset="data:image/png;base64,abc,def 1x" alt="local-set">',
+        "",
+        "<style>/* url(https://example.com/ignored.png) */ p{color:inherit}</style>",
+      );
+      assert.deepStrictEqual(verifyHtml(good).errors, []);
+    }),
+  );
+});
+
+describe("A6 interactive runtime, interactive=app, and single-target verify", () => {
+  it.effect("trusts and allows both viz and interactive bundles on the same page", () =>
+    Effect.sync(() => {
+      assert.isTrue(TRUSTED_VIZ_DIGESTS.has(PB_INTERACTIVE_RUNTIME_SHA256));
+      assert.strictEqual(
+        createHash("sha256").update(PB_INTERACTIVE_RUNTIME_JS, "utf8").digest("hex"),
+        PB_INTERACTIVE_RUNTIME_SHA256,
+      );
+      assert.strictEqual(
+        Buffer.byteLength(PB_INTERACTIVE_RUNTIME_JS, "utf8"),
+        PB_INTERACTIVE_RUNTIME_BYTES,
+      );
+
+      const raw = page(
+        "1 pack=grid archetype=decision",
+        `<figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(INTERACTIVE_SPEC)}</script></figure>` +
+          '<div data-pb-tabs><button data-pb-tab="a">A</button><div data-pb-panel="a">A</div></div>',
+      );
+      for (const target of ["standalone", "t3-embed", "postplan"] as const) {
+        const [bundled, meta] = bundle(raw, target);
+        assert.deepStrictEqual(meta.warnings, []);
+        assert.strictEqual(meta.uiInteractive, "viz");
+        assert.strictEqual((bundled.match(/<script data-pb-viz-bundle/gu) ?? []).length, 1);
+        assert.strictEqual((bundled.match(/<script data-pb-interactive-bundle/gu) ?? []).length, 1);
+        assert.strictEqual(bundle(bundled, target)[0], bundled);
+        const report = verifyHtml(bundled);
+        assert.deepStrictEqual(report.errors, []);
+        assert.deepStrictEqual(report.warnings, []);
+        assert.isTrue(report.ok);
+      }
+
+      const duplicate = page(
+        "1 interactive=viz",
+        `<script data-pb-interactive-bundle data-pb-viz-sha256="${PB_INTERACTIVE_RUNTIME_SHA256}">${PB_INTERACTIVE_RUNTIME_JS}</script>` +
+          `<script data-pb-interactive-bundle data-pb-viz-sha256="${PB_INTERACTIVE_RUNTIME_SHA256}">${PB_INTERACTIVE_RUNTIME_JS}</script>`,
+      );
+      assert.deepStrictEqual(
+        verifyHtml(duplicate).errors.map((e) => e.code),
+        ["ui-viz-multiple-bundles"],
+      );
+    }),
+  );
+
+  it.effect(
+    "gates interactive=app custom inline scripts behind allowCustomJs and blocks unsafe APIs",
+    () =>
+      Effect.sync(() => {
+        const safeApp = page(
+          "1 interactive=app",
+          "<p id='out'>0</p><script>document.getElementById('out').textContent = '1';</script>",
+        );
+        const unapproved = verifyHtml(safeApp);
+        assert.deepStrictEqual(
+          unapproved.errors.map((e) => e.code),
+          ["ui-custom-js-unapproved"],
+        );
+        assert.include(unapproved.errors[0]?.fix ?? "", "--allow-custom-js");
+        assert.deepStrictEqual(verifyHtml(safeApp, { allowCustomJs: true }).errors, []);
+
+        const externalSrc = page(
+          "1 interactive=app",
+          '<script src="https://example.com/app.js"></script>',
+        );
+        assert.deepStrictEqual(
+          verifyHtml(externalSrc, { allowCustomJs: true }).errors.map((e) => e.code),
+          ["ui-script"],
+        );
+
+        const unsafeBodies = [
+          'eval("1")',
+          'new Function("return 1")',
+          'fetch("/x")',
+          "new XMLHttpRequest()",
+          'new WebSocket("ws://localhost")',
+          'new EventSource("/ev")',
+          'navigator.sendBeacon("/l", "1")',
+          'localStorage.setItem("a", "b")',
+          'sessionStorage.getItem("a")',
+          'indexedDB.open("db")',
+          'document.cookie = "a=1"',
+          'import("./x.js")',
+          'const u = "https://example.com";',
+          'const u = "http://example.com";',
+        ];
+        for (const body of unsafeBodies) {
+          const html = page("1 interactive=app", `<script>${body}</script>`);
+          assert.deepStrictEqual(
+            verifyHtml(html, { allowCustomJs: true }).errors.map((e) => e.code),
+            ["ui-app-unsafe-script"],
+            body,
+          );
+        }
+      }),
+  );
+});

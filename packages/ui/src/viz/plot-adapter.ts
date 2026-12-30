@@ -8,7 +8,7 @@ import { axisTicks, niceScale, tickText } from "./scale.ts";
 import { labelMark, textWidth, type PlotLabel, type PlotPoint } from "./plot-labels.ts";
 import * as Plot from "@observablehq/plot";
 import { parseHTML } from "linkedom/worker";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { DitherStyleSchema, svgDitherPattern } from "../dither.ts";
 import {
   FINANCE_MARK_TYPES,
@@ -247,7 +247,59 @@ export const PlotSpecSchema = Schema.Struct({
 export type PlotSpec = Schema.Schema.Type<typeof PlotSpecSchema>;
 
 const PlotSpecJson = Schema.fromJsonString(PlotSpecSchema);
-const decodePlotSpec = Schema.decodeUnknownOption(PlotSpecJson);
+const decodePlotSpecResult = Schema.decodeUnknownResult(PlotSpecJson);
+const formatSchemaIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+const PLOT_SPEC_EXAMPLE =
+  'Example: {"id":"chart","title":"Title","data":[{"id":"a","label":"A","y":1}],"marks":[{"type":"bar"}]}';
+
+const EXPECTED_FIELD_TYPES: Readonly<Record<string, string>> = {
+  id: "string",
+  title: "string",
+  label: "string",
+  y: "number",
+  type: "string",
+  data: "array",
+  marks: "array",
+  href: "string",
+  kind: "string",
+};
+
+const formatFieldPath = (
+  path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>,
+): string => {
+  let out = "";
+  for (const segment of path) {
+    const key = typeof segment === "object" ? segment.key : segment;
+    if (typeof key === "number") {
+      out += `[${key}]`;
+    } else {
+      const text = String(key);
+      out += out.length > 0 ? `.${text}` : text;
+    }
+  }
+  return out;
+};
+
+const formatPlotDecodeError = (fault: Schema.SchemaError): string => {
+  const issues = formatSchemaIssues(fault.issue).issues;
+  const parts = issues.map((issue) => {
+    const path = issue.path ?? [];
+    const field = formatFieldPath(path);
+    const rawLeaf = path.at(-1);
+    const leaf = rawLeaf !== undefined && typeof rawLeaf === "object" ? rawLeaf.key : rawLeaf;
+    const expected = typeof leaf === "string" ? EXPECTED_FIELD_TYPES[leaf] : undefined;
+    if (field.length === 0) return issue.message;
+    if (issue.message === "Missing key") {
+      return expected !== undefined
+        ? `Missing required field "${field}" (expected ${expected})`
+        : `Missing required field "${field}"`;
+    }
+    return `Invalid field "${field}": ${issue.message}`;
+  });
+  const detail = parts.length > 0 ? parts.join("; ") : fault.message;
+  return `Invalid plot spec: ${detail}. ${PLOT_SPEC_EXAMPLE}`;
+};
 
 export type PlotSpecValidation =
   | { readonly ok: true; readonly spec: PlotSpec }
@@ -255,12 +307,12 @@ export type PlotSpecValidation =
 
 /** Validate a raw JSON plot spec without dynamic code generation or CSV parsing. */
 export const validatePlotSpecJson = (raw: string): PlotSpecValidation => {
-  const decoded = decodePlotSpec(raw);
-  if (Option.isSome(decoded)) {
-    const error = invalidSpec(decoded.value);
-    return error ? { ok: false, error } : { ok: true, spec: decoded.value };
+  const decoded = decodePlotSpecResult(raw);
+  if (Result.isSuccess(decoded)) {
+    const error = invalidSpec(decoded.success);
+    return error ? { ok: false, error } : { ok: true, spec: decoded.success };
   }
-  return { ok: false, error: "Invalid plot spec JSON: expected a JSON-only plot specification." };
+  return { ok: false, error: formatPlotDecodeError(decoded.failure) };
 };
 
 const jsonForTemplate = (value: unknown): string =>
@@ -291,7 +343,7 @@ export const decodePlotJsonEffect = Effect.fn("decodePlotJsonEffect")(function* 
   return yield* decodeJson(json).pipe(
     Effect.mapError(
       (fault: Schema.SchemaError) =>
-        new PlotSpecDecodeError({ message: "Invalid plot spec: " + fault.message }),
+        new PlotSpecDecodeError({ message: formatPlotDecodeError(fault) }),
     ),
   );
 });

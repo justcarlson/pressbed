@@ -8,7 +8,7 @@
 import { Option, Predicate } from "effect";
 import { CSS_TOKEN_RE, isOptedIn, Parser, stripStamp } from "./bundler.ts";
 import { getCloseMatches } from "./difflib.ts";
-import { type Attrs, HtmlParser } from "./html-parser.ts";
+import { type Attrs, HtmlParser, VOID_ELEMENTS } from "./html-parser.ts";
 import { pyStrip } from "./py.ts";
 import { pyRegex } from "./pyre.ts";
 import { knownSlots } from "./registry.ts";
@@ -85,27 +85,448 @@ const RAW_MARKDOWN_SKIP = new Set([
 // Focus rings, chart tracks and table row rules carry information.
 const PANEL_RE =
   /(?:^|[^\w-])(?:card|callout|panel|verdict|blockquote|article|aside|section|table)(?![\w-])/iu;
+const STRICT_PANEL_RE =
+  /(?:^|[^\w-])(?:card|callout|panel|verdict|blockquote|article|aside)(?![\w-])/iu;
+const HAIRLINE_RE =
+  /(?:^|[^\w-])(?:table|thead|tbody|tfoot|tr|th|td|header|footer|h[1-6]|hr|section)(?![\w-])|\[data-slot\s*=\s*["']?separator["']?\]/iu;
 const INSTRUMENT_RE =
-  /:(?:focus|active)|\b(?:button|input|dialog|meter|track|axis|tick|chart|viz)\b/iu;
+  /:(?:focus|active)|\b(?:button|input|select|textarea|dialog|meter|track|axis|tick|chart|viz)\b|(?:^|[^\w-])(?:focus(?:-visible|-within)?|active)\\:/iu;
+const PSEUDO_RE = /::?(?:before|after)\b/iu;
+const DIAGRAM_SCOPE_RE =
+  /\[data-diagram(?:[=~|^$*]?["']?[^\]"']*["']?)?\]|\[data-slot\s*=\s*["']?diagram["']?\]|\.diagram(?![\w-])/iu;
+const ARROW_PRIMITIVE_RE = /\.(?:arrow(?:head)?|chevron|caret|connector)(?![\w-])/iu;
+const TRIANGLE_CLASS_RE = /\.triangle(?![\w-])/iu;
 const STROKE_RE = /(?:^|;)\s*(?:width|inline-size)\s*:\s*[1-6]px\b/iu;
 const GEORGIA_RE = /(?:^|;)\s*(?:font-family|--font-serif)\s*:\s*["']?Georgia["']?\s*(?:[,;!]|$)/iu;
+const PURE_SPACE_MESSAGE = "A content block has an accent stroke, border or shadow.";
+const PURE_SPACE_FIX =
+  "Separate content with spacing and type. Keep table row rules and chart scales.";
+const DECL_RE = /(?:^|;)\s*([a-z][\w-]*)\s*:\s*([^;]+)/giu;
+const ZERO_LENGTH_RE = /^(?:0+(?:\.0+)?|\.0+)(?:[a-z%]+)?$/iu;
+const INACTIVE_KEYWORD_RE = /^(?:none|hidden|unset|initial|revert|revert-layer)$/iu;
+const TRANSPARENT_SHADOW_RE =
+  /^0\s+0\s+(?:#0{3,4}|#0{6}|#0{8}|transparent|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\))$/iu;
+const HAIRLINE_PX_RE = /^(?:0+(?:\.\d+)?|\.\d+|1(?:\.0+)?)px$/iu;
+const HAIRLINE_REM_RE = /^(?:0+(?:\.\d+)?|\.\d+)(?:rem|em)$/iu;
+const IMPORTANT_RE = /\s*!important\s*$/iu;
+const LEFT_BORDER_SHORTHAND = new Set(["border-left", "border-inline-start"]);
+const LEFT_BORDER_LONGHAND = new Set([
+  "border-left-width",
+  "border-left-style",
+  "border-inline-start-width",
+  "border-inline-start-style",
+]);
+const BOX_BORDER_WIDTH_PROPS = new Set([
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-block-width",
+  "border-inline-width",
+]);
+const DIRECTIONAL_BORDER_PROP_RE =
+  /^border-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?(?:-(?:width|style))?$/iu;
+const TRANSPARENT_SIDE_PROP_RE =
+  /^border-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?(?:-color)?$/iu;
+const CSS_UTILITY_CLASS_RE =
+  /\.(?:(?:[\w-]+\\:)+)?(border(?:-\d+|-[ls](?![a-z])(?:-[\w/[\]-]+)?|-(?:solid|dashed|dotted|double))?|shadow(?:-[\w/[\]-]+)?|drop-shadow(?:-[\w/[\]-]+)?|ring(?:-[\w/[\]-]+)?)(?![\w-])/giu;
+const HTML_UTILITY_CLASS_RE =
+  /^(?:border(?:-[1-9]\d*(?:\.\d+)?|-[ls](?![a-z])(?:-[\w./[\]-]+)?)?|shadow(?:-[\w./[\]-]+)?|drop-shadow(?:-[\w./[\]-]+)?|ring(?:-[\w./[\]-]+)?)$/iu;
+const HTML_UTILITY_INACTIVE_RE =
+  /^(?:border-(?:0|none|hidden|transparent|[ls]-(?:0|none|hidden|transparent))|shadow-none|drop-shadow-none|ring-(?:0|none|inset|offset-[\w./[\]-]+))$/iu;
+const FOCUS_ACTIVE_VARIANT_RE = /(?:^|[:-])(?:focus(?:-visible|-within)?|active):/iu;
+const UTILITY_CONTENT_TAGS = new Set([
+  "div",
+  "section",
+  "article",
+  "aside",
+  "blockquote",
+  "p",
+  "header",
+  "footer",
+  "li",
+  "dl",
+]);
+const UTILITY_EXCLUDED_TAGS = new Set([
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "dialog",
+  "meter",
+  "table",
+  "th",
+  "td",
+]);
+const UTILITY_EXCLUDED_SLOTS = new Set(["viz", "chart", "diagram"]);
 
-const boxedContent = (selector: string, decls: string): boolean => {
-  if (INSTRUMENT_RE.test(selector)) return false;
-  const panel = PANEL_RE.test(selector);
-  for (const [, property, value] of decls.matchAll(
-    /(?:^|;)\s*(border-left|border-inline-start|border|box-shadow)\s*:\s*([^;]+)/giu,
-  )) {
-    if (/^(?:none|0(?:px|rem|em)?|unset|initial)\s*(?:!important)?$/iu.test(value?.trim() ?? ""))
+interface Decl {
+  readonly prop: string;
+  readonly value: string;
+}
+
+interface UtilityStates {
+  readonly active: Set<string>;
+  readonly inactive: Set<string>;
+}
+
+interface FourSides {
+  readonly top: string;
+  readonly right: string;
+  readonly bottom: string;
+  readonly left: string;
+}
+
+const stripImportant = (value: string): string => pyStrip(value.replace(IMPORTANT_RE, ""));
+
+/** Split on `sep` outside brackets, parentheses, and quotes, respecting backslash escapes. */
+const splitTopLevel = (input: string, isSep: (ch: string) => boolean): ReadonlyArray<string> => {
+  const parts: Array<string> = [];
+  let start = 0;
+  let brackets = 0;
+  let parens = 0;
+  let quote = "";
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i] ?? "";
+    if (ch === "\\") {
+      i += 1;
       continue;
-    if (panel || /^border-/iu.test(property ?? "")) return true;
+    }
+    if (quote.length > 0) {
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "[") {
+      brackets += 1;
+    } else if (ch === "]") {
+      brackets = Math.max(0, brackets - 1);
+    } else if (ch === "(") {
+      parens += 1;
+    } else if (ch === ")") {
+      parens = Math.max(0, parens - 1);
+    } else if (brackets === 0 && parens === 0 && isSep(ch)) {
+      const slice = pyStrip(input.slice(start, i));
+      if (slice.length > 0) parts.push(slice);
+      start = i + 1;
+    }
+  }
+  const tail = pyStrip(input.slice(start));
+  if (tail.length > 0) parts.push(tail);
+  return parts;
+};
+
+const splitSelectors = (selector: string): ReadonlyArray<string> =>
+  splitTopLevel(selector, (ch) => ch === ",");
+
+const selectorSubject = (selector: string): string => {
+  const parts = splitTopLevel(
+    selector,
+    (ch) => ch === " " || ch === "\t" || ch === "\n" || ch === ">" || ch === "+" || ch === "~",
+  );
+  return parts[parts.length - 1] ?? selector;
+};
+
+const splitTokens = (value: string): ReadonlyArray<string> =>
+  splitTopLevel(value, (ch) => ch === " " || ch === "\t" || ch === "\n");
+
+const parseDecls = (decls: string): ReadonlyArray<Decl> => {
+  const out: Array<Decl> = [];
+  for (const [, prop, value] of decls.matchAll(DECL_RE)) {
+    out.push({ prop: (prop ?? "").toLowerCase(), value: stripImportant(value ?? "") });
+  }
+  return out;
+};
+
+const parseSides = (value: string): FourSides => {
+  const tokens = splitTokens(value);
+  if (tokens.length === 1) {
+    const a = tokens[0] ?? "";
+    return { top: a, right: a, bottom: a, left: a };
+  }
+  if (tokens.length === 2) {
+    const v = tokens[0] ?? "";
+    const h = tokens[1] ?? "";
+    return { top: v, right: h, bottom: v, left: h };
+  }
+  if (tokens.length === 3) {
+    const t = tokens[0] ?? "";
+    const h = tokens[1] ?? "";
+    const b = tokens[2] ?? "";
+    return { top: t, right: h, bottom: b, left: h };
+  }
+  if (tokens.length === 4) {
+    return {
+      top: tokens[0] ?? "",
+      right: tokens[1] ?? "",
+      bottom: tokens[2] ?? "",
+      left: tokens[3] ?? "",
+    };
+  }
+  return { top: value, right: value, bottom: value, left: value };
+};
+
+const isZeroLength = (token: string): boolean => ZERO_LENGTH_RE.test(token);
+
+const isInactiveKeyword = (token: string): boolean => INACTIVE_KEYWORD_RE.test(token);
+
+const isInactiveWidthToken = (token: string): boolean =>
+  token.length === 0 || isZeroLength(token) || isInactiveKeyword(token);
+
+const isInactiveStyleToken = (token: string): boolean =>
+  token.length === 0 || isInactiveKeyword(token);
+
+const isHairlineWidth = (token: string): boolean => {
+  if (token.toLowerCase() === "thin") return true;
+  if (HAIRLINE_PX_RE.test(token)) return Number.parseFloat(token) > 0;
+  if (HAIRLINE_REM_RE.test(token)) {
+    const value = Number.parseFloat(token);
+    return value > 0 && value <= 0.0625;
+  }
+  return false;
+};
+
+const isInactiveShorthand = (value: string): boolean => {
+  if (value.length === 0 || isInactiveKeyword(value) || isZeroLength(value)) return true;
+  return splitTokens(value).some(
+    (tok) => tok.toLowerCase() === "none" || tok.toLowerCase() === "hidden" || isZeroLength(tok),
+  );
+};
+
+const isInactiveBorderDecl = (prop: string, value: string): boolean => {
+  if (value.length === 0) return true;
+  if (prop === "border-style" || prop.endsWith("-style")) {
+    return splitTokens(value).every(isInactiveStyleToken);
+  }
+  if (prop === "border-width" || prop.endsWith("-width")) {
+    return splitTokens(value).every(isInactiveWidthToken);
+  }
+  return isInactiveShorthand(value);
+};
+
+const isInactiveShadow = (value: string): boolean =>
+  value.length === 0 ||
+  isInactiveKeyword(value) ||
+  isZeroLength(value) ||
+  TRANSPARENT_SHADOW_RE.test(value);
+
+const isActiveDropShadowFilter = (value: string): boolean =>
+  value.length > 0 && !isInactiveKeyword(value) && /drop-shadow\s*\(/iu.test(value);
+
+const lastPropValue = (
+  decls: ReadonlyArray<Decl>,
+  names: ReadonlySet<string>,
+): string | undefined => {
+  for (let i = decls.length - 1; i >= 0; i -= 1) {
+    const decl = decls[i];
+    if (decl !== undefined && names.has(decl.prop)) return decl.value;
+  }
+  return undefined;
+};
+
+const WIDTH_PROPS = new Set(["width", "inline-size"]);
+const HEIGHT_PROPS = new Set(["height", "block-size"]);
+const BORDER_WIDTH_PROPS = new Set(["border-width"]);
+
+const singleHorizontalEdge = (sides: FourSides): "top" | "bottom" | undefined => {
+  if (!isInactiveWidthToken(sides.left) || !isInactiveWidthToken(sides.right)) return undefined;
+  const topActive = !isInactiveWidthToken(sides.top);
+  const bottomActive = !isInactiveWidthToken(sides.bottom);
+  if (topActive === bottomActive) return undefined;
+  const edge = topActive ? "top" : "bottom";
+  return isHairlineWidth(topActive ? sides.top : sides.bottom) ? edge : undefined;
+};
+
+const isSingleHorizontalWidth = (sides: FourSides): boolean =>
+  singleHorizontalEdge(sides) !== undefined;
+
+const isSingleHorizontalStyle = (sides: FourSides): boolean => {
+  if (!isInactiveStyleToken(sides.left) || !isInactiveStyleToken(sides.right)) return false;
+  return !isInactiveStyleToken(sides.top) !== !isInactiveStyleToken(sides.bottom);
+};
+
+const isCssTriangle = (
+  decls: ReadonlyArray<Decl>,
+  pseudo: boolean,
+  isBoxLike: boolean,
+): boolean => {
+  const width = lastPropValue(decls, WIDTH_PROPS);
+  const height = lastPropValue(decls, HEIGHT_PROPS);
+  if (width !== undefined && height !== undefined && isZeroLength(width) && isZeroLength(height)) {
+    return true;
+  }
+  if (!pseudo && isBoxLike) return false;
+  const hasTransparentSide = decls.some(({ prop, value }) => {
+    if (TRANSPARENT_SIDE_PROP_RE.test(prop)) return /\btransparent\b/iu.test(value);
+    if (prop === "border-color") {
+      const tokens = splitTokens(value);
+      return (
+        tokens.some((tok) => tok.toLowerCase() === "transparent") &&
+        tokens.some((tok) => tok.toLowerCase() !== "transparent")
+      );
+    }
+    return false;
+  });
+  if (!hasTransparentSide) return false;
+  const hasDirectionalBorder = decls.some(({ prop, value }) => {
+    if (DIRECTIONAL_BORDER_PROP_RE.test(prop)) return !isInactiveBorderDecl(prop, value);
+    if (prop === "border-width") {
+      const sides = parseSides(value);
+      const list = [sides.top, sides.right, sides.bottom, sides.left];
+      return list.some((s) => !isInactiveWidthToken(s)) && list.some(isInactiveWidthToken);
+    }
+    return false;
+  });
+  return hasDirectionalBorder;
+};
+
+const hasHorizontalHairlineOnly = (decls: ReadonlyArray<Decl>, edge: "top" | "bottom"): boolean => {
+  const other = edge === "top" ? "border-bottom-width" : "border-top-width";
+  for (const { prop, value } of decls) {
+    if (isInactiveBorderDecl(prop, value)) continue;
+    if (
+      prop === "border" ||
+      LEFT_BORDER_SHORTHAND.has(prop) ||
+      LEFT_BORDER_LONGHAND.has(prop) ||
+      prop === "border-right-width" ||
+      prop === "border-inline-width" ||
+      prop === "border-block-width" ||
+      prop === other
+    ) {
+      return false;
+    }
+    if (prop === "border-width" && !isSingleHorizontalWidth(parseSides(value))) return false;
+    if (prop === "border-style" && !isSingleHorizontalStyle(parseSides(value))) {
+      const bw = lastPropValue(decls, BORDER_WIDTH_PROPS);
+      if (bw === undefined || !isSingleHorizontalWidth(parseSides(bw))) return false;
+    }
+  }
+  return true;
+};
+
+const utilityClassesInSelector = (sel: string): ReadonlyArray<string> =>
+  [...sel.matchAll(CSS_UTILITY_CLASS_RE)].map((m) => (m[1] ?? "").toLowerCase());
+
+const isPureSpaceViolation = (
+  sel: string,
+  decls: ReadonlyArray<Decl>,
+  rawDecls: string,
+): boolean => {
+  if (INSTRUMENT_RE.test(sel)) return false;
+  const subject = selectorSubject(sel);
+  const panel = PANEL_RE.test(sel);
+  const subjectPanel = PANEL_RE.test(subject);
+  const pseudo = PSEUDO_RE.test(subject);
+  const utilityClasses = utilityClassesInSelector(sel);
+  const utility = utilityClasses.length > 0;
+  const diagramScope = !subjectPanel && DIAGRAM_SCOPE_RE.test(sel);
+  const arrowPrimitive =
+    !subjectPanel &&
+    ((pseudo && ARROW_PRIMITIVE_RE.test(subject)) || TRIANGLE_CLASS_RE.test(subject));
+  const diagramExempt = diagramScope || arrowPrimitive;
+  const triangle = isCssTriangle(decls, pseudo, panel || utility);
+  const hairlineSubject = !utility && !STRICT_PANEL_RE.test(subject) && HAIRLINE_RE.test(subject);
+  const hasDropShadowUtility = utilityClasses.some((cls) => cls.startsWith("drop-shadow"));
+  const borderWidthLast = lastPropValue(decls, BORDER_WIDTH_PROPS);
+  const borderWidthHairlineEdge =
+    hairlineSubject && borderWidthLast !== undefined
+      ? singleHorizontalEdge(parseSides(borderWidthLast))
+      : undefined;
+  const borderWidthHairline =
+    borderWidthHairlineEdge !== undefined &&
+    hasHorizontalHairlineOnly(decls, borderWidthHairlineEdge);
+
+  for (const { prop, value } of decls) {
+    if (prop === "box-shadow") {
+      if (!diagramScope && (panel || utility) && !isInactiveShadow(value)) return true;
+      continue;
+    }
+    if (prop === "filter") {
+      if (!diagramScope && hasDropShadowUtility && isActiveDropShadowFilter(value)) return true;
+      continue;
+    }
+    if (diagramExempt || triangle) continue;
+    if (LEFT_BORDER_SHORTHAND.has(prop) || LEFT_BORDER_LONGHAND.has(prop)) {
+      if (!isInactiveBorderDecl(prop, value)) return true;
+      continue;
+    }
+    if (prop === "border-width") {
+      if (isInactiveBorderDecl(prop, value)) continue;
+      const sides = parseSides(value);
+      if (!isInactiveWidthToken(sides.left)) return true;
+      if ((panel || utility) && !(hairlineSubject && isSingleHorizontalWidth(sides))) return true;
+      continue;
+    }
+    if (prop === "border-style") {
+      if (isInactiveBorderDecl(prop, value) || borderWidthHairline) continue;
+      const sides = parseSides(value);
+      if (!isInactiveStyleToken(sides.left)) return true;
+      if ((panel || utility) && !(hairlineSubject && isSingleHorizontalStyle(sides))) {
+        return true;
+      }
+      continue;
+    }
+    if (prop === "border") {
+      if ((panel || utility) && !isInactiveBorderDecl(prop, value)) return true;
+      continue;
+    }
+    if ((panel || utility) && BOX_BORDER_WIDTH_PROPS.has(prop)) {
+      if (isInactiveBorderDecl(prop, value)) continue;
+      if (
+        hairlineSubject &&
+        (prop === "border-top-width" || prop === "border-bottom-width") &&
+        isHairlineWidth(value) &&
+        hasHorizontalHairlineOnly(decls, prop === "border-top-width" ? "top" : "bottom")
+      ) {
+        continue;
+      }
+      return true;
+    }
   }
   return (
     panel &&
-    /::?(?:before|after)\b/iu.test(selector) &&
-    STROKE_RE.test(decls) &&
-    /(?:^|;)\s*background(?:-color)?\s*:/iu.test(decls)
+    !diagramExempt &&
+    pseudo &&
+    STROKE_RE.test(rawDecls) &&
+    /(?:^|;)\s*background(?:-color)?\s*:/iu.test(rawDecls)
   );
+};
+
+const isRelevantUtilityProp = (prop: string): boolean =>
+  prop === "box-shadow" ||
+  prop === "filter" ||
+  prop === "border" ||
+  prop === "border-width" ||
+  prop === "border-style" ||
+  LEFT_BORDER_SHORTHAND.has(prop) ||
+  LEFT_BORDER_LONGHAND.has(prop) ||
+  BOX_BORDER_WIDTH_PROPS.has(prop);
+
+const recordUtilityState = (
+  sel: string,
+  decls: ReadonlyArray<Decl>,
+  states: UtilityStates,
+): void => {
+  const match = /^\.([a-z0-9_-]+)$/iu.exec(sel);
+  if (match === null) return;
+  const cls = (match[1] ?? "").toLowerCase();
+  const relevant = decls.filter((d) => isRelevantUtilityProp(d.prop));
+  if (relevant.length === 0) return;
+  const hasActive = relevant.some(({ prop, value }) => {
+    if (prop === "box-shadow") return !isInactiveShadow(value);
+    if (prop === "filter") return cls.startsWith("drop-shadow") && isActiveDropShadowFilter(value);
+    return !isInactiveBorderDecl(prop, value);
+  });
+  if (hasActive) {
+    states.active.add(cls);
+  } else {
+    states.inactive.add(cls);
+  }
+};
+
+const boxedContent = (selector: string, decls: string): boolean => {
+  const parsed = parseDecls(decls);
+  return splitSelectors(selector).some((sel) => isPureSpaceViolation(sel, parsed, decls));
 };
 
 export interface LintIssue {
@@ -260,8 +681,9 @@ const checkBreakpoints = (text: string, issues: Array<LintIssue>): void => {
   }
 };
 
-const checkRules = (text: string, issues: Array<LintIssue>): void => {
+const checkRules = (text: string, issues: Array<LintIssue>): UtilityStates => {
   const flagged = new Set<string>();
+  const utilityStates: UtilityStates = { active: new Set(), inactive: new Set() };
   const flag = (key: string, code: string, message: string, fix: string, line: number): void => {
     if (flagged.has(key)) return;
     flagged.add(key);
@@ -269,6 +691,10 @@ const checkRules = (text: string, issues: Array<LintIssue>): void => {
   };
   for (const { offset, selector, decls } of rules(text)) {
     const line = lineOf(text, offset);
+    const parsedDecls = parseDecls(decls);
+    for (const sel of splitSelectors(selector)) {
+      recordUtilityState(sel, parsedDecls, utilityStates);
+    }
     if (GEORGIA_RE.test(decls)) {
       flag(
         "serif",
@@ -279,13 +705,7 @@ const checkRules = (text: string, issues: Array<LintIssue>): void => {
       );
     }
     if (boxedContent(selector, decls)) {
-      flag(
-        "space",
-        "ui-pure-space",
-        "A content block has an accent stroke, border or shadow.",
-        "Separate content with spacing and type. Keep table row rules and chart scales.",
-        line,
-      );
+      flag("space", "ui-pure-space", PURE_SPACE_MESSAGE, PURE_SPACE_FIX, line);
     }
     if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector)) {
       flag(
@@ -329,6 +749,70 @@ const checkRules = (text: string, issues: Array<LintIssue>): void => {
         line,
       );
     }
+  }
+  return utilityStates;
+};
+
+const isExcludedUtilityElement = (tag: string, attrs: ReadonlyMap<string, string>): boolean =>
+  UTILITY_EXCLUDED_TAGS.has(tag) ||
+  attrs.has("data-diagram") ||
+  UTILITY_EXCLUDED_SLOTS.has((attrs.get("data-slot") ?? "").trim().toLowerCase());
+
+const isBorderOrShadowUtilityToken = (token: string, states: UtilityStates): boolean => {
+  if (FOCUS_ACTIVE_VARIANT_RE.test(token)) return false;
+  const colon = token.lastIndexOf(":");
+  const stripped = (colon >= 0 ? token.slice(colon + 1) : token).replace(/^!/u, "").toLowerCase();
+  if (stripped.length === 0 || HTML_UTILITY_INACTIVE_RE.test(stripped)) return false;
+  if (states.inactive.has(stripped) && !states.active.has(stripped)) return false;
+  return HTML_UTILITY_CLASS_RE.test(stripped);
+};
+
+class UtilityClassParser extends Parser {
+  private readonly stack: Array<{ readonly tag: string; readonly excluded: boolean }> = [];
+  private readonly states: UtilityStates;
+  hitLine: number | undefined = undefined;
+
+  constructor(states: UtilityStates) {
+    super();
+    this.states = states;
+  }
+
+  protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
+    const excluded = isExcludedUtilityElement(tag, attrs);
+    const insideExcluded = excluded || this.stack.some((entry) => entry.excluded);
+    if (!insideExcluded && this.hitLine === undefined && UTILITY_CONTENT_TAGS.has(tag)) {
+      const classAttr = attrs.get("class") ?? "";
+      if (
+        classAttr.length > 0 &&
+        classAttr.split(/\s+/u).some((tok) => isBorderOrShadowUtilityToken(tok, this.states))
+      ) {
+        this.hitLine = this.getpos()[0];
+      }
+    }
+    if (!closed && !VOID_ELEMENTS.has(tag)) {
+      this.stack.push({ tag, excluded });
+    }
+  }
+
+  protected override end(tag: string): void {
+    for (let i = this.stack.length - 1; i >= 0; i -= 1) {
+      if (this.stack[i]?.tag === tag) {
+        this.stack.length = i;
+        return;
+      }
+    }
+  }
+}
+
+const checkUtilityClassUsage = (
+  text: string,
+  states: UtilityStates,
+  issues: Array<LintIssue>,
+): void => {
+  const parser = new UtilityClassParser(states);
+  parser.parse(text);
+  if (parser.hitLine !== undefined) {
+    issues.push(issue("ui-pure-space", PURE_SPACE_MESSAGE, PURE_SPACE_FIX, parser.hitLine));
   }
 };
 
@@ -709,7 +1193,10 @@ export const lint = (html: string): ReadonlyArray<LintIssue> => {
   const issues: Array<LintIssue> = [];
   if (optedIn) checkSlots(text, issues);
   checkBreakpoints(text, issues);
-  checkRules(text, issues);
+  const utilityStates = checkRules(text, issues);
+  if (!issues.some((i) => i.code === "ui-pure-space")) {
+    checkUtilityClassUsage(text, utilityStates, issues);
+  }
   checkDarkMode(text, optedIn, issues);
   checkCharts(text, issues);
   checkRawMarkdown(text, issues);

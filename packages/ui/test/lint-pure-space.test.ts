@@ -1,0 +1,298 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { lint } from "../src/lint.ts";
+
+const page = (css: string, body = "<main><p>Text</p></main>"): string =>
+  `<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`;
+
+const htmlOnly = (body: string): string =>
+  `<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8"></head><body>${body}</body></html>`;
+
+const pureSpace = (html: string) => lint(html).filter((i) => i.code === "ui-pure-space");
+
+describe("pure-space lint precision (A2–A4)", () => {
+  describe("A2: longhand border properties", () => {
+    for (const [label, css] of [
+      [
+        "card border-left-style + border-left-width",
+        ".card { border-left-style: solid; border-left-width: 4px; }",
+      ],
+      ["note border-left-width alone", ".note { border-left-width: 4px; }"],
+      ["note border-left-style alone", ".note { border-left-style: solid; }"],
+      [
+        "callout border-inline-start-width + style",
+        ".callout { border-inline-start-width: 3px; border-inline-start-style: solid; }",
+      ],
+      ["div border-inline-start-width alone", "div { border-inline-start-width: 2px; }"],
+      ["div border-inline-start-style alone", "div { border-inline-start-style: solid; }"],
+      ["panel border-width + border-style", ".panel { border-width: 1px; border-style: solid; }"],
+      ["card border-width alone", ".card { border-width: 1px; }"],
+      ["card border-style alone", ".card { border-style: solid; }"],
+      ["card border-top-width", ".card { border-top-width: 1px; }"],
+      ["panel border-right-width", ".panel { border-right-width: 1px; }"],
+      ["card border-bottom-width", ".card { border-bottom-width: 1px; }"],
+      ["callout border-block-width", ".callout { border-block-width: 1px; }"],
+      ["aside border-inline-width", ".aside { border-inline-width: 1px; }"],
+      ["note 4-value border-width with left edge", ".note { border-width: 0 0 0 4px; }"],
+      ["note 4-value border-style with left edge", ".note { border-style: none none none solid; }"],
+      ["table all-sides border-width + style", "table { border-width: 1px; border-style: solid; }"],
+      ["table right vertical border-right-width", "table td { border-right-width: 1px; }"],
+      [
+        "table bottom hairline plus left border still fails",
+        "table { border-width: 0 0 1px 0; border-style: solid; border-left-width: 4px; }",
+      ],
+      [
+        "card border-left-width with single transparent top",
+        ".card { border-left: 4px solid red; border-top: 1px solid transparent; }",
+      ],
+      [
+        "panel comma selector bypass attempt",
+        "button, .card { border-width: 1px; border-style: solid; }",
+      ],
+      ["card arrow comma bypass attempt", ".arrow::after, .card { border-left: 4px solid red; }"],
+      [
+        "diagram scope does not hide card border",
+        "[data-diagram] .card { border-left: 4px solid red; }",
+      ],
+      [
+        "diagram scope does not hide card accent bar",
+        "[data-diagram] .card::before { width: 4px; background: var(--primary); }",
+      ],
+    ] as const) {
+      it.effect(`flags ${label}`, () =>
+        Effect.sync(() => {
+          assert.lengthOf(pureSpace(page(css)), 1, label);
+        }),
+      );
+    }
+
+    it.effect("flags inline longhand left borders on content elements", () =>
+      Effect.sync(() => {
+        assert.lengthOf(
+          pureSpace(
+            htmlOnly('<div style="border-left-width: 4px; border-left-style: solid">x</div>'),
+          ),
+          1,
+        );
+        assert.lengthOf(pureSpace(htmlOnly('<p style="border-inline-start-width: 3px">x</p>')), 1);
+      }),
+    );
+
+    for (const [label, css] of [
+      ["zero border-left-width", ".note { border-left-width: 0; }"],
+      ["zero px border-left-width", ".note { border-left-width: 0px; }"],
+      ["none border-left-style", ".note { border-left-style: none; }"],
+      ["hidden border-inline-start-style", ".note { border-inline-start-style: hidden; }"],
+      ["unset and initial resets", ".card { border-width: unset; border-style: initial; }"],
+      ["panel zero all-sides border", ".panel { border-width: 0px; border-style: none; }"],
+      ["table bottom hairline width", "table td { border-bottom-width: 1px; }"],
+      ["table 4-value bottom hairline", "table { border-width: 0 0 1px 0; border-style: solid; }"],
+      ["header bottom hairline", "header { border-bottom-width: 1px; }"],
+      ["hr top hairline", "hr { border-top-width: 1px; }"],
+      ["section bottom hairline", "section { border-bottom-width: 1px; }"],
+      ["heading bottom hairline", "h2 { border-bottom-width: 1px; }"],
+      ["card header bottom hairline", ".card header { border-bottom-width: 1px; }"],
+      ["separator slot hairline", '[data-slot="separator"] { border-top-width: 1px; }'],
+      ["zero border-left shorthand with solid", ".note { border-left: 0 solid transparent; }"],
+    ] as const) {
+      it.effect(`allows ${label}`, () =>
+        Effect.sync(() => {
+          assert.deepStrictEqual(lint(page(css)), [], label);
+        }),
+      );
+    }
+  });
+
+  describe("A3: utility border and shadow classes", () => {
+    for (const [label, css] of [
+      [".border width", ".border { border-width: 1px; }"],
+      [".border-2 width", ".border-2 { border-width: 2px; }"],
+      [".border-4 width", ".border-4 { border-width: 4px; }"],
+      [".border-l shorthand", ".border-l { border-left: 1px solid currentColor; }"],
+      [".border-l-4 longhand", ".border-l-4 { border-left-width: 4px; border-left-style: solid; }"],
+      [".border-s-4 longhand", ".border-s-4 { border-inline-start-width: 4px; }"],
+      [".border-solid style", ".border-solid { border-style: solid; }"],
+      [".shadow box-shadow", ".shadow { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }"],
+      [".shadow-md box-shadow", ".shadow-md { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }"],
+      [
+        ".drop-shadow filter",
+        ".drop-shadow-md { filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.1)); }",
+      ],
+      [".ring box-shadow", ".ring { box-shadow: 0 0 0 2px currentColor; }"],
+      [".ring-2 box-shadow", ".ring-2 { box-shadow: 0 0 0 2px var(--primary); }"],
+      [
+        "utility border-l-4 with stray transparent top",
+        ".border-l-4 { border-left-width: 4px; border-left-style: solid; border-top-color: transparent; }",
+      ],
+    ] as const) {
+      it.effect(`flags CSS utility ${label}`, () =>
+        Effect.sync(() => {
+          assert.lengthOf(pureSpace(page(css)), 1, label);
+        }),
+      );
+    }
+
+    for (const [label, css] of [
+      [".shadow-none", ".shadow-none { box-shadow: none; }"],
+      [".border-0", ".border-0 { border-width: 0px; }"],
+      [".ring-2:focus", ".ring-2:focus { box-shadow: 0 0 0 2px currentColor; }"],
+      [".ring-2:focus-visible", ".ring-2:focus-visible { box-shadow: 0 0 0 2px currentColor; }"],
+      [".ring:active", ".ring:active { box-shadow: 0 0 0 2px currentColor; }"],
+      [".focus\\:ring-2", ".focus\\:ring-2 { box-shadow: 0 0 0 2px currentColor; }"],
+    ] as const) {
+      it.effect(`allows CSS utility reset or interaction ${label}`, () =>
+        Effect.sync(() => {
+          assert.deepStrictEqual(lint(page(css)), [], label);
+        }),
+      );
+    }
+
+    for (const [label, body] of [
+      ["div.border", '<div class="border p-4">Box</div>'],
+      ["section.border-l-4", '<section class="border-l-4">Note</section>'],
+      ["article.shadow", '<article class="shadow">Card</article>'],
+      ["aside.shadow-lg", '<aside class="shadow-lg">Side</aside>'],
+      ["blockquote.border-s-2", '<blockquote class="border-s-2">Quote</blockquote>'],
+      ["p.border-2", '<p class="border-2">Para</p>'],
+      ["header.shadow-sm", '<header class="shadow-sm">Head</header>'],
+      ["footer.border", '<footer class="border">Foot</footer>'],
+      ["li.border-l", '<li class="border-l">Item</li>'],
+      ["dl.drop-shadow-md", '<dl class="drop-shadow-md"><dt>A</dt><dd>1</dd></dl>'],
+      ["div.ring-2", '<div class="ring-2">Ring</div>'],
+      ["div containing button", '<div class="border"><button>OK</button></div>'],
+    ] as const) {
+      it.effect(`flags HTML content element ${label}`, () =>
+        Effect.sync(() => {
+          assert.lengthOf(pureSpace(htmlOnly(body)), 1, label);
+        }),
+      );
+    }
+
+    for (const [label, html] of [
+      ["button instrument", htmlOnly('<button class="border shadow-md">OK</button>')],
+      ["input instrument", htmlOnly('<input class="border" type="text">')],
+      ["select instrument", htmlOnly('<select class="border"><option>A</option></select>')],
+      ["textarea instrument", htmlOnly('<textarea class="border"></textarea>')],
+      ["dialog instrument", htmlOnly('<dialog class="shadow-lg">Open</dialog>')],
+      ["meter instrument", htmlOnly('<meter class="border" value="0.5"></meter>')],
+      [
+        "table and descendants",
+        htmlOnly(
+          '<table class="border"><tr><th><div class="border">H</div></th><td><p class="shadow">V</p></td></tr></table>',
+        ),
+      ],
+      [
+        "viz slot subtree",
+        htmlOnly('<figure data-slot="viz"><div class="border shadow">Chart</div></figure>'),
+      ],
+      [
+        "diagram attr subtree",
+        htmlOnly('<div data-diagram><div class="border shadow">Node</div></div>'),
+      ],
+      [
+        "focus and active variants",
+        htmlOnly('<div class="focus:ring-2 focus-visible:ring active:shadow">Item</div>'),
+      ],
+      [
+        "zero/none resets",
+        htmlOnly('<div class="border-0 shadow-none ring-0 border-b border-solid">Item</div>'),
+      ],
+      [
+        "explicitly reset utility class in style",
+        page(".border { border-width: 0; border-style: none; }", '<div class="border">Clean</div>'),
+      ],
+      ["box-shadow none on card", page(".card { box-shadow: none; }")],
+    ] as const) {
+      it.effect(`allows HTML ${label}`, () =>
+        Effect.sync(() => {
+          assert.deepStrictEqual(lint(html), [], label);
+        }),
+      );
+    }
+  });
+
+  describe("A4: CSS-triangle and bespoke diagram primitives", () => {
+    for (const [label, css] of [
+      [
+        ".arrow::after CSS triangle with transparent sides",
+        ".arrow::after { border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }",
+      ],
+      [
+        "width: 0; height: 0; border-left triangle",
+        ".tip::after { width: 0; height: 0; border-left: 8px solid currentColor; }",
+      ],
+      [
+        "inline-size: 0; block-size: 0 logical triangle",
+        ".tip { inline-size: 0; block-size: 0; border-inline-start: 6px solid currentColor; border-block: 4px solid transparent; }",
+      ],
+      [
+        "border-width + border-color transparent triangle",
+        ".tri { border-width: 6px 0 6px 8px; border-style: solid; border-color: transparent transparent transparent currentColor; }",
+      ],
+      [
+        "[data-diagram] connector arrowhead",
+        "[data-diagram] .connector::after { border-left: 8px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }",
+      ],
+      [
+        "[data-diagram] vertical edge line",
+        "[data-diagram] .edge { border-left: 2px solid currentColor; }",
+      ],
+      [
+        '[data-slot="diagram"] node primitive',
+        '[data-slot="diagram"] .node { border: 1px solid var(--border); }',
+      ],
+      [
+        ".diagram child connector",
+        ".diagram > .step-line { border-left-width: 2px; border-left-style: solid; }",
+      ],
+      [
+        ".chevron::before arrowhead pseudo-element",
+        ".chevron::before { border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; }",
+      ],
+      [".caret::after pseudo-element", ".caret::after { border-left: 5px solid currentColor; }"],
+      [
+        ".triangle shape class",
+        ".triangle { border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }",
+      ],
+      [
+        ".card .arrow::after nested arrowhead",
+        ".card .arrow::after { border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }",
+      ],
+    ] as const) {
+      it.effect(`allows ${label}`, () =>
+        Effect.sync(() => {
+          assert.deepStrictEqual(lint(page(css)), [], label);
+        }),
+      );
+    }
+
+    it.effect("still flags panel pseudo-element accent bars and zero-box shadows", () =>
+      Effect.sync(() => {
+        assert.lengthOf(
+          pureSpace(page(".card::before { width: 4px; background: var(--primary); }")),
+          1,
+        );
+        assert.lengthOf(
+          pureSpace(page(".card::before { width: 0; height: 0; box-shadow: 0 2px 8px red; }")),
+          1,
+        );
+      }),
+    );
+
+    it.effect("preserves instrument exemptions", () =>
+      Effect.sync(() => {
+        for (const css of [
+          "button { border: 1px solid var(--border); }",
+          "input { border-width: 1px; border-style: solid; }",
+          "select { border: 1px solid var(--border); }",
+          "textarea { border: 1px solid var(--border); }",
+          ".card:focus { box-shadow: 0 0 0 2px var(--primary); }",
+          ".chart .bar { border-left: 2px solid var(--chart-1); }",
+          '[data-slot="viz"] .mark { border: 1px solid var(--border); }',
+        ]) {
+          assert.deepStrictEqual(lint(page(css)), [], css);
+        }
+      }),
+    );
+  });
+});

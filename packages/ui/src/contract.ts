@@ -53,7 +53,7 @@ export const ARCHETYPE_IDS = [
 export const ArchetypeIdSchema = Schema.Literals(ARCHETYPE_IDS);
 export type ArchetypeId = Schema.Schema.Type<typeof ArchetypeIdSchema>;
 
-export const INTERACTION_PROFILES = ["static", "viz"] as const;
+export const INTERACTION_PROFILES = ["static", "viz", "app"] as const;
 export const InteractionProfileSchema = Schema.Literals(INTERACTION_PROFILES);
 export type InteractionProfile = Schema.Schema.Type<typeof InteractionProfileSchema>;
 

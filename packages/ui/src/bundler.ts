@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Option, Predicate } from "effect";
+import { Effect, Option, Predicate, Schema } from "effect";
 import { flattenSingleHtml } from "./postplan-flatten.ts";
 import { listDir, readText, UI_DIR } from "./assets.ts";
 import * as S from "./color/solve.ts";
@@ -16,9 +16,15 @@ import * as T from "./color/tokens.ts";
 import * as C from "./contract.ts";
 import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "./html-parser.ts";
 import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
+import {
+  PB_INTERACTIVE_RUNTIME_JS,
+  PB_INTERACTIVE_RUNTIME_SHA256,
+} from "./interactive-runtime-bundle.ts";
 import { PB_CHART_RUNTIME_JS, PB_CHART_RUNTIME_SHA256 } from "./viz/chart-runtime-bundle.ts";
+import { decodePlotJsonEffect, renderPlotFigureEffect } from "./viz/plot-adapter.ts";
 
 export const UI_VERSION = "1.1.0";
+export const MAX_HTML_BYTES = 512 * 1024;
 /**
  * `postplan` is `standalone` flattened to one self-contained file: external links go, and the
  * page carries a meta CSP that lets nothing load from outside.
@@ -273,7 +279,9 @@ export class Features {
   meters = false;
   vizNeeded = false;
   pbChartNeeded = false;
+  pbInteractiveNeeded = false;
   hasOtherVizBundle = false;
+  hasOtherInteractiveBundle = false;
   customCss: Array<string> = [];
   themeColor = false;
   warnings: Array<string> = [];
@@ -387,8 +395,9 @@ class StampFinder extends Parser {
       this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
     } else if (
       tag === "script" &&
-      a.has("data-pb-viz-bundle") &&
-      a.get("data-pb-viz-sha256") === PB_CHART_RUNTIME_SHA256
+      ((a.has("data-pb-viz-bundle") && a.get("data-pb-viz-sha256") === PB_CHART_RUNTIME_SHA256) ||
+        (a.has("data-pb-interactive-bundle") &&
+          a.get("data-pb-viz-sha256") === PB_INTERACTIVE_RUNTIME_SHA256))
     ) {
       if (closed) this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
       else this.openScript = this.tokenStart;
@@ -549,11 +558,26 @@ export class Scanner extends Parser {
       f.pbChartNeeded = true;
     }
     if (
+      a.has("data-pb-tabs") ||
+      a.has("data-pb-filter") ||
+      a.has("data-pb-bind") ||
+      a.has("data-pb-sort")
+    ) {
+      f.pbInteractiveNeeded = true;
+    }
+    if (
       tag === "script" &&
       a.has("data-pb-viz-bundle") &&
       a.get("data-pb-viz-sha256") !== PB_CHART_RUNTIME_SHA256
     ) {
       f.hasOtherVizBundle = true;
+    }
+    if (
+      tag === "script" &&
+      a.has("data-pb-interactive-bundle") &&
+      a.get("data-pb-viz-sha256") !== PB_INTERACTIVE_RUNTIME_SHA256
+    ) {
+      f.hasOtherInteractiveBundle = true;
     }
     const slot = a.get("data-slot");
     if (Predicate.isNotUndefined(slot)) {
@@ -731,7 +755,8 @@ export class Composer {
     }
     const rawInteractive = root.get("data-ui-interactive");
     if (Predicate.isUndefined(rawInteractive)) {
-      this.rootInteractive = "static";
+      this.rootInteractive =
+        f.optedIn && (f.pbChartNeeded || f.pbInteractiveNeeded) ? "viz" : "static";
     } else if (C.isInteractionProfile(rawInteractive)) {
       this.rootInteractive = rawInteractive;
     } else {
@@ -1185,6 +1210,130 @@ const NO_FILES: ReadonlyMap<string, Uint8Array> = new Map();
 
 const utf8Length = (text: string): number => Buffer.byteLength(text, "utf8");
 
+const decodeJsonRecord = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
+
+const hasMarksKey = (raw: string): boolean => {
+  const parsed = decodeJsonRecord(raw);
+  if (Option.isSome(parsed)) return Object.hasOwn(parsed.value, "marks");
+  return /"marks"\s*:/u.test(raw);
+};
+
+interface VizFigureFrame {
+  readonly isViz: boolean;
+  readonly begin: number;
+  hasSvg: boolean;
+  readonly specs: Array<string>;
+}
+
+interface Replacement {
+  readonly begin: number;
+  readonly end: number;
+  readonly html: string;
+}
+
+class InlineChartCompiler extends Parser {
+  private readonly html: string;
+  private readonly stack: Array<VizFigureFrame> = [];
+  private openSpec:
+    | { readonly frame: VizFigureFrame; readonly tag: "script" | "template"; body: string }
+    | undefined = undefined;
+  readonly replacements: Array<Replacement> = [];
+  readonly warnings: Array<string> = [];
+
+  constructor(html: string) {
+    super();
+    this.html = html;
+  }
+
+  protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
+    if (tag === "figure" && !closed) {
+      this.stack.push({
+        isViz: a.get("data-slot") === C.VIZ_SLOT,
+        begin: this.tokenStart,
+        hasSvg: false,
+        specs: [],
+      });
+      return;
+    }
+    if (tag === "svg") {
+      for (const frame of this.stack) {
+        if (frame.isViz) frame.hasSvg = true;
+      }
+      return;
+    }
+    if (closed || this.openSpec !== undefined) return;
+    const isJsonScript =
+      tag === "script" &&
+      !a.has("src") &&
+      (a.get("type") ?? "").trim().toLowerCase() === "application/json" &&
+      a.has("data-viz-data");
+    const isTemplate = tag === "template" && a.has("data-viz-data");
+    if (!isJsonScript && !isTemplate) return;
+    const frame = this.stack[this.stack.length - 1];
+    if (frame !== undefined && frame.isViz) {
+      this.openSpec = { frame, tag: isJsonScript ? "script" : "template", body: "" };
+    }
+  }
+
+  protected override data(data: string): void {
+    if (this.openSpec !== undefined) this.openSpec.body += data;
+  }
+
+  protected override end(tag: string): void {
+    if (this.openSpec !== undefined && tag === this.openSpec.tag) {
+      this.openSpec.frame.specs.push(this.openSpec.body);
+      this.openSpec = undefined;
+      return;
+    }
+    if (tag !== "figure" || this.stack.length === 0) return;
+    const frame = this.stack.pop();
+    if (frame === undefined || !frame.isViz || frame.hasSvg) return;
+    const specJson = frame.specs.find(hasMarksKey);
+    if (specJson === undefined) return;
+    const closeBracket = this.html.indexOf(">", this.tokenStart);
+    if (closeBracket < 0) return;
+    const end = closeBracket + 1;
+    const result = Effect.runSync(
+      decodePlotJsonEffect(specJson).pipe(
+        Effect.flatMap(renderPlotFigureEffect),
+        Effect.map((rendered) => ({ ok: true as const, html: rendered })),
+        Effect.catchTags({
+          PlotSpecDecodeError: (error) =>
+            Effect.succeed({ ok: false as const, message: error.message }),
+          PlotRenderError: (error) =>
+            Effect.succeed({ ok: false as const, message: error.message }),
+        }),
+      ),
+    );
+    if (result.ok) {
+      this.replacements.push({ begin: frame.begin, end, html: result.html });
+    } else {
+      this.warnings.push(`Inline chart spec failed to compile: ${result.message}`);
+    }
+  }
+}
+
+const compileInlineCharts = (
+  html: string,
+): { readonly html: string; readonly warnings: ReadonlyArray<string> } => {
+  if (!html.includes("data-viz-data")) return { html, warnings: [] };
+  const compiler = run(new InlineChartCompiler(html), html);
+  if (compiler.replacements.length === 0) return { html, warnings: compiler.warnings };
+  // Keep outermost replacements when viz figures are nested.
+  const sorted = [...compiler.replacements].sort((a, b) => a.begin - b.begin || b.end - a.end);
+  const out: Array<string> = [];
+  let cursor = 0;
+  for (const item of sorted) {
+    if (item.begin < cursor) continue;
+    out.push(html.slice(cursor, item.begin), item.html);
+    cursor = item.end;
+  }
+  out.push(html.slice(cursor));
+  return { html: out.join(""), warnings: compiler.warnings };
+};
+
 /**
  * Stamp the Pigment style block into a page.
  * The function returns the new page and a metadata record. A second run gives the same page.
@@ -1193,9 +1342,11 @@ export const bundle = (
   html: string,
   target: Target = "standalone",
 ): readonly [string, BundleMeta] => {
-  const source = stripStamp(html);
+  const compiled = compileInlineCharts(stripStamp(html));
+  const source = compiled.html;
   const features = scan(source);
   const composer = new Composer(features, target);
+  composer.warnings.push(...compiled.warnings);
   const css = composer.css();
   const style = `<style id="tp-ui" data-tailplan-ui="${UI_VERSION}">${css}</style>`;
   const [kind, ident, pinned] = composer.ctx(ROOT);
@@ -1216,14 +1367,32 @@ export const bundle = (
   const at = anchor ?? (doctype === null ? 0 : doctype[0].length);
   const injectedHead = metas + style;
   let stamped = source.slice(0, at) + injectedHead + source.slice(at);
-  if (composer.rootInteractive === "viz" && features.pbChartNeeded && !features.hasOtherVizBundle) {
-    const runtimeTag = `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`;
+  const runtimeTags: Array<string> = [];
+  if (composer.rootInteractive === "viz" || composer.rootInteractive === "app") {
+    if (features.pbChartNeeded && !features.hasOtherVizBundle) {
+      runtimeTags.push(
+        `<script data-pb-viz-bundle data-pb-viz-sha256="${PB_CHART_RUNTIME_SHA256}">${PB_CHART_RUNTIME_JS}</script>`,
+      );
+    }
+    if (features.pbInteractiveNeeded && !features.hasOtherInteractiveBundle) {
+      runtimeTags.push(
+        `<script data-pb-interactive-bundle data-pb-viz-sha256="${PB_INTERACTIVE_RUNTIME_SHA256}">${PB_INTERACTIVE_RUNTIME_JS}</script>`,
+      );
+    }
+  }
+  if (runtimeTags.length > 0) {
     const bodyAt = Predicate.isNotUndefined(features.bodyEnd)
       ? features.bodyEnd + (features.bodyEnd >= at ? injectedHead.length : 0)
       : stamped.length;
-    stamped = stamped.slice(0, bodyAt) + runtimeTag + stamped.slice(bodyAt);
+    stamped = stamped.slice(0, bodyAt) + runtimeTags.join("") + stamped.slice(bodyAt);
   }
   const out = target === "postplan" ? flattenSingleHtml(stamped, "index.html", NO_FILES) : stamped;
+  const outBytes = utf8Length(out);
+  if (outBytes > MAX_HTML_BYTES) {
+    composer.warnings.push(
+      `Bundled HTML is ${outBytes} bytes, exceeding the ${MAX_HTML_BYTES}-byte (512 KiB) limit.`,
+    );
+  }
   const rootAccent = composer.rootAccent;
   let uiAccent: string;
   if (Predicate.isNotUndefined(rootAccent)) {

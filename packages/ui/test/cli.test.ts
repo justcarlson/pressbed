@@ -3,11 +3,16 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema, Sink, Stdio, Stream } from "effect";
 import { NodeServices } from "@effect/platform-node";
 import { join } from "node:path";
+import {
+  ARCHETYPE_DATA_PARTS,
+  CHART_EXAMPLES,
+  CHART_REQUIRED_FIELDS,
+} from "../src/archetype-starters.ts";
 import { bundle, UI_VERSION } from "../src/bundler.ts";
 import * as T from "../src/color/tokens.ts";
 import { execute } from "../src/cli.ts";
 import * as C from "../src/contract.ts";
-import { catalog } from "../src/registry.ts";
+import { LEGACY_PURE_SPACE_SLOTS, catalog, defaultCatalogItems } from "../src/registry.ts";
 import { verifyHtml } from "../src/verify.ts";
 
 interface Run {
@@ -52,7 +57,12 @@ const decodeBundle = Schema.decodeUnknownSync(
 const decodeCheck = Schema.decodeUnknownSync(
   Schema.Struct({ ok: Schema.Boolean, file: Schema.String }),
 );
-const decodeCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Finite }));
+const decodeCount = Schema.decodeUnknownSync(
+  Schema.Struct({
+    count: Schema.Finite,
+    items: Schema.Array(Schema.Struct({ slot: Schema.String, category: Schema.String })),
+  }),
+);
 const decodeTokens = Schema.decodeUnknownSync(
   Schema.Struct({ modes: Schema.Struct({ light: Schema.Record(Schema.String, Schema.String) }) }),
 );
@@ -65,7 +75,19 @@ const decodeDesigns = Schema.decodeUnknownSync(
     contractVersion: Schema.Finite,
     packs: Schema.Array(Schema.Struct({ id: Schema.String })),
     legacyPacks: Schema.Array(Schema.Struct({ id: Schema.String })),
-    archetypes: Schema.Array(Schema.Struct({ id: Schema.String })),
+    archetypes: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        dataParts: Schema.Array(
+          Schema.Struct({
+            part: Schema.String,
+            element: Schema.String,
+            role: Schema.String,
+            required: Schema.Boolean,
+          }),
+        ),
+      }),
+    ),
     pairings: Schema.Array(
       Schema.Struct({
         pack: Schema.String,
@@ -86,6 +108,7 @@ const decodeInit = Schema.decodeUnknownSync(
     pack: Schema.NullOr(Schema.String),
     archetype: Schema.NullOr(Schema.String),
     bare: Schema.Boolean,
+    full: Schema.Boolean,
     attributes: Schema.Record(Schema.String, Schema.String),
     bytes: Schema.Finite,
     html: Schema.String,
@@ -224,15 +247,80 @@ describe("pressbed-ui check", () => {
       assert.deepStrictEqual(doc, { ok: false, file: "-" });
     }),
   );
+
+  it.effect("gates interactive=app inline scripts behind --allow-custom-js", () =>
+    Effect.gen(function* () {
+      const appPage = page(
+        '<meta name="pressbed-ui" content="1 interactive=app">',
+        '<button type="button" id="b">0</button><script>document.getElementById("b").onclick=()=>{}</script>',
+      );
+      const bundledApp = bundle(appPage)[0];
+      const denied = yield* run(["verify", "-", "--strict"], bundledApp);
+      assert.strictEqual(denied.code, 1);
+      assert.include(denied.stdout, "error ui-custom-js-unapproved");
+
+      const allowed = yield* run(["verify", "-", "--strict", "--allow-custom-js"], bundledApp);
+      assert.strictEqual(allowed.code, 0, allowed.stdout);
+      assert.include(allowed.stdout, "0 errors, 0 warnings");
+
+      const badApp = bundle(
+        page(
+          '<meta name="pressbed-ui" content="1 interactive=app">',
+          '<script>fetch("https://example.test/data")</script>',
+        ),
+      )[0];
+      const rejected = yield* run(["verify", "-", "--strict", "--allow-custom-js"], badApp);
+      assert.strictEqual(rejected.code, 1);
+      assert.include(rejected.stdout, "error ui-app-unsafe-script");
+    }),
+  );
+
+  it.effect("fails external assets by default and allows them with --allow-external-assets", () =>
+    Effect.gen(function* () {
+      const extPage = bundle(
+        page(optIn, '<img src="https://cdn.example.test/pic.png" alt="pic">').replace(
+          "</head>",
+          '<link rel="stylesheet" href="https://cdn.example.test/x.css"></head>',
+        ),
+      )[0];
+      const denied = yield* run(["verify", "-", "--strict"], extPage);
+      assert.strictEqual(denied.code, 1);
+      assert.include(denied.stdout, "error ui-external-asset");
+
+      const allowed = yield* run(["verify", "-", "--strict", "--allow-external-assets"], extPage);
+      assert.strictEqual(allowed.code, 0, allowed.stdout);
+      assert.include(allowed.stdout, "0 errors, 0 warnings");
+    }),
+  );
 });
 
 describe("pressbed-ui catalog", () => {
-  it.effect("counts every item with --json", () =>
+  it.effect("trims legacy and wireframe slots by default and returns all with --all", () =>
     Effect.gen(function* () {
-      const result = yield* run(["catalog", "--json"]);
-      assert.strictEqual(result.code, 0);
-      const doc = decodeCount(decodeJson(result.stdout));
-      assert.strictEqual(doc.count, catalog().items.length);
+      const trimmed = yield* run(["catalog", "--json"]);
+      assert.strictEqual(trimmed.code, 0);
+      assert.isBelow(Buffer.byteLength(trimmed.stdout, "utf8"), 8192);
+      const doc = decodeCount(decodeJson(trimmed.stdout));
+      assert.strictEqual(doc.count, defaultCatalogItems().length);
+      for (const item of doc.items) {
+        assert.notStrictEqual(item.category, "wireframes");
+        assert.isFalse(LEGACY_PURE_SPACE_SLOTS.has(item.slot));
+      }
+
+      const full = yield* run(["catalog", "--all", "--json"]);
+      assert.strictEqual(full.code, 0);
+      const fullDoc = decodeCount(decodeJson(full.stdout));
+      assert.strictEqual(fullDoc.count, catalog().items.length);
+
+      const wf = yield* run(["catalog", "--category", "wireframes", "--json"]);
+      assert.strictEqual(wf.code, 0);
+      const wfDoc = decodeCount(decodeJson(wf.stdout));
+      assert.isAbove(wfDoc.count, 0);
+      assert.isTrue(wfDoc.items.every((item) => item.category === "wireframes"));
+
+      const card = yield* run(["catalog", "--slot", "card"]);
+      assert.strictEqual(card.code, 0);
+      assert.include(card.stdout, "card");
     }),
   );
 
@@ -277,6 +365,7 @@ describe("pressbed-ui catalog", () => {
       for (const archetype of C.ARCHETYPE_IDS) {
         assert.include(result.stdout, archetype);
       }
+      assert.include(result.stdout, "Parts:");
       for (const role of ["default", "alternative"]) {
         assert.include(result.stdout, role);
       }
@@ -305,6 +394,12 @@ describe("pressbed-ui catalog", () => {
         doc.archetypes.map((archetype) => archetype.id),
         [...C.ARCHETYPE_IDS],
       );
+      for (const archetype of doc.archetypes) {
+        assert.isTrue(C.isArchetypeId(archetype.id));
+        if (C.isArchetypeId(archetype.id)) {
+          assert.deepStrictEqual(archetype.dataParts, ARCHETYPE_DATA_PARTS[archetype.id]);
+        }
+      }
       assert.strictEqual(doc.pairings.length, 12);
       assert.strictEqual(doc.selectionPolicy.schemaVersion, 2);
     }),
@@ -328,10 +423,11 @@ describe("pressbed-ui init", () => {
         '<meta name="pressbed-ui" content="1 pack=press archetype=article">',
       );
       assert.include(result.stdout, '<p data-part="folio">Article</p>');
-      assert.include(
-        result.stdout,
-        '<header data-part="cover"><p data-part="folio">Article</p><h1>Untitled plan</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>',
-      );
+      assert.include(result.stdout, '<p data-part="byline">');
+      assert.include(result.stdout, '<section data-part="body">');
+      assert.include(result.stdout, 'data-align="end"');
+      assert.include(result.stdout, '<figure data-slot="viz">');
+      assert.include(result.stdout, 'data-part="sources"');
       assertCleanStarter(result.stdout);
     }),
   );
@@ -410,18 +506,34 @@ describe("pressbed-ui init", () => {
     }),
   );
 
-  it.effect("verifies every archetype starter cleanly", () =>
+  it.effect("verifies every archetype starter cleanly for default and --full", () =>
     Effect.gen(function* () {
       for (const archetype of C.ARCHETYPE_IDS) {
-        const result = yield* run(["init", "-", "--archetype", archetype]);
-        assert.strictEqual(result.code, 0);
         const pack = C.ARCHETYPES[archetype].defaultPack;
-        assert.include(
-          result.stdout,
-          `<meta name="pressbed-ui" content="1 pack=${pack} archetype=${archetype}">`,
-        );
-        assertCleanStarter(result.stdout);
+        for (const extra of [[], ["--full"]] as const) {
+          const result = yield* run(["init", "-", "--archetype", archetype, ...extra]);
+          assert.strictEqual(result.code, 0);
+          assert.include(
+            result.stdout,
+            `<meta name="pressbed-ui" content="1 pack=${pack} archetype=${archetype}">`,
+          );
+          for (const entry of ARCHETYPE_DATA_PARTS[archetype]) {
+            if (entry.part === "dot-plot" || entry.part === "digest") continue;
+            assert.include(
+              result.stdout,
+              `data-part="${entry.part}"`,
+              `${archetype} missing data-part="${entry.part}"`,
+            );
+          }
+          assert.include(result.stdout, "<details>");
+          assert.include(result.stdout, 'data-align="end"');
+          assert.include(result.stdout, "data-viz-data");
+          assertCleanStarter(result.stdout);
+        }
       }
+      const conflict = yield* run(["init", "-", "--bare", "--full"]);
+      assert.strictEqual(conflict.code, 2);
+      assert.include(conflict.stderr, "give --full or --bare, not both");
     }),
   );
 
@@ -455,12 +567,14 @@ describe("pressbed-ui init", () => {
       assert.strictEqual(doc.pack, "grid");
       assert.strictEqual(doc.archetype, "spec");
       assert.isFalse(doc.bare);
+      assert.isTrue(doc.full);
       assertCleanStarter(doc.html);
       const bare = yield* run(["init", "-", "--bare", "--json"]);
       const bareDoc = decodeInit(decodeJson(bare.stdout));
       assert.strictEqual(bareDoc.pack, null);
       assert.strictEqual(bareDoc.archetype, null);
       assert.isTrue(bareDoc.bare);
+      assert.isFalse(bareDoc.full);
       assertCleanStarter(bareDoc.html);
     }),
   );
@@ -553,12 +667,18 @@ const decodeCharts = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
       marks: Schema.Array(Schema.String),
+      requiredFields: Schema.Struct({
+        spec: Schema.Array(Schema.String),
+        datum: Schema.Array(Schema.String),
+        mark: Schema.Array(Schema.String),
+      }),
+      examples: Schema.Record(Schema.String, Schema.String),
       example: Schema.Unknown,
     }),
   ),
 );
 
-it.effect("lists comparison marks and renders the chart catalog example through stdin", () =>
+it.effect("lists comparison marks and renders the chart catalog examples through stdin", () =>
   Effect.gen(function* () {
     const plain = yield* run(["catalog", "--charts"]);
     const json = yield* run(["catalog", "--charts", "--json"]);
@@ -566,8 +686,19 @@ it.effect("lists comparison marks and renders the chart catalog example through 
     assert.strictEqual(json.code, 0);
     const doc = decodeCharts(json.stdout);
     assert.includeMembers([...doc.marks], ["dotX", "rangeX", "stackedBar", "dumbbellX", "slope"]);
+    assert.deepStrictEqual(doc.requiredFields, CHART_REQUIRED_FIELDS);
+    assert.deepStrictEqual(Object.keys(doc.examples).sort(), Object.keys(CHART_EXAMPLES).sort());
+    assert.include(plain.stdout, "required");
+    assert.include(plain.stdout, "Examples:");
     for (const key of [...doc.marks, "directLabels", "xScale", "y2", "valueLabel", "annotate"])
       assert.include(plain.stdout, key);
+    for (const [family, spec] of Object.entries(doc.examples)) {
+      assert.notInclude(spec, "\n", `${family} example must be 1 line`);
+      assert.include(plain.stdout, family);
+      const rendered = yield* run(["chart", "-", "--page"], spec);
+      assert.strictEqual(rendered.code, 0, `${family} failed: ${rendered.stderr}`);
+      assert.deepStrictEqual(verifyHtml(rendered.stdout).warnings, []);
+    }
     const result = yield* run(["chart", "-", "--page"], JSON.stringify(doc.example));
     assert.strictEqual(result.code, 0);
     assert.include(result.stdout, 'data-mark="dumbbellX"');

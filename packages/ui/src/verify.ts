@@ -7,13 +7,17 @@ import { createHash } from "node:crypto";
 import {
   CSS_TOKEN_RE,
   META_KEYS,
-  TARGETS,
   UI_VERSION,
   Parser,
   bundle,
   scan,
+  stripComments,
   stripStamp,
+  type BundleMeta,
+  type Target,
 } from "./bundler.ts";
+import type { InteractionProfile } from "./contract.ts";
+import { PB_INTERACTIVE_RUNTIME_SHA256 } from "./interactive-runtime-bundle.ts";
 import { lint } from "./lint.ts";
 import type { LintIssue } from "./lint.ts";
 import { validatePlotSpecJson } from "./viz/plot-adapter.ts";
@@ -26,14 +30,18 @@ export const PROG = "pressbed-ui";
 export const TRUSTED_VIZ_DIGESTS: ReadonlySet<string> = new Set([
   REFERENCE_CUBE_RUNTIME_SHA256,
   PB_CHART_RUNTIME_SHA256,
+  PB_INTERACTIVE_RUNTIME_SHA256,
 ]);
 
 export interface VerifyOptions {
-  /** Independently trusted runtime SHA-256 digests accepted in `interactive=viz` mode. */
+  /** Independently trusted runtime SHA-256 digests accepted in `interactive=viz` or `app` mode. */
   readonly trustedVizDigests?: ReadonlySet<string> | undefined;
+  /** Allow external http:, https:, or protocol-relative // asset URLs. */
+  readonly allowExternalAssets?: boolean | undefined;
+  /** Allow sandboxed inline author scripts when `interactive=app` is declared. */
+  readonly allowCustomJs?: boolean | undefined;
 }
 
-type Profile = "static" | "viz";
 type ScriptRecord = {
   readonly attrs: ReadonlyMap<string, string>;
   readonly line: number;
@@ -42,12 +50,38 @@ type ScriptRecord = {
   body: string;
 };
 
+type TemplateRecord = {
+  readonly line: number;
+  readonly insideViz: boolean;
+  body: string;
+};
+
+type FigureFrame = {
+  readonly isViz: boolean;
+  hasPlotSpec: boolean;
+  plotSpecLine: number;
+  hasRenderedSvg: boolean;
+};
+
 const JS_URL_RE = /^(?:javascript|vbscript):/iu;
 // Browsers drop control characters and spaces from a URL scheme, so java&#9;script: still runs.
 // C0 controls and space: every code point below `!`.
 const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
+const EXTERNAL_URL_RE = /^(?:https?:|\/\/)/iu;
+const CSS_URL_RE = /\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)/giu;
 const URL_ATTRS: ReadonlyArray<string> = ["href", "src", "action", "formaction", "xlink:href"];
 const SHA256_RE = /^[0-9a-f]{64}$/u;
+const SVG_GRAPHIC_TAGS: ReadonlySet<string> = new Set([
+  "path",
+  "rect",
+  "circle",
+  "line",
+  "polygon",
+  "polyline",
+  "ellipse",
+  "text",
+  "g",
+]);
 const UNSAFE_RUNTIME_RES: ReadonlyArray<RegExp> = [
   /\bnew\s+Function\b/u,
   /\beval\s*\(/u,
@@ -57,13 +91,33 @@ const UNSAFE_RUNTIME_RES: ReadonlyArray<RegExp> = [
   /\bEventSource\b/u,
   /\bsendBeacon\b/u,
 ];
+const UNSAFE_APP_SCRIPT_RES: ReadonlyArray<RegExp> = [
+  ...UNSAFE_RUNTIME_RES,
+  /\blocalStorage\b/u,
+  /\bsessionStorage\b/u,
+  /\bindexedDB\b/u,
+  /\bdocument\s*\.\s*cookie\b/u,
+  /\bimport\s*\(/u,
+  /https?:\/\//iu,
+];
 
-const scriptElementIssue = (line: number): LintIssue => ({
-  code: "ui-script",
-  message: "The page has a script element.",
-  fix: "Remove it. Pressbed UI needs no JavaScript.",
-  line,
-});
+const EXTERNAL_ASSET_FIX =
+  "Inline assets as data: URIs or remove external URLs to keep the page offline.";
+
+const scriptElementIssue = (line: number, attrs: ReadonlyMap<string, string>): LintIssue => {
+  const isVizScript =
+    attrs.has("data-viz-data") ||
+    attrs.has("data-pb-viz-bundle") ||
+    attrs.has("data-pb-interactive-bundle");
+  return {
+    code: "ui-script",
+    message: "The page has a script element.",
+    fix: isVizScript
+      ? 'Add interactive=viz to <meta name="pressbed-ui"> or run pressbed ui bundle.'
+      : "Remove the script, use Pressbed certified data-pb-* controls, or opt into sandboxed custom scripts with interactive=app and --allow-custom-js.",
+    line,
+  };
+};
 
 const issueAt = (code: string, message: string, fix: string, line: number): LintIssue => ({
   code,
@@ -80,6 +134,51 @@ const isFiniteNumber = (value: unknown): value is number =>
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0;
+
+const isExternalAssetUrl = (raw: string): boolean => {
+  const cleaned = raw.trim().replace(URL_JUNK_RE, "");
+  return EXTERNAL_URL_RE.test(cleaned);
+};
+
+const srcsetHasExternalUrl = (srcset: string): boolean => {
+  let i = 0;
+  const n = srcset.length;
+  while (i < n) {
+    while (i < n && /[\s,]/u.test(srcset[i] ?? "")) i += 1;
+    if (i >= n) break;
+    const start = i;
+    while (i < n && !/\s/u.test(srcset[i] ?? "") && srcset[i] !== ",") i += 1;
+    const url = srcset.slice(start, i);
+    if (url.toLowerCase().startsWith("data:")) {
+      while (i < n && !/\s/u.test(srcset[i] ?? "")) i += 1;
+    }
+    if (isExternalAssetUrl(url)) return true;
+    while (i < n && srcset[i] !== ",") i += 1;
+  }
+  return false;
+};
+
+const cssHasExternalUrl = (css: string): boolean => {
+  const plain = stripComments(css);
+  CSS_URL_RE.lastIndex = 0;
+  let match = CSS_URL_RE.exec(plain);
+  while (match !== null) {
+    const raw = match[1] ?? match[2] ?? match[3] ?? "";
+    if (isExternalAssetUrl(raw)) return true;
+    match = CSS_URL_RE.exec(plain);
+  }
+  return false;
+};
+
+const hasPlotMarks = (body: string): boolean => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  return isPlainObject(parsed) && Object.hasOwn(parsed, "marks");
+};
 
 const isValidVizDataset = (attrs: ReadonlyMap<string, string>, body: string): boolean => {
   let parsed: unknown;
@@ -135,19 +234,32 @@ const isValidVizDataset = (attrs: ReadonlyMap<string, string>, body: string): bo
   return Object.keys(parsed).length > 0;
 };
 
-/** Find script, form, event handler, and javascript: URL use in real markup. */
+/** Find script, form, event handler, javascript: URL, external asset, and unrendered viz issues. */
 class SafetyParser extends Parser {
   readonly errors: Array<LintIssue> = [];
-  private readonly profile: Profile;
+  private readonly profile: InteractionProfile;
   private readonly trustedDigests: ReadonlySet<string>;
-  private readonly figureStack: Array<boolean> = [];
+  private readonly allowExternalAssets: boolean;
+  private readonly allowCustomJs: boolean;
+  private readonly figureStack: Array<FigureFrame> = [];
+  private svgDepth = 0;
   private openScript: ScriptRecord | undefined = undefined;
-  private bundleCount = 0;
+  private openTemplate: TemplateRecord | undefined = undefined;
+  private openStyle: { readonly line: number; body: string } | undefined = undefined;
+  private vizBundleCount = 0;
+  private interactiveBundleCount = 0;
 
-  constructor(profile: Profile, trustedDigests: ReadonlySet<string>) {
+  constructor(
+    profile: InteractionProfile,
+    trustedDigests: ReadonlySet<string>,
+    allowExternalAssets: boolean,
+    allowCustomJs: boolean,
+  ) {
     super();
     this.profile = profile;
     this.trustedDigests = trustedDigests;
+    this.allowExternalAssets = allowExternalAssets;
+    this.allowCustomJs = allowCustomJs;
   }
 
   private add(code: string, message: string, fix: string): void {
@@ -166,27 +278,55 @@ class SafetyParser extends Parser {
     this.openScript = {
       attrs,
       line,
-      insideViz: this.figureStack.some((isViz) => isViz),
+      insideViz: this.figureStack.some((frame) => frame.isViz),
       errorIndex,
       body: "",
     };
+  }
+
+  private markPlotSpec(line: number): void {
+    for (let i = this.figureStack.length - 1; i >= 0; i -= 1) {
+      const frame = this.figureStack[i];
+      if (frame !== undefined && frame.isViz) {
+        if (!frame.hasPlotSpec) {
+          frame.hasPlotSpec = true;
+          frame.plotSpecLine = line;
+        }
+        return;
+      }
+    }
   }
 
   private bundleIssues(
     attrs: ReadonlyMap<string, string>,
     body: string,
     line: number,
+    kind: "viz" | "interactive",
   ): Array<LintIssue> {
-    this.bundleCount += 1;
-    if (this.bundleCount > 1) {
-      return [
-        issueAt(
-          "ui-viz-multiple-bundles",
-          "The page has more than one viz bundle.",
-          "Keep one data-pb-viz-bundle script.",
-          line,
-        ),
-      ];
+    if (kind === "viz") {
+      this.vizBundleCount += 1;
+      if (this.vizBundleCount > 1) {
+        return [
+          issueAt(
+            "ui-viz-multiple-bundles",
+            "The page has more than one viz bundle.",
+            "Keep one data-pb-viz-bundle script.",
+            line,
+          ),
+        ];
+      }
+    } else {
+      this.interactiveBundleCount += 1;
+      if (this.interactiveBundleCount > 1) {
+        return [
+          issueAt(
+            "ui-viz-multiple-bundles",
+            "The page has more than one interactive runtime bundle.",
+            "Keep one data-pb-interactive-bundle script.",
+            line,
+          ),
+        ];
+      }
     }
     const issues: Array<LintIssue> = [];
     const expected = attrs.get("data-pb-viz-sha256");
@@ -195,7 +335,7 @@ class SafetyParser extends Parser {
       issues.push(
         issueAt(
           "ui-viz-bundle-hash",
-          "The viz bundle hash does not match.",
+          `The ${kind === "viz" ? "viz" : "interactive runtime"} bundle hash does not match.`,
           "Rebuild the bundle so data-pb-viz-sha256 matches the script.",
           line,
         ),
@@ -204,8 +344,8 @@ class SafetyParser extends Parser {
       issues.push(
         issueAt(
           "ui-viz-bundle-untrusted",
-          "The viz bundle digest is not in the trusted runtime manifest.",
-          "Use a certified Pressbed viz runtime bundle or pass its independently verified digest.",
+          `The ${kind === "viz" ? "viz" : "interactive runtime"} bundle digest is not in the trusted runtime manifest.`,
+          "Use a certified Pressbed runtime bundle or pass its independently verified digest.",
           line,
         ),
       );
@@ -214,7 +354,7 @@ class SafetyParser extends Parser {
       issues.push(
         issueAt(
           "ui-viz-unsafe-runtime",
-          "The viz bundle uses a forbidden runtime API.",
+          `The ${kind === "viz" ? "viz" : "interactive runtime"} bundle uses a forbidden runtime API.`,
           "Remove eval, Function, fetch, XMLHttpRequest, WebSocket, EventSource and sendBeacon.",
           line,
         ),
@@ -232,8 +372,14 @@ class SafetyParser extends Parser {
       (attrs.get("type") ?? "").trim().toLowerCase() === "application/json" &&
       attrs.has("data-viz-data") &&
       keys.every((key) => key === "type" || key === "data-viz-data" || key === "id");
+    if (isData && record.insideViz && hasPlotMarks(record.body)) {
+      this.markPlotSpec(record.line);
+    }
+    if (this.profile === "static") {
+      return [scriptElementIssue(record.line, attrs)];
+    }
     if (isData) {
-      if (!record.insideViz) return [scriptElementIssue(record.line)];
+      if (!record.insideViz) return [scriptElementIssue(record.line, attrs)];
       if (!isValidVizDataset(attrs, record.body)) {
         return [
           issueAt(
@@ -246,17 +392,116 @@ class SafetyParser extends Parser {
       }
       return [];
     }
-    const isBundle =
+    const isVizBundle =
       !hasSrc &&
       attrs.has("data-pb-viz-bundle") &&
       keys.every((key) => key === "data-pb-viz-bundle" || key === "data-pb-viz-sha256");
-    if (isBundle) return this.bundleIssues(attrs, record.body, record.line);
-    return [scriptElementIssue(record.line)];
+    if (isVizBundle) return this.bundleIssues(attrs, record.body, record.line, "viz");
+    const isInteractiveBundle =
+      !hasSrc &&
+      attrs.has("data-pb-interactive-bundle") &&
+      keys.every((key) => key === "data-pb-interactive-bundle" || key === "data-pb-viz-sha256");
+    if (isInteractiveBundle) {
+      return this.bundleIssues(attrs, record.body, record.line, "interactive");
+    }
+    if (this.profile === "app" && !hasSrc) {
+      if (!this.allowCustomJs) {
+        return [
+          issueAt(
+            "ui-custom-js-unapproved",
+            "Custom inline scripts in interactive=app require explicit approval.",
+            "Pass --allow-custom-js (or { allowCustomJs: true }) or replace the script with Pressbed certified data-pb-* controls.",
+            record.line,
+          ),
+        ];
+      }
+      if (UNSAFE_APP_SCRIPT_RES.some((pattern) => pattern.test(record.body))) {
+        return [
+          issueAt(
+            "ui-app-unsafe-script",
+            "The custom script uses a forbidden API or external URL.",
+            "Remove eval, new Function, fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon, storage APIs, document.cookie, dynamic import(), and http(s) URLs.",
+            record.line,
+          ),
+        ];
+      }
+      return [];
+    }
+    return [scriptElementIssue(record.line, attrs)];
   }
 
   private finishScript(record: ScriptRecord): void {
     const issues = this.classifyScript(record);
     this.errors.splice(record.errorIndex, 1, ...issues);
+  }
+
+  private checkExternalAssets(tag: string, attrs: ReadonlyMap<string, string>): void {
+    if (this.allowExternalAssets) return;
+    const style = attrs.get("style");
+    if (style !== undefined && cssHasExternalUrl(style)) {
+      this.add(
+        "ui-external-asset",
+        `The ${tag} element references an external CSS url().`,
+        EXTERNAL_ASSET_FIX,
+      );
+    }
+    if (tag === "link") {
+      const relTokens = (attrs.get("rel") ?? "")
+        .toLowerCase()
+        .split(/\s+/u)
+        .filter((token) => token.length > 0);
+      const href = attrs.get("href");
+      if (relTokens.includes("stylesheet") && href !== undefined && isExternalAssetUrl(href)) {
+        this.add(
+          "ui-external-asset",
+          "The stylesheet link references an external URL.",
+          EXTERNAL_ASSET_FIX,
+        );
+      }
+    } else if (tag === "img" || tag === "source") {
+      const src = attrs.get("src");
+      const srcset = attrs.get("srcset");
+      if (src !== undefined && isExternalAssetUrl(src)) {
+        this.add(
+          "ui-external-asset",
+          `The ${tag} element references an external src URL.`,
+          EXTERNAL_ASSET_FIX,
+        );
+      }
+      if (srcset !== undefined && srcsetHasExternalUrl(srcset)) {
+        this.add(
+          "ui-external-asset",
+          `The ${tag} element references an external srcset URL.`,
+          EXTERNAL_ASSET_FIX,
+        );
+      }
+    } else if (tag === "video") {
+      const src = attrs.get("src");
+      const poster = attrs.get("poster");
+      if (src !== undefined && isExternalAssetUrl(src)) {
+        this.add(
+          "ui-external-asset",
+          "The video element references an external src URL.",
+          EXTERNAL_ASSET_FIX,
+        );
+      }
+      if (poster !== undefined && isExternalAssetUrl(poster)) {
+        this.add(
+          "ui-external-asset",
+          "The video element references an external poster URL.",
+          EXTERNAL_ASSET_FIX,
+        );
+      }
+    } else if (tag === "audio") {
+      const src = attrs.get("src");
+      if (src !== undefined && isExternalAssetUrl(src)) {
+        this.add(
+          "ui-external-asset",
+          "The audio element references an external src URL.",
+          EXTERNAL_ASSET_FIX,
+        );
+      }
+    }
   }
 
   finish(): void {
@@ -265,20 +510,59 @@ class SafetyParser extends Parser {
       this.openScript = undefined;
       this.finishScript(record);
     }
+    if (this.openStyle !== undefined && !this.allowExternalAssets) {
+      if (cssHasExternalUrl(this.openStyle.body)) {
+        this.errors.push(
+          issueAt(
+            "ui-external-asset",
+            "The style block references an external CSS url().",
+            EXTERNAL_ASSET_FIX,
+            this.openStyle.line,
+          ),
+        );
+      }
+      this.openStyle = undefined;
+    }
+    while (this.figureStack.length > 0) {
+      const frame = this.figureStack.pop();
+      if (frame !== undefined && frame.isViz && frame.hasPlotSpec && !frame.hasRenderedSvg) {
+        this.errors.push(
+          issueAt(
+            "ui-viz-unrendered",
+            "The viz figure contains a plot spec with no rendered SVG.",
+            "Run pressbed ui bundle to compile inline data-viz-data charts into static SVG.",
+            frame.plotSpecLine,
+          ),
+        );
+      }
+    }
   }
 
   protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
     if (tag === "figure" && !closed) {
-      this.figureStack.push(attrs.get("data-slot") === "viz");
+      this.figureStack.push({
+        isViz: attrs.get("data-slot") === "viz",
+        hasPlotSpec: false,
+        plotSpecLine: this.getpos()[0],
+        hasRenderedSvg: false,
+      });
+    } else if (tag === "svg" && !closed) {
+      this.svgDepth += 1;
+    } else if (this.svgDepth > 0 && SVG_GRAPHIC_TAGS.has(tag)) {
+      for (const frame of this.figureStack) {
+        if (frame.isViz) frame.hasRenderedSvg = true;
+      }
+    } else if (tag === "template" && !closed && attrs.has("data-viz-data")) {
+      this.openTemplate = {
+        line: this.getpos()[0],
+        insideViz: this.figureStack.some((frame) => frame.isViz),
+        body: "",
+      };
+    } else if (tag === "style" && !closed) {
+      this.openStyle = { line: this.getpos()[0], body: "" };
     }
-    if (tag === "script" && this.profile === "viz") {
+    if (tag === "script") {
       this.startScript(attrs);
-    } else if (tag === "script") {
-      this.add(
-        "ui-script",
-        "The page has a script element.",
-        "Remove it. Pressbed UI needs no JavaScript.",
-      );
     } else if (tag === "form") {
       this.add(
         "ui-form",
@@ -286,6 +570,7 @@ class SafetyParser extends Parser {
         "Remove it. Use native inputs without a form.",
       );
     }
+    this.checkExternalAssets(tag, attrs);
     for (const [name, value] of attrs) {
       if (name.startsWith("on")) {
         this.add(
@@ -304,7 +589,38 @@ class SafetyParser extends Parser {
   }
 
   protected override end(tag: string): void {
-    if (tag === "figure") this.figureStack.pop();
+    if (tag === "svg" && this.svgDepth > 0) {
+      this.svgDepth -= 1;
+    } else if (tag === "template" && this.openTemplate !== undefined) {
+      const tpl = this.openTemplate;
+      this.openTemplate = undefined;
+      if (tpl.insideViz && hasPlotMarks(tpl.body)) this.markPlotSpec(tpl.line);
+    } else if (tag === "style" && this.openStyle !== undefined) {
+      const style = this.openStyle;
+      this.openStyle = undefined;
+      if (!this.allowExternalAssets && cssHasExternalUrl(style.body)) {
+        this.errors.push(
+          issueAt(
+            "ui-external-asset",
+            "The style block references an external CSS url().",
+            EXTERNAL_ASSET_FIX,
+            style.line,
+          ),
+        );
+      }
+    } else if (tag === "figure") {
+      const frame = this.figureStack.pop();
+      if (frame !== undefined && frame.isViz && frame.hasPlotSpec && !frame.hasRenderedSvg) {
+        this.errors.push(
+          issueAt(
+            "ui-viz-unrendered",
+            "The viz figure contains a plot spec with no rendered SVG.",
+            "Run pressbed ui bundle to compile inline data-viz-data charts into static SVG.",
+            frame.plotSpecLine,
+          ),
+        );
+      }
+    }
     if (tag === "script" && this.openScript !== undefined) {
       const record = this.openScript;
       this.openScript = undefined;
@@ -314,6 +630,8 @@ class SafetyParser extends Parser {
 
   protected override data(data: string): void {
     if (this.openScript !== undefined) this.openScript.body += data;
+    if (this.openTemplate !== undefined) this.openTemplate.body += data;
+    if (this.openStyle !== undefined) this.openStyle.body += data;
   }
 }
 
@@ -353,6 +671,20 @@ const bundlerWarning = (message: string): LintIssue => {
       fix: "Use one of the two supported packs listed in the warning.",
     };
   }
+  if (message.startsWith("Inline chart spec failed to compile:")) {
+    return {
+      code: "ui-viz-compile",
+      message,
+      fix: "Fix the inline data-viz-data JSON spec and re-run pressbed ui bundle.",
+    };
+  }
+  if (message.includes("512 KiB")) {
+    return {
+      code: "ui-size-limit",
+      message,
+      fix: "Reduce inline data, chart points, or embedded assets to stay within 512 KiB.",
+    };
+  }
   return { code: "ui-attribute", message, fix: `Run "${PROG} tokens" for the valid values.` };
 };
 
@@ -363,6 +695,15 @@ const isChartFragment = (source: string) => {
   return childNodes.length === 1 && childNodes[0]?.nodeName === "figure";
 };
 
+const orderedTargets = (source: string, stamped: boolean): ReadonlyArray<Target> => {
+  if (!stamped) return ["standalone"];
+  if (/Content-Security-Policy/iu.test(source)) return ["postplan", "standalone", "t3-embed"];
+  if (source.includes(":where(body){") && !source.includes(":root{color-scheme:")) {
+    return ["t3-embed", "standalone", "postplan"];
+  }
+  return ["standalone", "t3-embed", "postplan"];
+};
+
 /** Return the verify report for one page: errors, warnings, and the scanned features. */
 export const verifyHtml = (source: string, options?: VerifyOptions): VerifyReport => {
   const warnings: Array<LintIssue> = lint(source).map((item) => ({ ...item }));
@@ -370,21 +711,37 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
   const unstamped = stripStamp(source);
   const stamped = unstamped !== source;
   const features = scan(unstamped);
-  const targets = stamped ? TARGETS : TARGETS.slice(0, 1);
-  const outputs = targets.map((target) => bundle(source, target));
-  // The bundler checks the meta tag and the root attributes, so its warnings cover more than scan.
-  const first = outputs[0];
+  const targets = orderedTargets(source, stamped);
+  let firstMeta: BundleMeta | undefined = undefined;
+  let matchedMeta: BundleMeta | undefined = undefined;
+  for (const target of targets) {
+    const [out, meta] = bundle(source, target);
+    if (firstMeta === undefined) firstMeta = meta;
+    if (out === source) {
+      matchedMeta = meta;
+      break;
+    }
+  }
+  const activeMeta = matchedMeta ?? firstMeta;
   const chartFragment = isChartFragment(source);
-  const resolvedProfile: Profile =
-    first?.[1].uiInteractive === "viz" || (chartFragment && source.includes('data-pb-chart="1"'))
-      ? "viz"
-      : "static";
+  const resolvedProfile: InteractionProfile =
+    activeMeta?.uiInteractive === "app"
+      ? "app"
+      : activeMeta?.uiInteractive === "viz" ||
+          (chartFragment && source.includes('data-pb-chart="1"'))
+        ? "viz"
+        : "static";
   const trusted = options?.trustedVizDigests ?? TRUSTED_VIZ_DIGESTS;
-  const parser = new SafetyParser(resolvedProfile, trusted);
+  const parser = new SafetyParser(
+    resolvedProfile,
+    trusted,
+    options?.allowExternalAssets === true,
+    options?.allowCustomJs === true,
+  );
   parser.parse(source);
   parser.finish();
   const errors = parser.errors;
-  for (const message of new Set(first === undefined ? [] : first[1].warnings))
+  for (const message of new Set(activeMeta === undefined ? [] : activeMeta.warnings))
     warnings.push(bundlerWarning(message));
   // A chart fragment inherits its host page’s opt-in when inserted.
   if (!features.optedIn && !chartFragment) {
@@ -394,9 +751,8 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
       fix: 'Add <meta name="pressbed-ui" content="1"> to the head.',
     });
   }
-  const matched = outputs.find(([out]) => out === source);
   if (
-    matched?.[1].target === "t3-embed" &&
+    matchedMeta?.target === "t3-embed" &&
     features.customCss.some((css) =>
       /:root\b[^{}]*\{[^{}]*--(?:background|foreground|card|muted|border|primary|chart-[1-8])\s*:/iu.test(
         css.replace(CSS_TOKEN_RE, " "),
@@ -409,7 +765,7 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
       fix: "Use the inherited color variables in the embedded page.",
     });
   }
-  if (stamped && matched === undefined) {
+  if (stamped && matchedMeta === undefined) {
     warnings.push({
       code: "ui-stale-bundle",
       message: "The Pressbed UI style block is out of date.",

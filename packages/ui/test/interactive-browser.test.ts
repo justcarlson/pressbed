@@ -39,7 +39,8 @@ it.effect(
       const [interactiveHtml, interactiveMeta] = bundle(
         doc(
           "1",
-          '<div id="pb" data-slot="tabs" data-pb-tabs>' +
+          "<style>#pb [data-pb-panel]{display:flex}</style>" +
+            '<div id="pb" data-slot="tabs" data-pb-tabs>' +
             '<div data-slot="tab-list"><button data-pb-tab="a">A</button><button data-pb-tab="b">B</button></div>' +
             '<div data-slot="tab-panel" data-pb-panel="a">Panel A</div>' +
             '<div data-slot="tab-panel" data-pb-panel="b" hidden>Panel B</div>' +
@@ -52,10 +53,6 @@ it.effect(
         ),
       );
       assert.strictEqual(interactiveMeta.uiInteractive, "viz");
-      assert.include(
-        interactiveHtml,
-        "[data-pb-item][hidden],[data-pb-panel][hidden]{display:none!important}",
-      );
 
       yield* Effect.promise(() => page.setContent(interactiveHtml));
 
@@ -65,7 +62,7 @@ it.effect(
       const panelB1 = yield* Effect.promise(() =>
         page.locator('#pb [data-pb-panel="b"]').evaluate(boxState),
       );
-      assert.notStrictEqual(panelA1.display, "none");
+      assert.strictEqual(panelA1.display, "flex");
       assert.isAbove(panelA1.height, 0);
       assert.strictEqual(panelB1.display, "none");
       assert.strictEqual(panelB1.height, 0);
@@ -79,7 +76,7 @@ it.effect(
       );
       assert.strictEqual(panelA2.display, "none");
       assert.strictEqual(panelA2.height, 0);
-      assert.notStrictEqual(panelB2.display, "none");
+      assert.strictEqual(panelB2.display, "flex");
       assert.isAbove(panelB2.height, 0);
 
       const northBefore = yield* Effect.promise(() =>

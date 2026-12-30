@@ -1466,9 +1466,15 @@ class SvgLabels extends HtmlParser {
 
 const countMatches = (re: RegExp, text: string): number => [...text.matchAll(re)].length;
 
+const isDeclarativeShadowRootTemplate = (attrs: ReadonlyMap<string, string>): boolean => {
+  const mode = (attrs.get("shadowrootmode") ?? "").trim().toLowerCase();
+  return mode === "open" || mode === "closed";
+};
+
 class TemplateBlanker extends Parser {
   readonly spans: Array<{ readonly begin: number; readonly end: number }> = [];
-  private depth = 0;
+  private readonly stack: Array<boolean> = [];
+  private inertDepth = 0;
   private openStart: number | undefined = undefined;
   private readonly source: string;
 
@@ -1477,24 +1483,27 @@ class TemplateBlanker extends Parser {
     this.source = source;
   }
 
-  protected override start(
-    tag: string,
-    _attrs: ReadonlyMap<string, string>,
-    closed: boolean,
-  ): void {
+  protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
     if (tag !== "template") return;
+    const inert = this.inertDepth > 0 || !isDeclarativeShadowRootTemplate(attrs);
     if (closed) {
-      if (this.depth === 0) this.spans.push({ begin: this.tokenStart, end: this.afterTag() });
+      if (inert && this.inertDepth === 0) {
+        this.spans.push({ begin: this.tokenStart, end: this.afterTag() });
+      }
       return;
     }
-    if (this.depth === 0) this.openStart = this.tokenStart;
-    this.depth += 1;
+    this.stack.push(inert);
+    if (!inert) return;
+    if (this.inertDepth === 0) this.openStart = this.tokenStart;
+    this.inertDepth += 1;
   }
 
   protected override end(tag: string): void {
-    if (tag !== "template" || this.depth === 0) return;
-    this.depth -= 1;
-    if (this.depth === 0 && this.openStart !== undefined) {
+    if (tag !== "template" || this.stack.length === 0) return;
+    const wasInert = this.stack.pop();
+    if (!wasInert || this.inertDepth === 0) return;
+    this.inertDepth -= 1;
+    if (this.inertDepth === 0 && this.openStart !== undefined) {
       const close = this.source.indexOf(">", this.tokenStart);
       this.spans.push({
         begin: this.openStart,
@@ -1505,11 +1514,12 @@ class TemplateBlanker extends Parser {
   }
 
   finish(): void {
-    if (this.depth > 0 && this.openStart !== undefined) {
+    if (this.inertDepth > 0 && this.openStart !== undefined) {
       this.spans.push({ begin: this.openStart, end: this.source.length });
       this.openStart = undefined;
-      this.depth = 0;
+      this.inertDepth = 0;
     }
+    this.stack.length = 0;
   }
 }
 

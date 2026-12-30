@@ -211,6 +211,22 @@ describe("inline chart compilation and A1", () => {
         verifyHtml(leakedFigure).errors.map((e) => e.code),
         ["ui-script"],
       );
+      // Declarative shadow-root templates render live content and keep chart lint warnings intact.
+      for (const mode of ["open", "closed"] as const) {
+        const shadowChart = page(
+          "1 pack=grid archetype=decision",
+          `<div><template shadowrootmode="${mode}">` +
+            `<svg width="240" height="80"><rect width="20" height="60"/><rect x="30" width="20" height="50"/><rect x="60" width="20" height="40"/><rect x="90" width="20" height="30"/><text x="0" y="75">A</text></svg>` +
+            `</template></div>`,
+        );
+        const shadowReport = verifyHtml(shadowChart);
+        assert.isFalse(shadowReport.ok, mode);
+        assert.include(
+          shadowReport.warnings.map((w) => w.code),
+          "ui-chart-no-label",
+          mode,
+        );
+      }
     }),
   );
 

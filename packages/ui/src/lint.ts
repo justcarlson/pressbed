@@ -245,7 +245,6 @@ const INSTRUMENT_ATTR_SLOTS = new Set([
   "chart",
   "meter",
   "dialog",
-  "table",
   "button",
   "input",
   "select",
@@ -261,7 +260,8 @@ const INSTRUMENT_ATTR_ROLES = new Set([
   "button",
 ]);
 const INSTRUMENT_DATA_ATTR_RE = /^(?:data-pb-(?:chart|deck)|data-viz-[\w-]+)(?:\s*[~|^$*]?=|$)/iu;
-const ATTR_KV_RE = /^(data-slot|role)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))(?:\s+[is])?$/iu;
+const ATTR_KV_RE =
+  /^(data-slot|role)\s*~?=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))(?:\s+[is])?$/iu;
 
 const isInstrumentAttr = (raw: string): boolean => {
   if (!raw.startsWith("[") || !raw.endsWith("]")) return false;

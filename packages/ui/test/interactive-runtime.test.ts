@@ -2,6 +2,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { initPbInteractive } from "../src/interactive-runtime.ts";
 import {
   PB_INTERACTIVE_RUNTIME_BYTES,
@@ -82,6 +84,65 @@ describe("declarative tabs", () => {
       tabs[1]?.click();
       assert.strictEqual(tabs[1]?.getAttribute("aria-selected"), "true");
       assert.isFalse(panels[1]?.hidden);
+    }),
+  );
+
+  it.effect("keeps nav.css radio panel hiding scoped away from data-pb-tabs", () =>
+    Effect.sync(() => {
+      const navCss = readFileSync(
+        join(import.meta.dirname, "..", "assets", "primitives", "nav.css"),
+        "utf8",
+      );
+      const tabRules = [...navCss.matchAll(/^\s*:where\((.+)\)\s*\{([^}]+)\}\s*$/gmu)].map(
+        ([, sel, body]) => ({
+          sel: sel ?? "",
+          body: (body ?? "").trim(),
+        }),
+      );
+      const radioDisplayRules = tabRules.filter(
+        (rule) =>
+          rule.sel.includes('[data-slot="tab-panel"]') &&
+          rule.body.includes("display:") &&
+          !rule.sel.includes("[data-pb-tabs]"),
+      );
+      assert.deepStrictEqual(radioDisplayRules, []);
+      assert.isTrue(
+        tabRules.some(
+          (rule) =>
+            rule.sel === '[data-slot="tabs"][data-pb-tabs] > [data-slot="tab-panel"][hidden]' &&
+            rule.body === "display: none;",
+        ),
+      );
+      const root = mount(
+        '<div id="pb" data-slot="tabs" data-pb-tabs>' +
+          '<div data-slot="tab-list"><button data-pb-tab="a">A</button><button data-pb-tab="b">B</button></div>' +
+          '<div data-slot="tab-panel" data-pb-panel="a">Panel A</div>' +
+          '<div data-slot="tab-panel" data-pb-panel="b" hidden>Panel B</div>' +
+          "</div>" +
+          '<div id="css" data-slot="tabs">' +
+          '<div data-slot="tab-list"><label data-slot="tab"><input type="radio" name="t" checked><span>1</span></label><label data-slot="tab"><input type="radio" name="t"><span>2</span></label></div>' +
+          '<div data-slot="tab-panel">CSS A</div>' +
+          '<div data-slot="tab-panel">CSS B</div>' +
+          "</div>",
+      );
+      initPbInteractive(root);
+      const tabs = [...root.querySelectorAll<HTMLButtonElement>("#pb [data-pb-tab]")];
+      const panels = [...root.querySelectorAll<HTMLElement>("#pb [data-pb-panel]")];
+      const cssPanels = [...root.querySelectorAll<HTMLElement>('#css [data-slot="tab-panel"]')];
+      const hideRule = '[data-slot="tabs"]:not([data-pb-tabs]) > [data-slot="tab-panel"]';
+      const pbHiddenRule = '[data-slot="tabs"][data-pb-tabs] > [data-slot="tab-panel"][hidden]';
+      assert.isFalse(panels[0]!.matches(hideRule));
+      assert.isFalse(panels[1]!.matches(hideRule));
+      assert.isTrue(cssPanels[0]!.matches(hideRule));
+      assert.isTrue(cssPanels[1]!.matches(hideRule));
+      assert.isFalse(panels[0]!.matches(pbHiddenRule));
+      assert.isTrue(panels[1]!.matches(pbHiddenRule));
+
+      tabs[1]?.click();
+      assert.isTrue(panels[0]?.hidden);
+      assert.isFalse(panels[1]?.hidden);
+      assert.isTrue(panels[0]!.matches(pbHiddenRule));
+      assert.isFalse(panels[1]!.matches(pbHiddenRule));
     }),
   );
 });

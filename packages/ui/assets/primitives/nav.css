@@ -30,14 +30,16 @@
   @media (pointer: coarse) {
     :where([data-slot="tab"] > span) { min-height: 44px; }
   }
-  :where([data-slot="tabs"] > [data-slot="tab-panel"]) { display: none; padding-block: var(--space); }
-  :where([data-slot="tabs"] > [data-slot="tab-panel"]:nth-child(2)) { display: block; }
-  :where([data-slot="tabs"]:has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(n+2) > input:checked) > [data-slot="tab-panel"]:nth-child(2)) { display: none; }
-  :where([data-slot="tabs"]:has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(2) > input:checked) > [data-slot="tab-panel"]:nth-child(3)) { display: block; }
-  :where([data-slot="tabs"]:has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(3) > input:checked) > [data-slot="tab-panel"]:nth-child(4)) { display: block; }
-  :where([data-slot="tabs"]:has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(4) > input:checked) > [data-slot="tab-panel"]:nth-child(5)) { display: block; }
-  :where([data-slot="tabs"]:has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(5) > input:checked) > [data-slot="tab-panel"]:nth-child(6)) { display: block; }
-  :where([data-slot="tabs"]:has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(6) > input:checked) > [data-slot="tab-panel"]:nth-child(7)) { display: block; }
+  :where([data-slot="tabs"] > [data-slot="tab-panel"]) { padding-block: var(--space); }
+  :where([data-slot="tabs"][data-pb-tabs] > [data-slot="tab-panel"][hidden]) { display: none; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]) > [data-slot="tab-panel"]) { display: none; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]) > [data-slot="tab-panel"]:nth-child(2)) { display: block; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]):has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(n+2) > input:checked) > [data-slot="tab-panel"]:nth-child(2)) { display: none; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]):has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(2) > input:checked) > [data-slot="tab-panel"]:nth-child(3)) { display: block; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]):has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(3) > input:checked) > [data-slot="tab-panel"]:nth-child(4)) { display: block; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]):has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(4) > input:checked) > [data-slot="tab-panel"]:nth-child(5)) { display: block; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]):has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(5) > input:checked) > [data-slot="tab-panel"]:nth-child(6)) { display: block; }
+  :where([data-slot="tabs"]:not([data-pb-tabs]):has(> [data-slot="tab-list"] > [data-slot="tab"]:nth-child(6) > input:checked) > [data-slot="tab-panel"]:nth-child(7)) { display: block; }
 }
 /* @chunk disclosure when=slot:disclosure|accordion */
 @layer tp.primitives {

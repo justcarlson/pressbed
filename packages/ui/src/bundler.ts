@@ -1479,6 +1479,7 @@ class InlineChartCompiler extends Parser {
   private readonly html: string;
   private readonly stack: Array<VizFigureFrame> = [];
   private readonly svgTracker = new SvgGraphicTracker();
+  private templateDepth = 0;
   private openSpec:
     | {
         readonly frame: VizFigureFrame;
@@ -1503,6 +1504,25 @@ class InlineChartCompiler extends Parser {
 
   protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
     if (this.openSpec !== undefined) return;
+    if (this.templateDepth > 0) {
+      if (tag === "template" && !closed) this.templateDepth += 1;
+      return;
+    }
+    const currentFrame = this.stack[this.stack.length - 1];
+    if (tag === "template" && !closed) {
+      if (currentFrame !== undefined && currentFrame.isViz && a.has("data-viz-data")) {
+        this.openSpec = {
+          frame: currentFrame,
+          tag: "template",
+          begin: this.tokenStart,
+          specIndex: currentFrame.specs.length,
+          body: "",
+        };
+        return;
+      }
+      this.templateDepth += 1;
+      return;
+    }
     if (this.svgTracker.onStart(tag, closed, a)) {
       for (let i = this.stack.length - 1; i >= 0; i -= 1) {
         const current = this.stack[i];
@@ -1600,6 +1620,10 @@ class InlineChartCompiler extends Parser {
         });
         this.openSpec = undefined;
       }
+      return;
+    }
+    if (this.templateDepth > 0) {
+      if (tag === "template") this.templateDepth -= 1;
       return;
     }
     this.svgTracker.onEnd(tag);

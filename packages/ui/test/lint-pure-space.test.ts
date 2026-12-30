@@ -765,22 +765,56 @@ describe("pure-space lint precision (A2–A4)", () => {
           ".card:focus { box-shadow: 0 0 0 2px var(--primary); }",
           ".chart .bar { border-left: 2px solid var(--chart-1); }",
           ".chart .axis { border-left: 1px solid var(--border); }",
-          "dialog .inner { border: 1px solid var(--border); }",
-          'figure[data-slot="viz"] rect { border: 1px solid var(--border); }',
-          "[data-pb-chart] .hud { border: 1px solid var(--border); }",
-          '[role="dialog"] .inner { border: 1px solid var(--border); }',
-          "[data-pb-deck] .slide { border: 1px solid var(--border); }",
-          '[data-viz-tier="2"] .bar { border: 1px solid var(--border); }',
-          '[data-slot="table"] .cell { border: 1px solid var(--border); }',
-          '[role="tablist"] .tab { border: 1px solid var(--border); }',
+          "dialog .inner { border-left: 4px solid var(--primary); }",
+          'figure[data-slot="viz"] rect { border-left: 4px solid var(--primary); }',
+          "[data-pb-chart] .hud { border-left: 4px solid var(--primary); }",
+          '[role="dialog"] .inner { border-left: 4px solid var(--primary); }',
+          "[data-pb-deck] .slide { border-left: 4px solid var(--primary); }",
+          '[data-viz-tier="2"] .bar { border-left: 4px solid var(--primary); }',
+          '[role="tablist"] .tab { border-left: 4px solid var(--primary); }',
+          '[role~="dialog"] .inner { border-left: 4px solid var(--primary); }',
+          '[data-slot~="viz"] .bar { border-left: 4px solid var(--primary); }',
           "button:focus-visible + .card { box-shadow: 0 0 0 2px var(--primary); }",
           '.card:is([aria-label="Select a plan"]:focus-visible, :active) { box-shadow: 0 0 0 2px var(--primary); }',
           ".card:is(select, button) { border: 1px solid var(--border); }",
-          ":is(dialog, .chart) .inner { border: 1px solid var(--border); }",
-          '[data-slot="viz"] .mark { border: 1px solid var(--border); }',
+          ":is(dialog, .chart) .inner { border-left: 4px solid var(--primary); }",
+          '[data-slot="viz"] .mark { border-left: 4px solid var(--primary); }',
         ]) {
           assert.deepStrictEqual(lint(page(css)), [], css);
         }
+        // Confirm each non-instrument subject genuinely triggers ui-pure-space without an instrument selector.
+        for (const bare of [
+          "figure rect { border-left: 4px solid var(--primary); }",
+          ".hud { border-left: 4px solid var(--primary); }",
+          ".inner { border-left: 4px solid var(--primary); }",
+          ".slide { border-left: 4px solid var(--primary); }",
+          ".bar { border-left: 4px solid var(--primary); }",
+          ".tab { border-left: 4px solid var(--primary); }",
+          ".mark { border-left: 4px solid var(--primary); }",
+        ]) {
+          assert.lengthOf(pureSpace(page(bare)), 1, bare);
+        }
+        // S20: table[data-slot="table"] is not blanket-exempted; horizontal hairlines remain allowed.
+        assert.lengthOf(pureSpace(page('table[data-slot="table"] { border: 4px solid red; }')), 1);
+        assert.lengthOf(
+          pureSpace(page('table[data-slot="table"] { box-shadow: 0 2px 8px rgba(0,0,0,.2); }')),
+          1,
+        );
+        assert.deepStrictEqual(
+          lint(page('table[data-slot="table"] td { border-bottom: 1px solid var(--border); }')),
+          [],
+        );
+        // S21: unrelated ~= attributes must still warn.
+        assert.lengthOf(
+          pureSpace(
+            page('[aria-label~="Select"] .card { border-left: 4px solid var(--primary); }'),
+          ),
+          1,
+        );
+        assert.lengthOf(
+          pureSpace(page('[title~="chart"] .card { border-left: 4px solid var(--primary); }')),
+          1,
+        );
       }),
     );
   });

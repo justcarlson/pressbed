@@ -46,6 +46,7 @@ type ScriptRecord = {
   readonly attrs: ReadonlyMap<string, string>;
   readonly line: number;
   readonly insideViz: boolean;
+  readonly insideTemplate: boolean;
   readonly errorIndex: number;
   body: string;
 };
@@ -328,6 +329,7 @@ class SafetyParser extends Parser {
   private readonly svgTracker = new SvgGraphicTracker();
   private openScript: ScriptRecord | undefined = undefined;
   private openTemplate: TemplateRecord | undefined = undefined;
+  private templateDepth = 0;
   private openStyle: { readonly line: number; body: string } | undefined = undefined;
   private vizBundleCount = 0;
   private interactiveBundleCount = 0;
@@ -362,6 +364,7 @@ class SafetyParser extends Parser {
       attrs,
       line,
       insideViz: this.figureStack.some((frame) => frame.isViz),
+      insideTemplate: this.templateDepth > 0,
       errorIndex,
       body: "",
     };
@@ -455,7 +458,7 @@ class SafetyParser extends Parser {
       (attrs.get("type") ?? "").trim().toLowerCase() === "application/json" &&
       attrs.has("data-viz-data") &&
       keys.every((key) => key === "type" || key === "data-viz-data" || key === "id");
-    if (isData && record.insideViz && hasPlotMarks(record.body)) {
+    if (isData && record.insideViz && !record.insideTemplate && hasPlotMarks(record.body)) {
       this.markPlotSpec(record.line);
     }
     if (this.profile === "static") {
@@ -623,14 +626,24 @@ class SafetyParser extends Parser {
 
   protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
     if (this.openTemplate !== undefined) return;
-    if (tag === "figure" && !closed) {
+    if (tag === "template" && !closed) {
+      if (this.templateDepth === 0 && attrs.has("data-viz-data")) {
+        this.openTemplate = {
+          line: this.getpos()[0],
+          insideViz: this.figureStack.some((frame) => frame.isViz),
+          body: "",
+        };
+      } else {
+        this.templateDepth += 1;
+      }
+    } else if (this.templateDepth === 0 && tag === "figure" && !closed) {
       this.figureStack.push({
         isViz: attrs.get("data-slot") === "viz",
         hasPlotSpec: false,
         plotSpecLine: this.getpos()[0],
         hasRenderedSvg: false,
       });
-    } else if (this.svgTracker.onStart(tag, closed, attrs)) {
+    } else if (this.templateDepth === 0 && this.svgTracker.onStart(tag, closed, attrs)) {
       for (let i = this.figureStack.length - 1; i >= 0; i -= 1) {
         const frame = this.figureStack[i];
         if (frame !== undefined && frame.isViz) {
@@ -638,12 +651,6 @@ class SafetyParser extends Parser {
           break;
         }
       }
-    } else if (tag === "template" && !closed && attrs.has("data-viz-data")) {
-      this.openTemplate = {
-        line: this.getpos()[0],
-        insideViz: this.figureStack.some((frame) => frame.isViz),
-        body: "",
-      };
     } else if (tag === "style" && !closed) {
       this.openStyle = { line: this.getpos()[0], body: "" };
     }
@@ -682,7 +689,11 @@ class SafetyParser extends Parser {
       return;
     }
     if (this.openTemplate !== undefined) return;
-    this.svgTracker.onEnd(tag);
+    if (tag === "template" && this.templateDepth > 0) {
+      this.templateDepth -= 1;
+      return;
+    }
+    if (this.templateDepth === 0) this.svgTracker.onEnd(tag);
     if (tag === "style" && this.openStyle !== undefined) {
       const style = this.openStyle;
       this.openStyle = undefined;
@@ -696,7 +707,7 @@ class SafetyParser extends Parser {
           ),
         );
       }
-    } else if (tag === "figure") {
+    } else if (tag === "figure" && this.templateDepth === 0) {
       const frame = this.figureStack.pop();
       if (frame !== undefined && frame.isViz && frame.hasPlotSpec && !frame.hasRenderedSvg) {
         this.errors.push(

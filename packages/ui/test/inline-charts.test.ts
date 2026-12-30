@@ -135,6 +135,47 @@ describe("inline chart compilation and A1", () => {
     }),
   );
 
+  it.effect("ignores inert template SVGs in verifyHtml and inline chart compilation", () =>
+    Effect.sync(() => {
+      const cases = [
+        `<figure data-slot="viz"><template><svg><rect width="10" height="10"/></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        `<figure data-slot="viz"><template><svg aria-label="template"><rect width="10" height="10"/></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        `<figure data-slot="viz"><template><template><svg aria-label="nested"><rect width="10" height="10"/></svg></template><svg aria-label="outer"><rect width="10" height="10"/></svg></template><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        `<figure data-slot="viz"><svg viewBox="0 0 100 100"><template><rect width="10" height="10"/></template></svg><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure>`,
+        `<figure data-slot="viz"><template><svg aria-label="template"><rect width="10" height="10"/></svg></template><template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+      ];
+      for (const figure of cases) {
+        const raw = page("1 pack=grid archetype=decision interactive=viz", figure);
+        assert.include(
+          verifyHtml(raw).errors.map((e) => e.code),
+          "ui-viz-unrendered",
+          figure,
+        );
+        const [bundled, meta] = bundle(raw);
+        assert.deepStrictEqual(meta.warnings, [], figure);
+        assert.include(bundled, "data-pb-plot-box", figure);
+        assert.strictEqual(bundle(bundled)[0], bundled, figure);
+        const report = verifyHtml(bundled);
+        assert.deepStrictEqual(report.errors, [], figure);
+        if (figure.includes("aria-label=") || figure.includes("viewBox=")) {
+          assert.deepStrictEqual(report.warnings, [], figure);
+          assert.isTrue(report.ok, figure);
+        }
+      }
+      // Inert <template> wrapping a <figure data-slot="viz"> with a plot spec is not flagged or compiled.
+      const inertFigure = page(
+        "1 pack=grid archetype=decision interactive=viz",
+        `<template><figure data-slot="viz"><script type="application/json" data-viz-data>${JSON.stringify(BAR_SPEC)}</script></figure></template>`,
+      );
+      assert.notInclude(
+        verifyHtml(inertFigure).errors.map((e) => e.code),
+        "ui-viz-unrendered",
+      );
+      const [inertBundled] = bundle(inertFigure);
+      assert.notInclude(inertBundled, "data-pb-plot-box");
+    }),
+  );
+
   it.effect(
     "preserves author figure attrs, figcaption, and sibling notes when compiling inline charts",
     () =>

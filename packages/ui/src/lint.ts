@@ -90,7 +90,7 @@ const STRICT_PANEL_RE =
 const HAIRLINE_RE =
   /(?:^|[^\w-])(?:table|thead|tbody|tfoot|tr|th|td|header|footer|h[1-6]|hr|section)(?![\w-])|\[data-slot\s*=\s*["']?separator["']?\]/iu;
 const INSTRUMENT_RE =
-  /:(?:focus|active)|\b(?:button|input|select|textarea|dialog|meter|track|axis|tick|chart|viz)\b|(?:^|[^\w-])(?:focus(?:-visible|-within)?|active)\\:/iu;
+  /\b(?:button|input|select|textarea|dialog|meter|track|axis|tick|chart|viz)\b|(?:^|[^\w-])(?:focus(?:-visible|-within)?|active)\\:/iu;
 const PSEUDO_RE = /::?(?:before|after)\b/iu;
 const DIAGRAM_SCOPE_RE =
   /\[data-diagram(?:[=~|^$*]?["']?[^\]"']*["']?)?\]|\[data-slot\s*=\s*["']?diagram["']?\]|\.diagram(?![\w-])/iu;
@@ -109,7 +109,6 @@ const TRANSPARENT_SHADOW_RE =
 const HAIRLINE_PX_RE = /^(?:0+(?:\.\d+)?|\.\d+|1(?:\.0+)?)px$/iu;
 const HAIRLINE_REM_RE = /^(?:0+(?:\.\d+)?|\.\d+)(?:rem|em)$/iu;
 const IMPORTANT_RE = /\s*!\s*important\s*$/iu;
-const DOC_RTL_RE = /<(?:html|body)\b[^>]*\bdir\s*=\s*(?:"rtl"|'rtl'|rtl)(?=[\s>/])/iu;
 const DIRECTION_PROPS = new Set(["direction"]);
 const LEFT_BORDER_SHORTHAND = new Set(["border-left", "border-inline-start"]);
 const LEFT_BORDER_LONGHAND = new Set([
@@ -238,11 +237,14 @@ const splitTopLevel = (input: string, isSep: (ch: string) => boolean): ReadonlyA
 const splitSelectors = (selector: string): ReadonlyArray<string> =>
   splitTopLevel(selector, (ch) => ch === ",");
 
+const isSelectorCombinator = (ch: string): boolean =>
+  ch === " " || ch === "\t" || ch === "\n" || ch === ">" || ch === "+" || ch === "~";
+
+const selectorParts = (selector: string): ReadonlyArray<string> =>
+  splitTopLevel(selector, isSelectorCombinator);
+
 const selectorSubject = (selector: string): string => {
-  const parts = splitTopLevel(
-    selector,
-    (ch) => ch === " " || ch === "\t" || ch === "\n" || ch === ">" || ch === "+" || ch === "~",
-  );
+  const parts = selectorParts(selector);
   return parts[parts.length - 1] ?? selector;
 };
 
@@ -472,7 +474,7 @@ const assignEdgeProp = (
 const isRuleRtl = (decls: ReadonlyArray<Decl>, docRtl: boolean): boolean => {
   const dir = lastPropValue(decls, DIRECTION_PROPS)?.toLowerCase();
   if (dir === "rtl") return true;
-  if (dir === "ltr") return false;
+  if (dir === "ltr" || dir === "initial") return false;
   return docRtl;
 };
 
@@ -659,7 +661,7 @@ const isPureSpaceViolation = (
   rawDecls: string,
   docRtl: boolean,
 ): boolean => {
-  if (INSTRUMENT_RE.test(sel)) return false;
+  if (INSTRUMENT_RE.test(sel) || hasInteractivePseudo(sel)) return false;
   const subject = selectorSubject(sel);
   const panel = PANEL_RE.test(sel);
   const subjectPanel = PANEL_RE.test(subject);
@@ -811,6 +813,9 @@ const isInteractivePseudoOnly = (subject: string): boolean => {
   return false;
 };
 
+const hasInteractivePseudo = (sel: string): boolean =>
+  selectorParts(sel).some(isInteractivePseudoOnly);
+
 const isRelevantUtilityProp = (prop: string): boolean =>
   prop === "box-shadow" ||
   prop === "filter" ||
@@ -830,7 +835,7 @@ const recordUtilityState = (
   const relevant = decls.filter((d) => isRelevantUtilityProp(d.prop));
   if (relevant.length === 0) return;
   const subject = selectorSubject(sel);
-  const isInteractive = isInteractivePseudoOnly(subject);
+  const isInteractive = hasInteractivePseudo(sel);
   const classes = plainUtilityClassesInSelector(subject);
   if (classes.length === 0) return;
   const bareMatch = /^\.([a-z0-9_-]+)$/iu.exec(sel);
@@ -1014,6 +1019,29 @@ const checkBreakpoints = (text: string, issues: Array<LintIssue>): void => {
   }
 };
 
+/** Determine effective document direction from exact `dir` attributes on `<html>` and `<body>`. */
+class DocDirectionParser extends HtmlParser {
+  docRtl = false;
+
+  protected override handleStartTag(tag: string, attrs: Attrs): void {
+    if (tag !== "html" && tag !== "body") return;
+    for (const [name, value] of attrs) {
+      if (name !== "dir" || value === undefined) continue;
+      const dir = pyStrip(value).toLowerCase();
+      if (dir === "rtl") this.docRtl = true;
+      else if (dir === "ltr") this.docRtl = false;
+      break;
+    }
+    if (tag === "body") this.halted = true;
+  }
+}
+
+const isDocumentRtl = (text: string): boolean => {
+  const parser = new DocDirectionParser();
+  parser.parse(text);
+  return parser.docRtl;
+};
+
 const checkRules = (text: string, issues: Array<LintIssue>): UtilityStates => {
   const flagged = new Set<string>();
   const utilityStates: UtilityStates = {
@@ -1026,7 +1054,7 @@ const checkRules = (text: string, issues: Array<LintIssue>): UtilityStates => {
     flagged.add(key);
     issues.push(issue(code, message, fix, line));
   };
-  const docRtl = DOC_RTL_RE.test(text);
+  const docRtl = isDocumentRtl(text);
   for (const { offset, selector, decls } of rules(text)) {
     const line = lineOf(text, offset);
     const parsedDecls = parseDecls(decls);

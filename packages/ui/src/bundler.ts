@@ -1231,11 +1231,9 @@ const SVG_GRAPHIC_TAGS: ReadonlySet<string> = new Set([
   "text",
 ]);
 
-const SVG_INERT_TAGS: ReadonlySet<string> = new Set([
-  "defs",
+const SVG_NON_REF_INERT_TAGS: ReadonlySet<string> = new Set([
   "clippath",
   "mask",
-  "symbol",
   "marker",
   "pattern",
   "title",
@@ -1243,21 +1241,52 @@ const SVG_INERT_TAGS: ReadonlySet<string> = new Set([
   "metadata",
 ]);
 
-const SVG_REF_CONTAINER_TAGS: ReadonlySet<string> = new Set(["defs", "symbol", "g"]);
+const SVG_INERT_TAGS: ReadonlySet<string> = new Set(["defs", "symbol", ...SVG_NON_REF_INERT_TAGS]);
+
+const SVG_REF_CONTAINER_TAGS: ReadonlySet<string> = new Set(["symbol", "g", "svg"]);
 
 interface SvgStackEntry {
   readonly tag: string;
   readonly id: string | undefined;
-  readonly inert: boolean;
+  readonly isDefs: boolean;
+  readonly isInert: boolean;
+  readonly isNonRefInert: boolean;
 }
 
 interface SvgRootState {
   readonly stack: Array<SvgStackEntry>;
-  readonly graphicIds: Set<string>;
+  readonly renderableIds: Set<string>;
   readonly useRefs: Set<string>;
-  readonly inheritedInert: boolean;
-  readonly inheritedNonRefInert: boolean;
+  readonly refDependents: Map<string, Set<string>>;
 }
+
+const markSvgIdRenderable = (root: SvgRootState, id: string): boolean => {
+  if (root.renderableIds.has(id)) return false;
+  const pending = [id];
+  let matched = false;
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (current === undefined || root.renderableIds.has(current)) continue;
+    root.renderableIds.add(current);
+    if (root.useRefs.has(current)) matched = true;
+    const dependents = root.refDependents.get(current);
+    if (dependents !== undefined) {
+      for (const dep of dependents) {
+        if (!root.renderableIds.has(dep)) pending.push(dep);
+      }
+    }
+  }
+  return matched;
+};
+
+const addSvgRefDependent = (root: SvgRootState, targetId: string, dependentId: string): void => {
+  let set = root.refDependents.get(targetId);
+  if (set === undefined) {
+    set = new Set();
+    root.refDependents.set(targetId, set);
+  }
+  set.add(dependentId);
+};
 
 const extractSvgFragmentRef = (
   attrs: ReadonlyMap<string, string> | undefined,
@@ -1267,88 +1296,89 @@ const extractSvgFragmentRef = (
   return raw.slice(1);
 };
 
-/** Tracks nested SVG containers so only concrete primitives (or same-SVG `<use>` refs to them) count as rendered. */
+/** Tracks one scope per top-level SVG so only concrete primitives (or same-SVG `<use>` refs to them) count as rendered. */
 export class SvgGraphicTracker {
-  private readonly roots: Array<SvgRootState> = [];
+  private root: SvgRootState | undefined = undefined;
 
   onStart(tag: string, closed: boolean, attrs?: ReadonlyMap<string, string>): boolean {
-    if (tag === "svg") {
-      const parent = this.roots[this.roots.length - 1];
-      const inheritedInert =
-        parent !== undefined &&
-        (parent.inheritedInert || parent.stack.some((entry) => entry.inert));
-      const inheritedNonRefInert =
-        parent !== undefined &&
-        (parent.inheritedNonRefInert ||
-          parent.stack.some((entry) => entry.inert && !SVG_REF_CONTAINER_TAGS.has(entry.tag)));
+    if (tag === "svg" && this.root === undefined) {
       if (!closed) {
-        this.roots.push({
+        this.root = {
           stack: [],
-          graphicIds: new Set(),
+          renderableIds: new Set(),
           useRefs: new Set(),
-          inheritedInert,
-          inheritedNonRefInert,
-        });
+          refDependents: new Map(),
+        };
       }
       return false;
     }
-    const root = this.roots[this.roots.length - 1];
+    const root = this.root;
     if (root === undefined) return false;
     const idRaw = attrs?.get("id")?.trim();
     const id = idRaw !== undefined && idRaw.length > 0 ? idRaw : undefined;
+    const isDefs = tag === "defs";
     const isInert = SVG_INERT_TAGS.has(tag);
-    const inInert = isInert || root.inheritedInert || root.stack.some((entry) => entry.inert);
+    const isNonRefInert = SVG_NON_REF_INERT_TAGS.has(tag);
+    const inInert = isInert || root.stack.some((entry) => entry.isInert);
+    const inNonRefInert = isNonRefInert || root.stack.some((entry) => entry.isNonRefInert);
     const isGraphic = SVG_GRAPHIC_TAGS.has(tag);
-    const inNonRefInert =
-      root.inheritedNonRefInert ||
-      (isInert && !SVG_REF_CONTAINER_TAGS.has(tag)) ||
-      root.stack.some((entry) => entry.inert && !SVG_REF_CONTAINER_TAGS.has(entry.tag));
     let matched = false;
+    const visitAncestors = (visit: (ancestorId: string) => void): void => {
+      // Walk outward across <g>/nested <svg>, stop before <defs> (never rendered via <use>) or after <symbol>.
+      for (let i = root.stack.length - 1; i >= 0; i -= 1) {
+        const entry = root.stack[i];
+        if (entry === undefined) continue;
+        if (entry.isDefs) break;
+        if (entry.id !== undefined) visit(entry.id);
+        if (entry.tag === "symbol") break;
+      }
+    };
     if (isGraphic) {
       if (!inInert) {
         matched = true;
       } else if (!inNonRefInert) {
-        if (id !== undefined) {
-          root.graphicIds.add(id);
-          if (root.useRefs.has(id)) matched = true;
-        }
-        // Walk outward and stop at the nearest inert boundary (e.g. nested defs/symbol) so outer wrappers stay excluded.
-        for (let i = root.stack.length - 1; i >= 0; i -= 1) {
-          const entry = root.stack[i];
-          if (entry === undefined) continue;
-          if (entry.id !== undefined) {
-            root.graphicIds.add(entry.id);
-            if (root.useRefs.has(entry.id)) matched = true;
-          }
-          if (entry.inert) break;
-        }
+        if (id !== undefined && markSvgIdRenderable(root, id)) matched = true;
+        visitAncestors((ancestorId) => {
+          if (markSvgIdRenderable(root, ancestorId)) matched = true;
+        });
       }
-    } else if (tag === "use" && !inInert) {
+    } else if (tag === "use") {
       const ref = extractSvgFragmentRef(attrs);
       if (ref !== undefined) {
-        if (root.graphicIds.has(ref)) {
-          matched = true;
-        } else {
-          root.useRefs.add(ref);
+        if (!inInert) {
+          if (root.renderableIds.has(ref)) {
+            matched = true;
+          } else {
+            root.useRefs.add(ref);
+          }
+        } else if (!inNonRefInert) {
+          const refRenderable = root.renderableIds.has(ref);
+          if (id !== undefined) {
+            addSvgRefDependent(root, ref, id);
+            if (refRenderable && markSvgIdRenderable(root, id)) matched = true;
+          }
+          visitAncestors((ancestorId) => {
+            addSvgRefDependent(root, ref, ancestorId);
+            if (refRenderable && markSvgIdRenderable(root, ancestorId)) matched = true;
+          });
         }
       }
     }
     if (!closed && !VOID_ELEMENTS.has(tag)) {
       const refId =
         (isGraphic || SVG_REF_CONTAINER_TAGS.has(tag)) && !inNonRefInert ? id : undefined;
-      root.stack.push({ tag, id: refId, inert: isInert });
+      root.stack.push({ tag, id: refId, isDefs, isInert, isNonRefInert });
     }
     return matched;
   }
 
   onEnd(tag: string): void {
-    if (this.roots.length === 0) return;
-    if (tag === "svg") {
-      this.roots.pop();
+    const root = this.root;
+    if (root === undefined) return;
+    if (tag === "svg" && !root.stack.some((entry) => entry.tag === "svg")) {
+      this.root = undefined;
       return;
     }
-    const root = this.roots[this.roots.length - 1];
-    if (root === undefined) return;
     for (let i = root.stack.length - 1; i >= 0; i -= 1) {
       if (root.stack[i]?.tag === tag) {
         root.stack.length = i;

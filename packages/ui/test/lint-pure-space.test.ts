@@ -2,8 +2,13 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { lint } from "../src/lint.ts";
 
-const page = (css: string, body = "<main><p>Text</p></main>", htmlAttrs = ""): string =>
-  `<!doctype html><html lang="en" data-ui-mode="light"${htmlAttrs ? ` ${htmlAttrs}` : ""}><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`;
+const page = (
+  css: string,
+  body = "<main><p>Text</p></main>",
+  htmlAttrs = "",
+  bodyAttrs = "",
+): string =>
+  `<!doctype html><html lang="en" data-ui-mode="light"${htmlAttrs ? ` ${htmlAttrs}` : ""}><head><meta charset="utf-8"><style>${css}</style></head><body${bodyAttrs ? ` ${bodyAttrs}` : ""}>${body}</body></html>`;
 
 const htmlOnly = (body: string): string =>
   `<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8"></head><body>${body}</body></html>`;
@@ -207,9 +212,10 @@ describe("pure-space lint precision (A2–A4)", () => {
     }
 
     it.effect(
-      "respects html dir=rtl when resolving inline-start and inline-end borders (S10)",
+      "respects html dir=rtl, body dir override, data-dir exclusion, and direction:initial (S10)",
       () =>
         Effect.sync(() => {
+          const leftWithInlineEnd = ".card { border-left: 4px solid; border-inline-end-width: 0; }";
           assert.lengthOf(
             pureSpace(
               page(
@@ -220,10 +226,39 @@ describe("pure-space lint precision (A2–A4)", () => {
             ),
             1,
           );
+          // S10control: <html dir="rtl"> resolves inline-end to left, clearing border-left.
+          assert.deepStrictEqual(
+            lint(page(leftWithInlineEnd, "<main><p>Text</p></main>", 'dir="rtl"')),
+            [],
+          );
+          // S10: <body dir="ltr"> overrides <html dir="rtl">, leaving left border active.
+          assert.lengthOf(
+            pureSpace(
+              page(leftWithInlineEnd, "<main><p>Text</p></main>", 'dir="rtl"', 'dir="ltr"'),
+            ),
+            1,
+          );
+          // S10data: data-dir="rtl" is not the HTML dir attribute.
+          assert.lengthOf(
+            pureSpace(page(leftWithInlineEnd, "<main><p>Text</p></main>", 'data-dir="rtl"')),
+            1,
+          );
+          // S10initial: direction: initial resets inherited direction to ltr.
+          assert.lengthOf(
+            pureSpace(
+              page(
+                ".card { direction: initial; border-left: 4px solid; border-inline-end-width: 0; }",
+                "<main><p>Text</p></main>",
+                'dir="rtl"',
+              ),
+            ),
+            1,
+          );
+          // direction: unset inherits document RTL.
           assert.deepStrictEqual(
             lint(
               page(
-                ".card { border-left: 4px solid; border-inline-end-width: 0; }",
+                ".card { direction: unset; border-left: 4px solid; border-inline-end-width: 0; }",
                 "<main><p>Text</p></main>",
                 'dir="rtl"',
               ),
@@ -318,6 +353,12 @@ describe("pure-space lint precision (A2–A4)", () => {
           '<div class="ring-2">Not focused</div>',
         );
         assert.lengthOf(pureSpace(negatedFocus), 1);
+
+        const negatedPlusWhereFocus = page(
+          ".ring-2:not(:focus-visible) { box-shadow: 0 0 0 2px red; } .ring-2:where(:focus-visible) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="ring-2">Not focused with where focus rule</div>',
+        );
+        assert.lengthOf(pureSpace(negatedPlusWhereFocus), 1);
 
         const mixedIs = page(
           ".ring-2:is(:focus-visible, :hover) { box-shadow: 0 0 0 2px currentColor; }",

@@ -266,6 +266,9 @@ describe("inline chart compilation and A1", () => {
         '<svg><defs><mask id="m"><rect width="10" height="10"/></mask></defs><use href="#m"/></svg>',
         '<svg><defs><g id="bars"><clipPath id="clip"><rect width="10" height="10"/></clipPath></g></defs><use href="#bars"/></svg>',
         '<svg><defs><g id="bars"><defs><rect width="10" height="10"/></defs></g></defs><use href="#bars"/></svg>',
+        '<svg><defs id="bars"><rect width="70" height="40"/></defs><use href="#bars"/></svg>',
+        '<svg><use href="#bars"/><defs id="bars"><rect width="70" height="40"/></defs></svg>',
+        '<svg><defs><g id="bars"><symbol id="nested"><rect width="70" height="40"/></symbol></g></defs><use href="#bars"/></svg>',
       ];
       for (const svg of inertSvgs) {
         assert.isFalse(hasRenderedSvgGraphics(svg), svg);
@@ -284,7 +287,12 @@ describe("inline chart compilation and A1", () => {
       }
       const visibleSvgs = [
         '<svg><defs><path id="p" d="M0 0h10"/></defs><use href="#p"/></svg>',
+        '<svg><defs><g id="bars"><rect width="70" height="40"/></g></defs><use href="#bars"/></svg>',
         '<svg><defs><symbol id="s"><rect width="4" height="4"/></symbol></defs><use href="#s"/></svg>',
+        '<svg><defs><symbol id="bars"><svg><rect width="70" height="40"/></svg></symbol></defs><use href="#bars"/></svg>',
+        '<svg><defs><g id="bars"><svg><rect width="70" height="40"/></svg></g></defs><use href="#bars"/></svg>',
+        '<svg><defs><svg id="bars"><rect width="70" height="40"/></svg></defs><use href="#bars"/></svg>',
+        '<svg><defs><rect id="inner" width="70" height="40"/><symbol id="outer"><use href="#inner"/></symbol></defs><use href="#outer"/></svg>',
         '<svg><use href="#later"/><defs><path id="later" d="M0 0h10"/></defs></svg>',
         "<svg><g><rect width='4' height='4'/></g></svg>",
         "<svg><text>Label</text></svg>",
@@ -293,6 +301,22 @@ describe("inline chart compilation and A1", () => {
       ];
       for (const svg of visibleSvgs) {
         assert.isTrue(hasRenderedSvgGraphics(svg), svg);
+      }
+      // Preserve authored 70x40 <g> and nested-<svg> <symbol> graphics without overwriting via bundle().
+      const preservedSvgs = [
+        '<svg aria-label="Sales"><defs><g id="bars"><rect width="70" height="40"/></g></defs><use href="#bars"/></svg>',
+        '<svg aria-label="Sales"><defs><symbol id="bars"><svg><rect width="70" height="40"/></svg></symbol></defs><use href="#bars"/></svg>',
+      ];
+      for (const svg of preservedSvgs) {
+        const raw = page(
+          "1 pack=grid archetype=decision",
+          `<figure data-slot="viz">${svg}<template data-viz-data>${JSON.stringify(BAR_SPEC)}</template></figure>`,
+        );
+        const [bundled, meta] = bundle(raw);
+        assert.deepStrictEqual(meta.warnings, [], svg);
+        assert.include(bundled, 'id="bars"', svg);
+        assert.include(bundled, 'width="70" height="40"', svg);
+        assert.notInclude(bundled, "data-pb-plot-box", svg);
       }
     }),
   );

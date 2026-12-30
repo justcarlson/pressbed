@@ -661,7 +661,7 @@ const isPureSpaceViolation = (
   rawDecls: string,
   docRtl: boolean,
 ): boolean => {
-  if (INSTRUMENT_RE.test(sel) || hasInteractivePseudo(sel)) return false;
+  if (isInstrumentSelector(sel) || hasInteractivePseudo(sel)) return false;
   const subject = selectorSubject(sel);
   const panel = PANEL_RE.test(sel);
   const subjectPanel = PANEL_RE.test(subject);
@@ -749,6 +749,103 @@ const isPureSpaceViolation = (
   );
 };
 
+const findClosingParen = (input: string, openIndex: number): number => {
+  let depth = 1;
+  let quote = "";
+  for (let j = openIndex + 1; j < input.length; j += 1) {
+    const c = input[j] ?? "";
+    if (c === "\\") {
+      j += 1;
+      continue;
+    }
+    if (quote.length > 0) {
+      if (c === quote) quote = "";
+      continue;
+    }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === "(") depth += 1;
+    else if (c === ")") {
+      depth -= 1;
+      if (depth === 0) return j;
+    }
+  }
+  return -1;
+};
+
+const isInstrumentPart = (part: string): boolean => {
+  let base = "";
+  let allInstrumentAlt = false;
+  for (let i = 0; i < part.length; i += 1) {
+    const ch = part[i] ?? "";
+    if (ch === "\\") {
+      base += part.slice(i, i + 2);
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const start = i;
+      const quote = ch;
+      for (i += 1; i < part.length; i += 1) {
+        if (part[i] === "\\") i += 1;
+        else if (part[i] === quote) break;
+      }
+      base += part.slice(start, i + 1);
+      continue;
+    }
+    if (ch === "[") {
+      const start = i;
+      let quote = "";
+      for (i += 1; i < part.length; i += 1) {
+        const c = part[i] ?? "";
+        if (c === "\\") {
+          i += 1;
+          continue;
+        }
+        if (quote.length > 0) {
+          if (c === quote) quote = "";
+          continue;
+        }
+        if (c === '"' || c === "'") quote = c;
+        else if (c === "]") break;
+      }
+      base += part.slice(start, i + 1);
+      continue;
+    }
+    if (ch !== ":") {
+      base += ch;
+      continue;
+    }
+    if (part[i + 1] === ":") {
+      base += "::";
+      i += 1;
+      continue;
+    }
+    const nameMatch = /^[a-z-]+/iu.exec(part.slice(i + 1));
+    if (nameMatch === null) {
+      base += ch;
+      continue;
+    }
+    const name = nameMatch[0].toLowerCase();
+    const afterName = i + 1 + name.length;
+    if (part[afterName] === "(") {
+      const close = findClosingParen(part, afterName);
+      if (name === "has" || name === "not" || name === "is" || name === "where") {
+        if ((name === "is" || name === "where") && close >= 0) {
+          const args = splitTopLevel(part.slice(afterName + 1, close), (c) => c === ",");
+          if (args.length > 0 && args.every(isInstrumentSelector)) allInstrumentAlt = true;
+        }
+        i = close >= 0 ? close : part.length;
+        continue;
+      }
+    }
+    base += part.slice(i, afterName);
+    i = afterName - 1;
+  }
+  return allInstrumentAlt || INSTRUMENT_RE.test(base);
+};
+
+const isInstrumentSelector = (sel: string): boolean => selectorParts(sel).some(isInstrumentPart);
+
 const isInteractivePseudoOnly = (subject: string): boolean => {
   for (let i = 0; i < subject.length; i += 1) {
     const ch = subject[i] ?? "";
@@ -781,29 +878,13 @@ const isInteractivePseudoOnly = (subject: string): boolean => {
     const name = nameMatch[0].toLowerCase();
     const afterName = i + 1 + name.length;
     if (subject[afterName] === "(") {
-      let depth = 1;
-      let j = afterName + 1;
-      let quote = "";
-      for (; j < subject.length && depth > 0; j += 1) {
-        const c = subject[j] ?? "";
-        if (c === "\\") {
-          j += 1;
-          continue;
-        }
-        if (quote.length > 0) {
-          if (c === quote) quote = "";
-          continue;
-        }
-        if (c === '"' || c === "'") quote = c;
-        else if (c === "(") depth += 1;
-        else if (c === ")") depth -= 1;
-      }
-      if ((name === "is" || name === "where" || name === "has") && depth === 0) {
-        const inner = subject.slice(afterName + 1, j - 1);
+      const close = findClosingParen(subject, afterName);
+      if ((name === "is" || name === "where" || name === "has") && close >= 0) {
+        const inner = subject.slice(afterName + 1, close);
         const args = splitTopLevel(inner, (c) => c === ",");
         if (args.length > 0 && args.every(hasInteractivePseudo)) return true;
       }
-      i = j - 1;
+      i = close >= 0 ? close : subject.length;
       continue;
     }
     if (INTERACTIVE_PSEUDO_NAMES.has(name)) return true;
@@ -855,7 +936,7 @@ const recordUtilityState = (
     } else if (bareMatch !== null) {
       if (hasActive) states.active.add(cls);
       else states.inactive.add(cls);
-    } else if (!INSTRUMENT_RE.test(sel) && hasActive) {
+    } else if (!isInstrumentSelector(sel) && hasActive) {
       states.active.add(cls);
     }
   }

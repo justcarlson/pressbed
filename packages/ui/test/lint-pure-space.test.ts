@@ -395,6 +395,48 @@ describe("pure-space lint precision (A2–A4)", () => {
           '<div class="card"><a href="#summary">View</a></div>',
         );
         assert.lengthOf(pureSpace(notHasFocus), 1);
+
+        const hasSelectAlone = page(
+          ".card.ring-2:has(select) { box-shadow: 0 0 0 2px red; }",
+          '<div class="card ring-2"><select aria-label="Region"><option>North</option></select></div>',
+        );
+        assert.lengthOf(pureSpace(hasSelectAlone), 1);
+
+        const hasSelectPairedFocus = page(
+          ".card.ring-2:has(select) { box-shadow: 0 0 0 2px red; } .card.ring-2:has(select:focus-visible) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card ring-2"><select aria-label="Region"><option>North</option></select></div>',
+        );
+        assert.lengthOf(pureSpace(hasSelectPairedFocus), 1);
+
+        const hasSelectNegatedPairedFocus = page(
+          ".card.ring-2:has(select:not(:focus-visible)) { box-shadow: 0 0 0 2px red; } .card.ring-2:has(select:focus-visible) { box-shadow: 0 0 0 3px blue; }",
+          '<div class="card ring-2"><select aria-label="Region"><option>North</option></select></div>',
+        );
+        assert.lengthOf(pureSpace(hasSelectNegatedPairedFocus), 1);
+
+        const notButton = page(
+          ".card:not(button) { border: 1px solid red; }",
+          '<div class="card">Plain</div>',
+        );
+        assert.lengthOf(pureSpace(notButton), 1);
+
+        const isMixedInstrument = page(
+          ".card:is(select, .panel) { border: 1px solid red; }",
+          '<div class="card">Plain</div>',
+        );
+        assert.lengthOf(pureSpace(isMixedInstrument), 1);
+
+        const whereMixedInstrument = page(
+          ".card:where(input, div) { box-shadow: 0 0 0 2px red; }",
+          '<div class="card">Plain</div>',
+        );
+        assert.lengthOf(pureSpace(whereMixedInstrument), 1);
+
+        const ancestorHasSelect = page(
+          ".wrapper:has(select) .card { border: 1px solid red; }",
+          '<div class="wrapper"><select aria-label="Region"><option>North</option></select><div class="card">Plain</div></div>',
+        );
+        assert.lengthOf(pureSpace(ancestorHasSelect), 1);
       }),
     );
 
@@ -602,6 +644,11 @@ describe("pure-space lint precision (A2–A4)", () => {
           "textarea { border: 1px solid var(--border); }",
           ".card:focus { box-shadow: 0 0 0 2px var(--primary); }",
           ".chart .bar { border-left: 2px solid var(--chart-1); }",
+          ".chart .axis { border-left: 1px solid var(--border); }",
+          "dialog .inner { border: 1px solid var(--border); }",
+          'figure[data-slot="viz"] rect { border: 1px solid var(--border); }',
+          ".card:is(select, button) { border: 1px solid var(--border); }",
+          ":is(dialog, .chart) .inner { border: 1px solid var(--border); }",
           '[data-slot="viz"] .mark { border: 1px solid var(--border); }',
         ]) {
           assert.deepStrictEqual(lint(page(css)), [], css);

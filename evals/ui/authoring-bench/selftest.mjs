@@ -233,6 +233,56 @@ const testScorerMath = () => {
   assert.equal(omittedAgg.reasoning_tokens, null);
   assert.equal(omittedAgg.reasoning_tokens_visibility, "omitted");
   assert.equal(omittedAgg.rubric_floor_pass, false);
+
+  // Per-dimension craft floor failure must propagate even when overall >= 9.5.
+  const dimFailAgg = aggregateArmMetrics({
+    armName: "arm-dim-fail",
+    briefRecords: [records[0]],
+    expectedBriefs: 1,
+    expectedViewsPerBrief: 18,
+    rubricData: {
+      arms: {
+        "arm-dim-fail": {
+          submission_count: 1,
+          mean_rubric_score: 9.5,
+          min_rubric_score: 9.5,
+          rubric_floor_pass: false,
+        },
+      },
+    },
+  });
+  assert.equal(dimFailAgg.rubric_floor_pass, false);
+  const dimFailMd = formatSummaryMarkdown({
+    generatedAt: "2026-12-30T00:00:00.000Z",
+    briefCount: 1,
+    expectedViewsPerBrief: 18,
+    visualModeResolved: "cli-ui-visual",
+    arms: [dimFailAgg],
+  });
+  assert.match(dimFailMd, /9\.50 \/ 9\.50 \(FAIL\)/);
+
+  // Verify unblind enforces per-dimension craft floor on an overall 9.5 submission with D3/D6 = 9.4.
+  const subKey = {
+    version: "1.0.0",
+    rubricVersion: "3.1.0",
+    submissions: {
+      "sub-01": { arm: "arm-edge", briefId: "b4-interactive-explorer" },
+    },
+  };
+  const edgeUnblinded = unblindScores({
+    key: subKey,
+    judgeScores: {
+      judgeId: "j1",
+      submissions: {
+        "sub-01": { D1: 9.5, D2: 9.5, D3: 9.4, D4: 9.6, D5: 9.6, D6: 9.4 },
+      },
+    },
+  });
+  assert.equal(edgeUnblinded.submissions[0].overall, 9.5);
+  assert.equal(edgeUnblinded.submissions[0].craft_floor_pass, false);
+  assert.equal(edgeUnblinded.arms["arm-edge"].min_rubric_score, 9.5);
+  assert.equal(edgeUnblinded.arms["arm-edge"].rubric_floor_pass, false);
+
   process.stdout.write("PASS: score.mjs aggregation math, visibility, and markdown summary\n");
 };
 
@@ -453,6 +503,41 @@ const testScoreCliEndToEnd = () => {
     assert.equal(failSummary.reasoning_tokens, 600);
     assert.equal(passSummary.reasoning_tokens_visibility, "omitted");
     assert.match(md, /# Authoring Benchmark Summary/);
+
+    // Verify custom --viewports JSON forwards the exact matrix to CLI visual scoring (S7).
+    const mobileOnlyPath = join(work, "mobile-only-viewports.json");
+    writeFileSync(
+      mobileOnlyPath,
+      JSON.stringify([
+        { id: "mobile", width: 390, height: 844, hasTouch: true, isMobile: true, platform: "iPhone" },
+      ]),
+    );
+    const visualDir = join(work, "results-visual");
+    const visRes = spawnSync(
+      process.execPath,
+      [
+        join(BENCH_DIR, "score.mjs"),
+        "--arm",
+        `pass=${passArm}`,
+        "--bin",
+        CLI_BIN,
+        "--viewports",
+        mobileOnlyPath,
+        "--visual-mode",
+        "cli",
+        "--out-dir",
+        visualDir,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(visRes.status, 0, visRes.stderr || visRes.stdout);
+    const visSummary = readJson(join(visualDir, "summary.json"));
+    assert.equal(visSummary.visualModeResolved, "cli-ui-visual");
+    assert.equal(visSummary.expectedViewsPerBrief, 2);
+    const visArm = visSummary.arms.find((a) => a.arm === "pass");
+    assert.equal(visArm.evaluated_views, 2);
+    assert.equal(visArm.briefs.find((b) => b.id === "b1-adr-decision").visual.viewCount, 2);
+
     process.stdout.write("PASS: score.mjs CLI end-to-end verify + summary.json/summary.md\n");
   } finally {
     rmSync(work, { recursive: true, force: true });

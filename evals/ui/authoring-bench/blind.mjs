@@ -410,7 +410,7 @@ export const unblindScores = ({ key, judgeScores }) => {
       dimension_means: dimMeans,
       scores,
       rubric_craft_floor: CRAFT_FLOOR,
-      rubric_floor_pass: minScore >= CRAFT_FLOOR,
+      rubric_floor_pass: items.length > 0 && items.every((item) => item.craft_floor_pass),
     };
   }
 

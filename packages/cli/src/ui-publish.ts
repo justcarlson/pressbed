@@ -4,8 +4,7 @@
  * Fails before any upload network request if bundling, verify, visual, or preflight checks fail.
  */
 import { validateUpload } from "@pressbed/core/html-validator";
-import { TARGETS, bundle } from "@pressbed/ui/bundler";
-import type { Target } from "@pressbed/ui/bundler";
+import { bundle } from "@pressbed/ui/bundler";
 import type { LintIssue } from "@pressbed/ui/lint";
 import { verifyHtml } from "@pressbed/ui/verify";
 import {
@@ -50,10 +49,10 @@ import {
 
 export const UI_PUBLISH_USAGE = `usage: pressbed ui publish FILE [options]
 
-Bundle, verify, check, and publish a Pressbed UI HTML page atomically.
+Bundle, verify, check, and publish a standalone Pressbed UI HTML page atomically.
+For t3-embed or postplan output, use \`pressbed ui bundle --target=...\`.
 
 options:
-  --target ${TARGETS.join("|")}   bundle target (default: standalone)
   --allow-custom-js                 allow sandboxed inline author scripts with interactive=app
   --allow-external-assets           allow external http(s) assets
   --no-strict                       allow verify warnings without failing
@@ -81,7 +80,6 @@ options:
 
 export const UI_PUBLISH_SPEC: ArgSpec = {
   opts: [
-    choice("target", TARGETS),
     ...opts("flag", "allow-custom-js", "allow-external-assets", "no-strict", "visual"),
     ...opts("one", "out", "visual-viewports", "visual-themes"),
     { names: ["--base-url", "--api-url"], kind: "one" },
@@ -115,9 +113,6 @@ interface VisualCheckResult {
 interface UiPublishDeps {
   readonly runVisual?: (input: VisualCheckInput) => Promise<VisualCheckResult>;
 }
-
-const parseTarget = (value: string | undefined): Target =>
-  TARGETS.find((candidate) => candidate === value) ?? "standalone";
 
 const parseList = (value: string | undefined): ReadonlyArray<string> | undefined => {
   if (value === undefined) return undefined;
@@ -278,8 +273,7 @@ export const uiPublishMain = (
         failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry."),
     });
 
-    const target = parseTarget(one(parsed, "target"));
-    const [bundledHtml, meta] = bundle(rawHtml, target);
+    const [bundledHtml, meta] = bundle(rawHtml, "standalone");
 
     const allowCustomJs = flag(parsed, "allow-custom-js");
     const allowExternalAssets = flag(parsed, "allow-external-assets");

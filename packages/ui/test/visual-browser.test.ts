@@ -153,4 +153,34 @@ describe("visual browser verification", () => {
       }),
     60_000,
   );
+
+  it.effect(
+    "enables mobile emulation so fixed-width viewport overflow is caught on mobile",
+    () =>
+      Effect.gen(function* () {
+        const fixedViewportPage = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=320">
+<title>Fixed mobile viewport overflow</title>
+<style>body{margin:0;background:#fff;color:#111}.wide{width:350px;height:40px}</style>
+</head>
+<body><div class="wide">350px inside 320px mobile viewport</div></body>
+</html>`;
+        const result = yield* Effect.promise(() =>
+          verifyVisualHtml(fixedViewportPage, {
+            viewports: resolveVisualViewports("mobile"),
+            themes: ["light", "dark"],
+          }),
+        );
+        assert.strictEqual(result.viewCount, 2);
+        assert.strictEqual(result.ok, false);
+        const overflowViews = result.score.defects
+          .filter((d) => d.code === "horizontal-overflow")
+          .map((d) => d.viewId);
+        assert.deepStrictEqual([...overflowViews].sort(), ["dark__mobile", "light__mobile"]);
+      }),
+    60_000,
+  );
 });

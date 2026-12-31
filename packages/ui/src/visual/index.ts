@@ -11,6 +11,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { Effect, Predicate, Schema } from "effect";
 import type { Browser } from "playwright-core";
@@ -98,10 +99,15 @@ const isVisualUnavailable = Predicate.isTagged("VisualUnavailableError");
 const loadPlaywright = async (): Promise<PlaywrightModule> => {
   try {
     return await import("playwright-core");
-  } catch (cause) {
-    throw new VisualUnavailableError({
-      message: `playwright-core is required for visual verification (${detailOf(cause)}). ${INSTALL_HINT}`,
-    });
+  } catch (primaryCause) {
+    try {
+      const cwdRequire = createRequire(join(process.cwd(), "package.json"));
+      return cwdRequire("playwright-core") as PlaywrightModule;
+    } catch {
+      throw new VisualUnavailableError({
+        message: `playwright-core is required for visual verification (${detailOf(primaryCause)}). ${INSTALL_HINT}`,
+      });
+    }
   }
 };
 
@@ -158,6 +164,7 @@ const captureView = async (
     viewport: { width: job.viewport.width, height: job.viewport.height },
     colorScheme: job.theme,
     hasTouch: job.viewport.hasTouch,
+    isMobile: job.viewport.isMobile,
     reducedMotion: "reduce",
     deviceScaleFactor: 1,
   });
@@ -232,6 +239,10 @@ export const verifyVisualHtml = async (
   const pw = await loadPlaywright();
   const executablePath = resolveChromiumPath(pw, explicit);
 
+  if (options?.outDir !== undefined) {
+    mkdirSync(options.outDir, { recursive: true });
+  }
+
   const server = createServer((_req, res) => {
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
@@ -247,10 +258,6 @@ export const verifyVisualHtml = async (
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
   const baseUrl = `http://127.0.0.1:${port}/`;
-
-  if (options?.outDir !== undefined) {
-    mkdirSync(options.outDir, { recursive: true });
-  }
 
   const observations: Array<ViewObservation | undefined> = Array.from({ length: jobs.length });
   const shotPaths: Array<string | undefined> = Array.from({ length: jobs.length });

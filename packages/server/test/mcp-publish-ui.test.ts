@@ -78,11 +78,13 @@ describe("MCP pressbed_publish_ui", () => {
           const rwTools = rwList.body["result"].tools as ReadonlyArray<{
             readonly name: string;
             readonly annotations: { readonly readOnlyHint: boolean };
+            readonly inputSchema: { readonly properties?: Record<string, unknown> };
           }>;
           assert.isAtMost(rwTools.length, MAX_TOOLS);
           const found = rwTools.find((item) => item.name === "pressbed_publish_ui");
           assert.isDefined(found);
           assert.strictEqual(found?.annotations.readOnlyHint, false);
+          assert.notProperty(found?.inputSchema.properties ?? {}, "target");
 
           const roList = yield* rpc(server, ro, "tools/list");
           assert.strictEqual(roList.status, 200);

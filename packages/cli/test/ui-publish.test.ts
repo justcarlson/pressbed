@@ -376,6 +376,18 @@ describe("pressbed ui publish", () => {
           yield* run(wrongExt.ctx, ["ui", "publish", mdFile, "--new"]),
           EXIT_USAGE,
         );
+        const unsupportedTarget = makeCtx(home, work, url);
+        assert.strictEqual(
+          yield* run(unsupportedTarget.ctx, [
+            "ui",
+            "publish",
+            htmlFile,
+            "--target",
+            "t3-embed",
+            "--new",
+          ]),
+          EXIT_USAGE,
+        );
         assert.strictEqual(hits(), 0);
       }),
     ),

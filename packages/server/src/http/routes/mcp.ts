@@ -9,7 +9,7 @@
  */
 import { InvalidInput } from "@pressbed/capability";
 import type { McpToolSpec } from "@pressbed/capability";
-import { TARGETS, bundle } from "@pressbed/ui/bundler";
+import { bundle } from "@pressbed/ui/bundler";
 import { verifyHtml } from "@pressbed/ui/verify";
 import { Data, Effect, Option, Predicate, Result, Schema } from "effect";
 import {
@@ -642,14 +642,13 @@ const TOOLS: ReadonlyArray<Tool> = [
       description: Schema.optionalKey(Schema.String),
       draftId: Schema.optionalKey(Schema.String),
       tags: Schema.optionalKey(Tags),
-      target: Schema.optionalKey(Schema.Literals(TARGETS)),
       strict: Schema.optionalKey(Schema.Boolean),
       allowCustomJs: Schema.optionalKey(Schema.Boolean),
       allowExternalAssets: Schema.optionalKey(Schema.Boolean),
     }),
     run: (env, args) =>
       Effect.gen(function* () {
-        const [bundledHtml, meta] = bundle(args.html, args.target ?? "standalone");
+        const [bundledHtml, meta] = bundle(args.html, "standalone");
         const report = verifyHtml(bundledHtml, {
           allowCustomJs: args.allowCustomJs === true,
           allowExternalAssets: args.allowExternalAssets === true,

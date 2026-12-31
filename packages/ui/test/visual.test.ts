@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Schema, Sink, Stdio, Stream } from "effect";
+import { Effect, FileSystem, Layer, Schema, Sink, Stdio, Stream } from "effect";
 import { execute } from "../src/cli.ts";
 import {
   DEFAULT_VISUAL_VIEWPORTS,
@@ -303,5 +303,32 @@ describe("visual unavailable handling", () => {
       assert.strictEqual(badTheme.code, 2);
       assert.include(badTheme.stderr, "unknown theme");
     }),
+  );
+
+  it.effect("rejects an invalid --out-dir file path before starting the local HTTP server", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "pb-visual-outdir-" });
+        const blockingFile = join(dir, "existing-file.html");
+        writeFileSync(blockingFile, "<!doctype html><html><body>file</body></html>");
+        const res = yield* runCli(
+          [
+            "visual",
+            "-",
+            "--json",
+            "--viewports",
+            "desktop",
+            "--themes",
+            "light",
+            "--out-dir",
+            blockingFile,
+          ],
+          "<!doctype html><html><body>ok</body></html>",
+        );
+        assert.strictEqual(res.code, 2);
+        assert.include(res.stderr, "EEXIST");
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 });

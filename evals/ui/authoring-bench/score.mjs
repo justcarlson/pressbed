@@ -24,6 +24,7 @@ import { pathToFileURL } from "node:url";
 import { decodePng } from "../../../packages/evals-ui/src/verify-engine/png.ts";
 import { probePageInBrowser } from "../../../packages/evals-ui/src/verify-engine/probe.ts";
 import { scoreObservations } from "../../../packages/evals-ui/src/verify-engine/score.ts";
+import { DEFAULT_VISUAL_VIEWPORTS } from "../../../packages/ui/src/visual/viewports.ts";
 
 const CHROMIUM_NAMES = ["chromium", "chromium-browser", "google-chrome"];
 
@@ -225,8 +226,46 @@ export const supportsCliVisual = (binPath) => {
   return out.includes("--strict") && out.includes("--json");
 };
 
-const runCliVisual = (binPath, htmlPath, screenshotDir) => {
+const BUILTIN_VIEWPORTS = new Map(DEFAULT_VISUAL_VIEWPORTS.map((vp) => [vp.id, vp]));
+
+/** Map a configured viewport matrix to a CLI `--viewports` list when every entry is faithfully representable. */
+export const cliViewportSpec = (viewports) => {
+  if (!Array.isArray(viewports) || viewports.length === 0) return null;
+  const tokens = [];
+  for (const vp of viewports) {
+    if (!vp || typeof vp !== "object") return null;
+    const width = Number(vp.width);
+    const height = Number(vp.height);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+      return null;
+    }
+    const isMobile = Boolean(vp.isMobile);
+    const hasTouch = Boolean(vp.hasTouch);
+    const builtin = typeof vp.id === "string" ? BUILTIN_VIEWPORTS.get(vp.id) : undefined;
+    if (
+      builtin &&
+      builtin.width === width &&
+      builtin.height === height &&
+      builtin.isMobile === isMobile &&
+      builtin.hasTouch === hasTouch
+    ) {
+      tokens.push(builtin.id);
+      continue;
+    }
+    if (isMobile === (width <= 700) && hasTouch === (width <= 1024)) {
+      tokens.push(`${width}x${height}`);
+      continue;
+    }
+    return null;
+  }
+  return tokens.join(",");
+};
+
+const runCliVisual = (binPath, htmlPath, screenshotDir, viewportSpec) => {
   const args = ["ui", "visual", htmlPath, "--strict", "--json"];
+  if (viewportSpec) {
+    args.push("--viewports", viewportSpec);
+  }
   if (screenshotDir) {
     mkdirSync(screenshotDir, { recursive: true });
     args.push("--out-dir", screenshotDir);
@@ -384,11 +423,15 @@ const extractArmRubricSummary = (rubricData, armName) => {
     isFiniteNumber(fromArmMap.mean_rubric_score) &&
     isFiniteNumber(fromArmMap.min_rubric_score)
   ) {
+    const floorPass =
+      typeof fromArmMap.rubric_floor_pass === "boolean"
+        ? fromArmMap.rubric_floor_pass
+        : fromArmMap.min_rubric_score >= CRAFT_FLOOR;
     return {
       mean_rubric_score: round4(fromArmMap.mean_rubric_score),
       min_rubric_score: round4(fromArmMap.min_rubric_score),
       rubric_craft_floor: CRAFT_FLOOR,
-      rubric_floor_pass: fromArmMap.min_rubric_score >= CRAFT_FLOOR,
+      rubric_floor_pass: floorPass,
       rubric_submission_count: isFiniteNumber(fromArmMap.submission_count)
         ? fromArmMap.submission_count
         : null,
@@ -405,11 +448,18 @@ const extractArmRubricSummary = (rubricData, armName) => {
     };
   }
   const minScore = round4(Math.min(...scores));
+  const armSubmissions = Array.isArray(rubricData?.submissions)
+    ? rubricData.submissions.filter((s) => s && s.arm === armName)
+    : [];
+  const floorPass =
+    armSubmissions.length > 0
+      ? armSubmissions.every((s) => s.craft_floor_pass !== false && s.overall >= CRAFT_FLOOR)
+      : minScore >= CRAFT_FLOOR;
   return {
     mean_rubric_score: mean(scores),
     min_rubric_score: minScore,
     rubric_craft_floor: CRAFT_FLOOR,
-    rubric_floor_pass: minScore >= CRAFT_FLOOR,
+    rubric_floor_pass: floorPass,
     rubric_submission_count: scores.length,
   };
 };
@@ -578,11 +628,17 @@ const evaluateArms = async (opts) => {
     resolvedBins.set(name, opts.armBins.get(name) ?? opts.bin);
   }
 
+  const cliViewports = cliViewportSpec(viewports);
   let visualModeResolved = "skipped";
   if (!opts.skipVisual) {
     if (opts.visualMode === "fallback") {
       visualModeResolved = "playwright-verify-engine-fallback";
     } else if (opts.visualMode === "cli") {
+      if (cliViewports === null) {
+        throw new Error(
+          `Custom viewport matrix in ${opts.viewportsPath} cannot be represented identically via \`ui visual --viewports\`. Use --visual-mode fallback or auto.`,
+        );
+      }
       for (const [name, binPath] of resolvedBins) {
         if (!supportsCliVisual(binPath)) {
           throw new Error(
@@ -594,7 +650,8 @@ const evaluateArms = async (opts) => {
     } else {
       // Auto mode requires identical visual evaluation across every arm for apples-to-apples scoring.
       const uniqueBins = [...new Set(resolvedBins.values())];
-      const allSupportCli = uniqueBins.every((binPath) => supportsCliVisual(binPath));
+      const allSupportCli =
+        cliViewports !== null && uniqueBins.every((binPath) => supportsCliVisual(binPath));
       visualModeResolved = allSupportCli ? "cli-ui-visual" : "playwright-verify-engine-fallback";
     }
   }
@@ -636,7 +693,7 @@ const evaluateArms = async (opts) => {
             ? join(opts.outDir, "screenshots", armName, brief.id)
             : undefined;
           if (visualModeResolved === "cli-ui-visual") {
-            visual = runCliVisual(binPath, htmlPath, shotDir);
+            visual = runCliVisual(binPath, htmlPath, shotDir, cliViewports);
             if (!visual) {
               throw new Error(
                 `Binary ${binPath} returned invalid JSON for \`ui visual ${htmlPath} --strict --json\`. Re-run with --visual-mode fallback.`,

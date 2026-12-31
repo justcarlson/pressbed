@@ -6,6 +6,15 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-30
+
+- Use one set of capability contracts for all 40 tools on the MCP `2025-11-25` server (#250).
+  Keep all 36 previous tool names as aliases for `tools/call`.
+- Add versioned `prompt` artifacts with full-text search across titles, tags, usage notes and template text.
+  Use `prompts/list` to find templates and `prompts/get` to fill in their variables.
+- Serve RFC 9728 OAuth protected resource metadata at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp`.
+- Run `mcp-gateway-check` in `pnpm run check` and CI to verify MCP conformance and compatibility with v0.14.0.
+
 ## 0.14.0 - 2026-12-30
 
 - Add semantic finance tokens (`--viz-up`, `--viz-down`, `--viz-flat`, `--viz-up-soft`, `--viz-down-soft`, `--viz-crosshair`, `--viz-annotation`) with CVD-safe variants.

@@ -26,13 +26,13 @@ Run `pnpm run check:guidance` to validate the map and examples.
 | skills/pressbed/SKILL.md#Check the evidence | judgment | - |
 | skills/pressbed/SKILL.md#Protect the audience | hook + prose | packages/public-share/src/scanner.ts packages/server/test/sharing.test.ts |
 | skills/pressbed/SKILL.md#Keep drafts private | hook + prose | packages/public-share/src/cli.ts packages/server/test/public-share.test.ts |
-| skills/pressbed/SKILL.md#Create | hook + prose | packages/cli/src/upload.ts |
+| skills/pressbed/SKILL.md#Create | hook + prose | packages/cli/src/upload.ts packages/cli/src/ui-publish.ts packages/server/src/http/routes/mcp.ts |
 | skills/pressbed/SKILL.md#Store files | hook + prose | packages/cli/src/files.ts packages/server/test/ingest.test.ts |
 | skills/pressbed/SKILL.md#Inspect sites | hook + prose | packages/cli/src/site.ts scripts/command-examples.ts |
 | skills/pressbed/SKILL.md#Prepare briefs | judgment | - |
-| skills/pressbed/SKILL.md#Start HTML | hook + prose | packages/ui/src/cli.ts packages/core/src/html-validator.ts |
+| skills/pressbed/SKILL.md#Start HTML | hook + prose | packages/ui/src/cli.ts packages/ui/src/interactive-runtime.ts packages/core/src/html-validator.ts |
 | skills/pressbed/SKILL.md#Use pure space | hook + prose | packages/ui/src/lint.ts packages/ui/test/table.test.ts |
-| skills/pressbed/SKILL.md#Chart numeric data | hook + prose | packages/ui/src/viz/plot-adapter.ts packages/ui/test/chart-accessibility.test.ts |
+| skills/pressbed/SKILL.md#Chart numeric data | hook + prose | packages/ui/src/bundler.ts packages/ui/src/viz/plot-adapter.ts packages/ui/test/chart-accessibility.test.ts |
 | skills/pressbed/SKILL.md#Bundle for the destination | hook + prose | packages/ui/src/bundler.ts packages/ui/src/verify.ts packages/ui/test/waves4-6.test.ts |
-| skills/pressbed/SKILL.md#Verify custom pages | hook + prose | packages/ui/src/verify.ts packages/evals-ui/test/docs-matrix.test.ts |
-| skills/pressbed/SKILL.md#Return the verified URL | hook + prose | packages/cli/src/upload.ts |
+| skills/pressbed/SKILL.md#Verify custom pages | hook + prose | packages/ui/src/verify.ts packages/ui/src/visual/index.ts packages/evals-ui/test/docs-matrix.test.ts |
+| skills/pressbed/SKILL.md#Return the verified URL | hook + prose | packages/cli/src/upload.ts packages/cli/src/ui-publish.ts |

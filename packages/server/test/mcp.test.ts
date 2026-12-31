@@ -15,6 +15,7 @@ import type { ApiRes, Running } from "./support/blackbox.ts";
 const RO_TOOLS = ["pressbed_get", "pressbed_list", "pressbed_read_text", "pressbed_search"];
 const RW_TOOLS = [
   ...RO_TOOLS,
+  "pressbed_publish_ui",
   "pressbed_put_doc",
   "pressbed_put_file",
   "pressbed_reindex",

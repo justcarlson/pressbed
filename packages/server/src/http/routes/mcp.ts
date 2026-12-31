@@ -9,6 +9,8 @@
  */
 import { InvalidInput } from "@pressbed/capability";
 import type { McpToolSpec } from "@pressbed/capability";
+import { TARGETS, bundle } from "@pressbed/ui/bundler";
+import { verifyHtml } from "@pressbed/ui/verify";
 import { Data, Effect, Option, Predicate, Result, Schema } from "effect";
 import {
   executeMcpTool,
@@ -628,6 +630,60 @@ const TOOLS: ReadonlyArray<Tool> = [
     run: (env, args) => sendJson(env, "POST", "/api/uploads", args),
   }),
   tool({
+    name: "pressbed_publish_ui",
+    description:
+      "Bundle and strictly verify a Pressbed UI HTML page, then publish it. " +
+      "Compiles inline data-viz-data charts and refuses pages with errors (or warnings when strict is true) before creating a draft.",
+    access: "rw",
+    input: Schema.Struct({
+      html: Schema.String.check(Schema.isMinLength(1)),
+      filename: Schema.optionalKey(Schema.String),
+      slug: Schema.optionalKey(Schema.String),
+      description: Schema.optionalKey(Schema.String),
+      draftId: Schema.optionalKey(Schema.String),
+      tags: Schema.optionalKey(Tags),
+      target: Schema.optionalKey(Schema.Literals(TARGETS)),
+      strict: Schema.optionalKey(Schema.Boolean),
+      allowCustomJs: Schema.optionalKey(Schema.Boolean),
+      allowExternalAssets: Schema.optionalKey(Schema.Boolean),
+    }),
+    run: (env, args) =>
+      Effect.gen(function* () {
+        const [bundledHtml, meta] = bundle(args.html, args.target ?? "standalone");
+        const report = verifyHtml(bundledHtml, {
+          allowCustomJs: args.allowCustomJs === true,
+          allowExternalAssets: args.allowExternalAssets === true,
+        });
+        const strict = args.strict ?? true;
+        if (report.errors.length > 0 || (strict && report.warnings.length > 0)) {
+          const issues = [
+            ...report.errors.map((item) => `error ${item.code}: ${item.message}`),
+            ...(strict
+              ? report.warnings.map((item) => `warning ${item.code}: ${item.message}`)
+              : []),
+          ];
+          return yield* new ApiFailure({
+            status: 422,
+            message: `UI verification failed: ${issues.join("; ")}`,
+          });
+        }
+        const uploaded = yield* sendJson(env, "POST", "/api/uploads", {
+          html: bundledHtml,
+          filename: args.filename ?? "page.html",
+          ...(args.slug === undefined ? {} : { slug: args.slug }),
+          ...(args.description === undefined ? {} : { description: args.description }),
+          ...(args.draftId === undefined ? {} : { draftId: args.draftId }),
+          ...(args.tags === undefined ? {} : { tags: args.tags }),
+        });
+        return {
+          ...uploaded,
+          verified: true,
+          uiCssBytes: meta.uiCssBytes,
+          slotCount: report.slotCount,
+        };
+      }),
+  }),
+  tool({
     name: "pressbed_put_file",
     description:
       "Store a file as a draft. Send text or contentBase64, not both. " +
@@ -870,6 +926,9 @@ const callTool = (
   const found = TOOLS.find((candidate) => candidate.name === name);
   if (found === undefined) {
     return Effect.succeed(rpcError(200, id, -32602, `Unknown tool: ${name}`));
+  }
+  if (found.name === "pressbed_publish_ui" && principal.scope !== "rw") {
+    return Effect.succeed(rpcError(403, id, -32001, "This key may not call that tool."));
   }
   return found.run(env, parsed.value.arguments).pipe(
     Effect.match({

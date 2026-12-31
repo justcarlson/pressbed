@@ -139,11 +139,16 @@ const SUCCESS_KEYS =
     " ",
   );
 
-const emitSuccess = (ctx: Ctx, json: boolean, result: Rec): void => {
-  const warnings = listOf(result["warnings"]).filter(isStr);
+const emitSuccess = (ctx: Ctx, json: boolean, result: Rec, extraResult?: Rec): void => {
+  const extraWarnings = listOf(extraResult?.["warnings"]);
+  const warnings = [...extraWarnings, ...listOf(result["warnings"]).filter(isStr)];
   const version = result["versionNumber"];
   if (json) {
     const extra = SUCCESS_KEYS.filter((key) => key in result).map((key) => [key, result[key]]);
+    const mergedExtra =
+      extraResult === undefined
+        ? {}
+        : Object.fromEntries(Object.entries(extraResult).filter(([key]) => key !== "warnings"));
     emitJson(ctx, {
       ok: true,
       draftId: result["draftId"],
@@ -151,6 +156,7 @@ const emitSuccess = (ctx: Ctx, json: boolean, result: Rec): void => {
       versionNumber: version,
       warnings,
       ...Object.fromEntries(extra),
+      ...mergedExtra,
     });
     return;
   }
@@ -165,7 +171,7 @@ const emitSuccess = (ctx: Ctx, json: boolean, result: Rec): void => {
   ctx.out(`Version: ${String(version)}\n`);
   const pages = listOf(result["pages"]).map((page) => strOf(recOf(page)["path"]) ?? "");
   if (pages.length > 0) ctx.out(`Pages: ${pages.join(", ")}\n`);
-  for (const warning of warnings) ctx.err(`Warning: ${warning}\n`);
+  for (const warning of warnings) if (isStr(warning)) ctx.err(`Warning: ${warning}\n`);
 };
 
 // --- Files ---------------------------------------------------------------------------------------
@@ -272,7 +278,7 @@ export const grantsOf = (
     many(parsed, `${verb}-${word}`).map((value) => ({ type, value })),
   );
 
-const sharingOptions = (parsed: Parsed): Rec => {
+export const sharingOptions = (parsed: Parsed): Rec => {
   const workspace = one(parsed, "workspace");
   const visibility = one(parsed, "visibility");
   const role = one(parsed, "grant-role") ?? "viewer";
@@ -667,6 +673,8 @@ export interface PublishInput {
   readonly tags: ReadonlyArray<string>;
   readonly defaultTags: ReadonlyArray<string>;
   readonly favorite: boolean;
+  readonly htmlOverride?: string | undefined;
+  readonly extraResult?: Rec | undefined;
 }
 
 const safeStem = (source: string): string => {
@@ -724,6 +732,13 @@ const readSource = (input: PublishInput, isHtml: boolean): Effect.Effect<SourceB
       return {
         fields: { files, ...htmlDesignFields },
         expected: strOf(index?.["html"]) ?? "",
+        rendered: false,
+      };
+    }
+    if (input.htmlOverride !== undefined) {
+      return {
+        fields: { html: input.htmlOverride, ...htmlDesignFields },
+        expected: input.htmlOverride,
         rendered: false,
       };
     }
@@ -902,7 +917,7 @@ export const publish = (ctx: Ctx, input: PublishInput, json: boolean): Effect.Ef
       );
   return run.pipe(
     Effect.map((result) => {
-      emitSuccess(ctx, json, result);
+      emitSuccess(ctx, json, result, input.extraResult);
       return 0;
     }),
     Effect.catch((problem) => Effect.succeed(emitFailure(ctx, json, problem))),

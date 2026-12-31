@@ -179,7 +179,7 @@ const toolNames = (reply: Rpc): ReadonlyArray<string> =>
     .sort();
 
 describe("/mcp cartridge tools", () => {
-  it.effect("lists the cartridge tools by scope and keeps the 10 pressbed tools", () =>
+  it.effect("lists the cartridge tools by scope and keeps the 11 pressbed tools", () =>
     Effect.scoped(
       Effect.gen(function* () {
         yield* TestClock.setTime(FIXED_NOW);
@@ -189,7 +189,7 @@ describe("/mcp cartridge tools", () => {
             const rw = yield* rig.principal("rw");
             const ro = yield* rig.principal("ro");
             const all = toolNames(yield* rig.rpc(rw, "tools/list"));
-            assert.strictEqual(all.filter((name) => name.startsWith("pressbed_")).length, 10);
+            assert.strictEqual(all.filter((name) => name.startsWith("pressbed_")).length, 11);
             assert.isTrue(all.includes("artifact_create"));
             assert.isAtMost(all.length, 40);
             const readOnly = toolNames(yield* rig.rpc(ro, "tools/list"));

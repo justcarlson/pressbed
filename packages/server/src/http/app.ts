@@ -286,7 +286,7 @@ const isWrite = (ctx: Ctx): boolean =>
   !SNAPSHOT_BLOB_RE.test(ctx.routePath) &&
   // A dry-run upload check stores nothing.
   ctx.routePath !== "/api/check" &&
-  // `/mcp` stores nothing itself: each write tool is a request of its own, and the fence admits it.
+  // Each MCP write enters the fence at its tool handler or the HTTP route it dispatches.
   ctx.routePath !== "/mcp" &&
   (ctx.method === "POST" ||
     ctx.method === "PUT" ||
@@ -304,10 +304,30 @@ const METHOD_ROUTES = new Map<string, (ctx: Ctx) => Effect.Effect<Reply, Early |
   ["DELETE", manage],
 ]);
 
+const RESOURCE_METADATA = "/.well-known/oauth-protected-resource";
+const resourceBase = (ctx: Ctx) => ctx.baseUrl.replace(/\/+$/u, "");
+
+const protectedResource = (ctx: Ctx) => {
+  const issuer = ctx.shared.oidc?.issuer;
+  return json(200, {
+    resource: `${resourceBase(ctx)}/mcp`,
+    bearer_methods_supported: ["header"],
+    scopes_supported: ["pressbed:read", "pressbed:write"],
+    resource_name: "Pressbed",
+    ...(issuer ? { authorization_servers: [issuer] } : {}),
+  });
+};
+
 /** Answer one request. Never fails: every failure becomes a reply. */
 export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
   if (ctx.listener.name === "site") {
     return dispatchSite(ctx);
+  }
+  if (
+    (ctx.method === "GET" || ctx.method === "HEAD") &&
+    (ctx.routePath === RESOURCE_METADATA || ctx.routePath === `${RESOURCE_METADATA}/mcp`)
+  ) {
+    return Effect.succeed(protectedResource(ctx));
   }
   if (ctx.routePath === "/mcp" && ctx.method !== "POST") {
     return Effect.succeed(mcpMethodNotAllowed());
@@ -320,10 +340,26 @@ export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
   const fenced = isWrite(ctx)
     ? Effect.map(ctx.shared.writeFence.admit(route), Option.getOrElse(readOnlyReply))
     : route;
-  return fenced.pipe(
+  const served = fenced.pipe(
     Effect.catch((error) =>
       Effect.succeed(error instanceof Early ? error.reply : storeErrorReply(error)),
     ),
     Effect.catchDefect(() => Effect.succeed(internalError())),
   );
+  return ctx.routePath !== "/mcp"
+    ? served
+    : Effect.map(served, (reply): Reply =>
+        reply.status === 401
+          ? {
+              ...reply,
+              headers: [
+                ...reply.headers,
+                [
+                  "WWW-Authenticate",
+                  `Bearer resource_metadata="${resourceBase(ctx)}${RESOURCE_METADATA}/mcp"`,
+                ],
+              ],
+            }
+          : reply,
+      );
 };

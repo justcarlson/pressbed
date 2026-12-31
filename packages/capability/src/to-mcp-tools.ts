@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import type { JsonSchema } from "effect";
 
-import type { AnyCapability, AnyContract, InputSchema } from "./contract.ts";
+import type { AnyCapability, AnyContract, PlainSchema } from "./contract.ts";
 import { InvalidInput } from "./invalid-input.ts";
 import { CurrentSurface } from "./surface.ts";
 import type { Surface } from "./surface.ts";
@@ -12,11 +12,14 @@ export interface McpToolAnnotations {
   readonly destructiveHint: boolean;
   readonly idempotentHint: boolean;
   readonly openWorldHint: boolean;
-  readonly title?: string;
+  readonly title: string;
 }
 
 export interface McpToolSpec<Requirements = unknown> {
   readonly name: string;
+  readonly contractName: string;
+  readonly title: string;
+  readonly outputSchema: JsonSchema.JsonSchema;
   readonly description: string;
   readonly inputSchema: JsonSchema.JsonSchema;
   readonly annotations: McpToolAnnotations;
@@ -44,28 +47,28 @@ const emptyObjectSchema: JsonSchema.JsonSchema = {
   type: "object",
 };
 
-const inputJsonSchema = (input: InputSchema): JsonSchema.JsonSchema => {
-  const { definitions, schema } = Schema.toJsonSchemaDocument(input);
-  const base = Object.keys(input.fields).length === 0 ? emptyObjectSchema : schema;
+// Named Effect schemas are normally extracted into $defs. MCP clients need standalone objects.
+const inlineSchema = (value: PlainSchema): JsonSchema.JsonSchema =>
+  Schema.toJsonSchemaDocument(value, { referencePolicy: () => undefined }).schema;
 
-  return Object.keys(definitions).length === 0 ? base : { ...base, $defs: definitions };
-};
-
-const annotationsOf = ({ annotations }: AnyContract): McpToolAnnotations => ({
+const annotationsOf = ({ annotations, name, mcpName }: AnyContract): McpToolAnnotations => ({
   destructiveHint: annotations.destructive,
   idempotentHint: annotations.idempotent,
   openWorldHint: annotations.openWorld,
   readOnlyHint: annotations.readOnly,
-  ...(annotations.title === undefined ? {} : { title: annotations.title }),
+  title: annotations.title ?? (mcpName ?? name).replaceAll("_", " "),
 });
 
 const toTool = ({ contract, handler }: AnyCapability): McpToolSpec => {
   const decodeInput = Schema.decodeUnknownEffect(contract.input);
+  const annotations = annotationsOf(contract);
   const encodeOutput = Schema.encodeEffect(contract.output);
 
   return {
     access: contract.annotations.readOnly ? "ro" : "rw",
-    annotations: annotationsOf(contract),
+    annotations,
+    title: annotations.title,
+    contractName: contract.name,
     description: contract.description,
     execute: (args) =>
       decodeInput(args === undefined ? {} : args).pipe(
@@ -74,8 +77,12 @@ const toTool = ({ contract, handler }: AnyCapability): McpToolSpec => {
         Effect.flatMap(encodeOutput),
         Effect.provideService(CurrentSurface, "mcp"),
       ),
-    inputSchema: inputJsonSchema(contract.input),
-    name: contract.name,
+    inputSchema:
+      Object.keys(contract.input.fields).length === 0
+        ? emptyObjectSchema
+        : inlineSchema(contract.input),
+    outputSchema: inlineSchema(contract.output),
+    name: contract.mcpName ?? contract.name,
     surfaces: contract.surfaces,
   };
 };

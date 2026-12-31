@@ -65,37 +65,36 @@ const toolResult = (reply: ApiRes): Record<string, unknown> => {
 
 describe("MCP pressbed_publish_ui", () => {
   it.layer(serverLayer(), { timeout: 60_000 })("over HTTP", (it) => {
-    it.effect(
-      "lists pressbed_publish_ui for rw keys within MAX_TOOLS and hides it from ro keys",
-      () =>
-        Effect.gen(function* () {
-          const server = yield* Server;
-          const rw = yield* key(server, "rw");
-          const ro = yield* key(server, "ro");
+    it.effect("lists publish_ui for rw keys within MAX_TOOLS and hides it from ro keys", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const rw = yield* key(server, "rw");
+        const ro = yield* key(server, "ro");
 
-          const rwList = yield* rpc(server, rw, "tools/list");
-          assert.strictEqual(rwList.status, 200);
-          const rwTools = rwList.body["result"].tools as ReadonlyArray<{
-            readonly name: string;
-            readonly annotations: { readonly readOnlyHint: boolean };
-            readonly inputSchema: { readonly properties?: Record<string, unknown> };
-          }>;
-          assert.isAtMost(rwTools.length, MAX_TOOLS);
-          const found = rwTools.find((item) => item.name === "pressbed_publish_ui");
-          assert.isDefined(found);
-          assert.strictEqual(found?.annotations.readOnlyHint, false);
-          assert.deepStrictEqual(found?.inputSchema.properties?.["target"], {
-            type: "string",
-            enum: ["standalone"],
-          });
+        const rwList = yield* rpc(server, rw, "tools/list");
+        assert.strictEqual(rwList.status, 200);
+        const rwTools = rwList.body["result"].tools as ReadonlyArray<{
+          readonly name: string;
+          readonly annotations: { readonly readOnlyHint: boolean };
+          readonly inputSchema: { readonly properties?: Record<string, unknown> };
+        }>;
+        assert.isAtMost(rwTools.length, MAX_TOOLS);
+        const found = rwTools.find((item) => item.name === "publish_ui");
+        assert.isDefined(found);
+        assert.strictEqual(found?.annotations.readOnlyHint, false);
+        assert.deepStrictEqual(found?.inputSchema.properties?.["target"], {
+          type: "string",
+          enum: ["standalone"],
+          description: "Output format for the HTML bundle.",
+        });
 
-          const roList = yield* rpc(server, ro, "tools/list");
-          assert.strictEqual(roList.status, 200);
-          const roNames = (
-            roList.body["result"].tools as ReadonlyArray<{ readonly name: string }>
-          ).map((item) => item.name);
-          assert.notInclude(roNames, "pressbed_publish_ui");
-        }),
+        const roList = yield* rpc(server, ro, "tools/list");
+        assert.strictEqual(roList.status, 200);
+        const roNames = (
+          roList.body["result"].tools as ReadonlyArray<{ readonly name: string }>
+        ).map((item) => item.name);
+        assert.notInclude(roNames, "publish_ui");
+      }),
     );
 
     it.effect("bundles, verifies, and publishes valid raw HTML with inline chart", () =>

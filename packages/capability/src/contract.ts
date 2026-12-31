@@ -80,6 +80,8 @@ export interface Contract<
   Auth extends AuthorizationSpec | undefined = undefined,
 > {
   readonly name: Name;
+  /** The public MCP name. The contract name stays callable during a rename. */
+  readonly mcpName?: string | undefined;
   readonly description: string;
   readonly input: Input;
   readonly output: Output;
@@ -146,6 +148,8 @@ export interface DefineContractOptions<
   Http extends HttpRoute | undefined = undefined,
   Auth extends AuthorizationSpec | undefined = undefined,
 > {
+  /** The public MCP name. The contract name stays callable during a rename. */
+  readonly mcpName?: string | undefined;
   readonly description: string;
   readonly input: Input;
   readonly output: Output;
@@ -207,6 +211,7 @@ export function defineContract(
     http: options.http,
     input: options.input,
     name,
+    mcpName: options.mcpName,
     needsApproval: options.needsApproval ?? false,
     output: options.output,
     surfaces: options.surfaces ?? allSurfaces,

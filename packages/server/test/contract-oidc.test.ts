@@ -124,6 +124,10 @@ describe("OIDC sign-in and role checks", () => {
   it.effect("signs in with PKCE and opens a session that sign-out revokes", () =>
     withOidc((server, idp) =>
       Effect.gen(function* () {
+        const resource = yield* api(server, "/.well-known/oauth-protected-resource/mcp", {
+          token: null,
+        });
+        assert.deepStrictEqual(resource.body["authorization_servers"], [idp.issuer]);
         const { start, done } = yield* attempt(server, idp);
         const query = new URL(start.headers["location"] ?? "").searchParams;
         assert.strictEqual(query.get("code_challenge_method"), "S256");

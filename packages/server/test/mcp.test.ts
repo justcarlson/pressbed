@@ -12,16 +12,16 @@ import { DatabaseSync } from "node:sqlite";
 import { api, send, Server, serverLayer } from "./support/blackbox.ts";
 import type { ApiRes, Running } from "./support/blackbox.ts";
 
-const RO_TOOLS = ["pressbed_get", "pressbed_list", "pressbed_read_text", "pressbed_search"];
+const RO_TOOLS = ["get_draft", "list_drafts", "read_text", "search_drafts"].sort();
 const RW_TOOLS = [
   ...RO_TOOLS,
-  "pressbed_publish_ui",
-  "pressbed_put_doc",
-  "pressbed_put_file",
-  "pressbed_reindex",
-  "pressbed_restore",
-  "pressbed_tag",
-  "pressbed_trash",
+  "publish_ui",
+  "upsert_draft",
+  "upload_file",
+  "refresh_draft_index",
+  "restore_draft",
+  "tag_draft",
+  "move_draft_to_trash",
 ].sort();
 
 const issued = new Map<string, string>();
@@ -60,11 +60,11 @@ const call = (
   args: unknown = {},
 ) => rpc(server, token, "tools/call", { name, arguments: args });
 
-/** The `pressbed_*` tools. The cartridge tools are listed in `mcp-turn.test.ts`. */
+/** The draft tools. The cartridge tools are listed in `mcp-turn.test.ts`. */
 const names = (reply: ApiRes): ReadonlyArray<string> =>
   (reply.body["result"].tools as ReadonlyArray<{ name: string }>)
     .map((tool) => tool.name)
-    .filter((name) => name.startsWith("pressbed_"))
+    .filter((name) => RW_TOOLS.includes(name))
     .sort();
 
 /** The structured result of a tool call that worked. */
@@ -150,6 +150,177 @@ describe("MCP over HTTP", () => {
   it.layer(serverLayer({ args: ["--max-blob-bytes", "2048"] }))(
     "with rw, ro and worker keys",
     (it) => {
+      it.effect("advertises both protected resource URLs before authentication", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const root = "/.well-known/oauth-protected-resource";
+          const denied = yield* rpc(server, null, "tools/list");
+          const metadata = yield* api(server, root, { token: null });
+          assert.strictEqual(metadata.status, 200);
+          const base = String(metadata.body["resource"]).replace(/\/mcp$/u, "");
+          assert.match(base, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/u);
+          assert.strictEqual(
+            denied.headers["www-authenticate"],
+            `Bearer resource_metadata="${base}${root}/mcp"`,
+          );
+          for (const path of [root, root + "/mcp"]) {
+            const reply = yield* api(server, path, { token: null });
+            assert.deepStrictEqual(reply.body, {
+              resource: base + "/mcp",
+              resource_name: "Pressbed",
+              bearer_methods_supported: ["header"],
+              scopes_supported: ["pressbed:read", "pressbed:write"],
+            });
+            const head = yield* send(server, path, { method: "HEAD", token: null });
+            assert.strictEqual(head.status, 200);
+            assert.strictEqual(head.text, "");
+          }
+        }),
+      );
+
+      it.effect("preserves prompt versions, indexes changes and renders native arguments", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const ro = yield* key(server, "ro");
+          const rw = yield* key(server, "rw");
+          const create = {
+            title: "Sandpiper",
+            tags: ["Dunes"],
+            whenToUse: "At sunrise",
+            source: "guide",
+            body: "Watch {{bird}} by the {{place}}. Observe {{bird}}.",
+            outcomeNotes: "Filed",
+            variables: [
+              { name: "bird", description: "Species", required: true },
+              { name: "place", default: "shore" },
+            ],
+          };
+          assert.strictEqual((yield* call(server, ro, "upsert_prompt", create)).status, 403);
+          const prompt = ok(yield* call(server, rw, "upsert_prompt", create));
+          const draftId = String(prompt["draftId"]);
+          const ref = draftId;
+          assert.strictEqual(prompt["status"], "active");
+          assert.strictEqual(prompt["version"], 1);
+          assert.deepStrictEqual(prompt["tags"], ["dunes"]);
+          const stored = ok(yield* call(server, ro, "get_document", { ref, path: "prompt" }))[
+            "doc"
+          ];
+          assert.deepStrictEqual(stored.data, {
+            body: create.body,
+            source: "guide",
+            when_to_use: create.whenToUse,
+            variables: create.variables,
+            status: "active",
+            outcome_notes: "Filed",
+          });
+          assert.strictEqual(
+            ok(yield* call(server, ro, "get_artifact", { ref }))["artifact"].visibility,
+            "private",
+          );
+          const page = yield* rpc(server, ro, "prompts/list");
+          assert.deepStrictEqual(page.body["result"].prompts, [
+            {
+              name: draftId,
+              title: "Sandpiper",
+              description: "At sunrise",
+              arguments: [
+                { name: "bird", description: "Species", required: true },
+                { name: "place", required: false },
+              ],
+            },
+          ]);
+          for (const args of [{}, { bird: 42 }, { bird: "tern", other: "x" }]) {
+            const invalid = yield* rpc(server, ro, "prompts/get", {
+              name: draftId,
+              arguments: args,
+            });
+            assert.strictEqual(invalid.body["error"].code, -32602);
+          }
+          const rendered = yield* rpc(server, ro, "prompts/get", {
+            name: draftId,
+            arguments: { bird: "$& {{place}}" },
+          });
+          assert.deepStrictEqual(rendered.body["result"], {
+            description: "At sunrise",
+            messages: [
+              {
+                role: "user",
+                content: {
+                  type: "text",
+                  text: "Watch $& {{place}} by the shore. Observe $& {{place}}.",
+                },
+              },
+            ],
+          });
+          const search = (query: string, expected: boolean) =>
+            Effect.gen(function* () {
+              const prompts = ok(yield* call(server, ro, "list_prompts", { query }))["prompts"];
+              const drafts = ok(yield* call(server, ro, "search_drafts", { query }))["drafts"];
+              for (const rows of [prompts, drafts])
+                assert.strictEqual(
+                  rows.some((r: { draftId: string }) => r.draftId === draftId),
+                  expected,
+                  query,
+                );
+            });
+          yield* search("Sandpiper dunes sunrise observe", true);
+          const patched = ok(
+            yield* call(server, rw, "patch_prompt", {
+              draftId,
+              ifMatch: stored.rev,
+              body: "Trace ripples",
+              whenToUse: "At sunset",
+              variables: [],
+              status: "promoted",
+            }),
+          );
+          assert.strictEqual(patched["version"], 2);
+          assert.strictEqual(patched["outcomeNotes"], "Filed");
+          assert.include(
+            refused(
+              yield* call(server, rw, "patch_prompt", {
+                draftId,
+                ifMatch: stored.rev,
+                tags: ["lost"],
+              }),
+            ),
+            "conflict",
+          );
+          ok(yield* call(server, rw, "update_artifact", { ref, title: "Heron" }));
+          ok(yield* call(server, rw, "tag_draft", { ref, tags: ["marsh"] }));
+          yield* search("Heron marsh sunset ripples", true);
+          for (const old of ["sandpiper", "dunes", "sunrise", "observe"]) yield* search(old, false);
+          const replaced = ok(
+            yield* call(server, rw, "upsert_prompt", {
+              draftId,
+              body: "Freshwater",
+              whenToUse: "Rain",
+            }),
+          );
+          assert.strictEqual(replaced["draftId"], draftId);
+          assert.deepStrictEqual(replaced["tags"], ["marsh"]);
+          assert.strictEqual(replaced["version"], 3);
+          assert.strictEqual(
+            ok(yield* call(server, ro, "list_versions", { ref }))["versions"].length,
+            3,
+          );
+          ok(
+            yield* call(server, rw, "commit_version", { ref, base: 3, from: 1, restoreDocs: true }),
+          );
+          assert.strictEqual(
+            ok(yield* call(server, ro, "get_prompt", { draftId }))["body"],
+            create.body,
+          );
+          yield* search("Heron marsh sunrise observe", true);
+          ok(yield* call(server, rw, "delete_artifact", { ref }));
+          assert.strictEqual(
+            (yield* rpc(server, ro, "prompts/get", { name: draftId })).body["error"].code,
+            -32602,
+          );
+          yield* search("observe", false);
+        }),
+      );
+
       it.effect("answers initialize, ping and a notification", () =>
         Effect.gen(function* () {
           const server = yield* Server;
@@ -161,19 +332,24 @@ describe("MCP over HTTP", () => {
           assert.strictEqual(hello.status, 200);
           assert.strictEqual(hello.body["jsonrpc"], "2.0");
           assert.strictEqual(hello.body["id"], 1);
-          // The server speaks one revision, which has no batch: an older ask gets the answer it can keep.
-          assert.strictEqual(hello.body["result"].protocolVersion, "2025-06-18");
+          assert.strictEqual(hello.body["result"].protocolVersion, "2025-11-25");
           assert.strictEqual(hello.body["result"].serverInfo.name, "pressbed");
           assert.deepStrictEqual(hello.body["result"].capabilities, {
             tools: { listChanged: false },
+            prompts: { listChanged: false },
           });
 
           // An unknown version gets the newest one this server speaks.
           const newer = yield* rpc(server, undefined, "initialize", {
             protocolVersion: "2099-01-01",
           });
-          assert.strictEqual(newer.body["result"].protocolVersion, "2025-06-18");
+          assert.strictEqual(newer.body["result"].protocolVersion, "2025-11-25");
 
+          for (const protocolVersion of ["2025-06-18", "2025-11-25"]) {
+            const negotiated = yield* rpc(server, undefined, "initialize", { protocolVersion });
+            assert.strictEqual(negotiated.body["result"].protocolVersion, protocolVersion);
+            assert.strictEqual(negotiated.headers["mcp-protocol-version"], protocolVersion);
+          }
           const ping = yield* rpc(server, undefined, "ping", undefined, "p-1");
           assert.strictEqual(ping.body["id"], "p-1");
           assert.deepStrictEqual(ping.body["result"], {});
@@ -228,7 +404,7 @@ describe("MCP over HTTP", () => {
           assert.deepStrictEqual(names(owner), RW_TOOLS);
 
           const tools = (owner.body["result"].tools as ReadonlyArray<any>).filter((tool) =>
-            String(tool.name).startsWith("pressbed_"),
+            RW_TOOLS.includes(tool.name),
           );
           for (const tool of tools) {
             assert.isString(tool.description);
@@ -423,7 +599,7 @@ describe("MCP over HTTP", () => {
           assert.match(String(got["downloadUrl"]), new RegExp(`/f/${ref}/archive$`));
           assert.include(
             refused(yield* call(server, rw, "pressbed_read_text", { ref })),
-            "pressbed_get",
+            "get_draft",
           );
 
           const again = ok(yield* call(server, rw, "pressbed_reindex", { ref }));

@@ -452,30 +452,37 @@ export const commitVersion = Effect.fn("artifact.commit")(function* commitVersio
   return { version: viewVersion(version, true) };
 });
 
-export const checkpoint = Effect.fn("artifact.checkpoint")(function* checkpoint(input: {
-  readonly ref: string;
-  readonly msg?: string | undefined;
-}) {
+/** Prepare the same immutable snapshot for an explicit checkpoint or a prompt edit. */
+export const checkpointFiles = Effect.fn("artifact.checkpointFiles")(function* (
+  artifact: Artifact | undefined,
+  replacement?: { readonly path: string; readonly body: string; readonly rev: number },
+) {
   const host = yield* ArtifactHost;
-  const access = yield* requireRole(input.ref, "edit");
-  const { artifact } = access;
-  const head = artifact.head;
-  const headVersion = head > 0 ? yield* host.files.version(artifact.id, head) : undefined;
+  const head = artifact?.head ?? 0;
+  const headVersion =
+    artifact !== undefined && head > 0 ? yield* host.files.version(artifact.id, head) : undefined;
   if (head > 0 && headVersion === undefined) {
     return yield* new ArtifactFault({ message: "The head version is missing." });
   }
-  const rows = yield* host.sql.all<{
-    readonly path: string;
-    readonly rev: number;
-    readonly body: string;
-  }>(
-    `SELECT path, rev, body FROM artifact_docs
+  const rows =
+    artifact === undefined
+      ? []
+      : yield* host.sql.all<{
+          readonly path: string;
+          readonly rev: number;
+          readonly body: string;
+        }>(
+          `SELECT path, rev, body FROM artifact_docs
      WHERE draft_id = ? AND ${SHARED_PATH_SQL}
      ORDER BY path`,
-    [artifact.id],
-  );
+          [artifact.id],
+        );
 
-  const chunks = chunkDocs(rows);
+  const next =
+    replacement === undefined
+      ? rows
+      : [...rows.filter((row) => row.path !== replacement.path), replacement];
+  const chunks = chunkDocs(next);
 
   const files: Record<string, FileMeta> = Object.fromEntries(
     Object.entries(headVersion?.files ?? {}).filter(([path]) => !path.startsWith(SNAPSHOT_PREFIX)),
@@ -487,15 +494,29 @@ export const checkpoint = Effect.fn("artifact.checkpoint")(function* checkpoint(
     blobs.push({ sha256, bytes: encoded });
     files[`${SNAPSHOT_PREFIX}docs-${index}.json`] = { sha256, size: encoded.byteLength };
   }
-  const version = yield* host.files.commit({
-    id: artifact.id,
-    expectedHead: head,
+  return {
     files,
     blobs,
+    caps: headVersion?.caps ?? [],
+    expectedHead: head,
+    base: head,
+    count: next.length,
+  };
+});
+
+export const checkpoint = Effect.fn("artifact.checkpoint")(function* checkpoint(input: {
+  readonly ref: string;
+  readonly msg?: string | undefined;
+}) {
+  const host = yield* ArtifactHost;
+  const access = yield* requireRole(input.ref, "edit");
+  const { artifact } = access;
+  const snapshot = yield* checkpointFiles(artifact);
+  const version = yield* host.files.commit({
+    ...snapshot,
+    id: artifact.id,
     msg: input.msg ?? "Checkpoint",
     by: host.caller.principal,
-    base: head,
-    caps: headVersion?.caps ?? [],
   });
   const nowMs = yield* Clock.currentTimeMillis;
   yield* host.sql.run(
@@ -510,9 +531,13 @@ export const checkpoint = Effect.fn("artifact.checkpoint")(function* checkpoint(
       kind: "checkpoint",
       path: null,
       actor: host.caller.principal,
-      payload: `{"docs":${rows.length},"version":${version.n}}`,
+      payload: `{"docs":${snapshot.count},"version":${version.n}}`,
     },
     nowMs,
   );
-  return { version: viewVersion(version, true), docs: rows.length, chunks: chunks.length };
+  return {
+    version: viewVersion(version, true),
+    docs: snapshot.count,
+    chunks: snapshot.blobs.length,
+  };
 });

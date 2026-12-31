@@ -3,9 +3,15 @@
  * hands in these ports as one `ArtifactHost` service, built for one caller per request.
  */
 import { Context } from "effect";
-import type { Effect } from "effect";
+import type { Effect, Stream } from "effect";
 
-import type { ArtifactConflict, ArtifactFault, ArtifactLimit } from "./errors.ts";
+import type { PromptDocument } from "./prompt-schema.ts";
+import type {
+  ArtifactConflict,
+  ArtifactFault,
+  ArtifactForbidden,
+  ArtifactLimit,
+} from "./errors.ts";
 
 export type Param = string | number | bigint | null | Uint8Array;
 
@@ -30,7 +36,7 @@ export interface Artifact {
   readonly id: string;
   readonly slug: string | null;
   readonly title: string;
-  /** `page | design | slides | doc | sheet | whiteboard | type`. */
+  /** `page | design | slides | doc | sheet | whiteboard | prompt | type`. */
   readonly type: string;
   /** `<type ref>@<n>`; `@0` follows the type's head. */
   readonly typeLayer: string | null;
@@ -113,7 +119,16 @@ export interface Files {
   ) => Effect.Effect<VersionInfo, ArtifactFault | ArtifactConflict | ArtifactLimit>;
 }
 
+/** Prepared before taking the write lock. Both the head and document sequence must still match. */
+export interface PromptChange {
+  readonly value: typeof PromptDocument.Type;
+  readonly tags?: readonly string[] | undefined;
+  readonly sequence: number;
+  readonly snapshot: Omit<CommitInput, "id" | "by" | "msg">;
+}
+
 export interface NewArtifact {
+  readonly prompt?: PromptChange;
   readonly owner: string;
   readonly title: string;
   readonly type: string;
@@ -123,17 +138,23 @@ export interface NewArtifact {
 }
 
 export interface ArtifactPatch {
+  readonly prompt?: PromptChange;
   readonly title?: string | undefined;
   readonly folder?: string | null | undefined;
   readonly visibility?: string | undefined;
 }
 
 export interface Registry {
-  readonly create: (input: NewArtifact) => Effect.Effect<Artifact, ArtifactFault | ArtifactLimit>;
+  readonly create: (
+    input: NewArtifact,
+  ) => Effect.Effect<Artifact, ArtifactFault | ArtifactLimit | ArtifactConflict>;
   readonly update: (
     id: string,
     patch: ArtifactPatch,
-  ) => Effect.Effect<Artifact, ArtifactFault | ArtifactLimit>;
+  ) => Effect.Effect<
+    Artifact,
+    ArtifactFault | ArtifactLimit | ArtifactConflict | ArtifactForbidden
+  >;
   /** Remove the artifact row, its versions and its blobs' references. */
   readonly remove: (id: string) => Effect.Effect<void, ArtifactFault>;
   /** An artifact by id or slug, with no access check. For type layers. */
@@ -149,6 +170,8 @@ export interface HostService {
   readonly access: (ref: string) => Effect.Effect<Access | undefined, ArtifactFault>;
   /** The artifacts the caller may view. */
   readonly visible: Effect.Effect<ReadonlyArray<Access>, ArtifactFault>;
+  /** Visible prompts in ascending draft ID order, strictly after the supplied cursor. */
+  readonly visiblePrompts: (after: string, match?: string) => Stream.Stream<Access, ArtifactFault>;
   /** A server secret derived for one purpose, as hex. It never leaves the server. */
   readonly kdf: (purpose: string) => string;
 }

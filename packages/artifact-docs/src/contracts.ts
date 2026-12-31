@@ -20,6 +20,7 @@ export const ARTIFACT_TYPES = [
   "doc",
   "sheet",
   "whiteboard",
+  "prompt",
   "type",
 ] as const;
 
@@ -76,7 +77,12 @@ const DocView = Schema.Struct({
 });
 
 const FileBody = Schema.NullOr(
-  Schema.Union([Schema.String, Schema.Struct({ base64: Schema.String })]),
+  Schema.Union([
+    Schema.String,
+    Schema.Struct({
+      base64: Schema.String.annotate({ description: "Base64-encoded file bytes." }),
+    }),
+  ]),
 );
 
 export const invoke = (action: string) => ({ action, policyClass: "invoke" }) as const;
@@ -89,6 +95,7 @@ const ifMatch = Schema.optionalKey(
 );
 
 export const artifactCreate = defineContract("artifact_create", {
+  mcpName: "create_artifact",
   description:
     "Create an empty artifact. `layer` names a type artifact (`design`, `design@2`) whose files sit under this artifact's own.",
   annotations: { title: "Create artifact" },
@@ -96,16 +103,27 @@ export const artifactCreate = defineContract("artifact_create", {
   failure: Failure,
   http: { method: "POST", path: "/a" },
   input: Schema.Struct({
-    title: Schema.optionalKey(Schema.String),
-    type: Schema.optionalKey(Schema.Literals(ARTIFACT_TYPES)),
-    layer: Schema.optionalKey(Schema.String),
-    folder: Schema.optionalKey(Schema.String),
-    visibility: Schema.optionalKey(Schema.Literals(["private", "workspace", "authenticated"])),
+    title: Schema.optionalKey(Schema.String).annotate({
+      description: "Title to display for this artifact.",
+    }),
+    type: Schema.optionalKey(Schema.Literals(ARTIFACT_TYPES)).annotate({
+      description: "Artifact type. Defaults to page.",
+    }),
+    layer: Schema.optionalKey(Schema.String).annotate({
+      description: "Base type artifact ID or slug with an optional @version.",
+    }),
+    folder: Schema.optionalKey(Schema.String).annotate({
+      description: "Folder name for this artifact.",
+    }),
+    visibility: Schema.optionalKey(
+      Schema.Literals(["private", "workspace", "authenticated"]),
+    ).annotate({ description: "Who can read this artifact without an explicit grant." }),
   }),
   output: Schema.Struct({ artifact: ArtifactView, instructions: Schema.NullOr(Schema.String) }),
 });
 
 export const artifactList = defineContract("artifact_list", {
+  mcpName: "list_artifacts",
   description:
     "List the artifacts you can view, newest first. `q` keeps those whose title, folder, type or slug holds it.",
   annotations: { readOnly: true, idempotent: true, title: "List artifacts" },
@@ -113,14 +131,20 @@ export const artifactList = defineContract("artifact_list", {
   failure: Failure,
   http: { method: "GET", path: "/a" },
   input: Schema.Struct({
-    folder: Schema.optionalKey(Schema.String),
-    q: Schema.optionalKey(Schema.String),
+    folder: Schema.optionalKey(Schema.String).annotate({
+      description: "Folder name for this artifact.",
+    }),
+    q: Schema.optionalKey(Schema.String).annotate({
+      description: "Text to find in the artifact metadata.",
+    }),
   }),
   output: Schema.Struct({ artifacts: Schema.Array(ArtifactView) }),
 });
 
 export const artifactGet = defineContract("artifact_get", {
-  description: "Read one artifact's record and your role on it.",
+  mcpName: "get_artifact",
+  description:
+    "Read one artifact by ID or slug. Returns its current title, version, visibility and your role.",
   annotations: { readOnly: true, idempotent: true, title: "Get artifact" },
   authorization: invoke("artifact.read"),
   failure: Failure,
@@ -130,22 +154,32 @@ export const artifactGet = defineContract("artifact_get", {
 });
 
 export const artifactUpdate = defineContract("artifact_update", {
-  description: "Change an artifact's title (editor), or its folder or visibility (owner).",
+  mcpName: "update_artifact",
+  description:
+    "Change the title of an artifact as an editor. Only its owner can change the folder or visibility.",
   annotations: { idempotent: true, title: "Update artifact" },
   authorization: invoke("artifact.update"),
   failure: Failure,
   http: { method: "PATCH", path: "/a/:ref" },
   input: Schema.Struct({
     ref,
-    title: Schema.optionalKey(Schema.String),
-    folder: Schema.optionalKey(Schema.NullOr(Schema.String)),
-    visibility: Schema.optionalKey(Schema.Literals(["private", "workspace", "authenticated"])),
+    title: Schema.optionalKey(Schema.String).annotate({
+      description: "Title to display for this artifact.",
+    }),
+    folder: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
+      description: "New folder name, or null to clear it.",
+    }),
+    visibility: Schema.optionalKey(
+      Schema.Literals(["private", "workspace", "authenticated"]),
+    ).annotate({ description: "Who can read this artifact without an explicit grant." }),
   }),
   output: Schema.Struct({ artifact: ArtifactView }),
 });
 
 export const artifactDelete = defineContract("artifact_delete", {
-  description: "Delete an artifact with its versions and documents. Owner only.",
+  mcpName: "delete_artifact",
+  description:
+    "Delete an artifact and all its versions and documents permanently. Only its owner can do this.",
   annotations: { destructive: true, idempotent: true, title: "Delete artifact" },
   authorization: invoke("artifact.delete"),
   failure: Failure,
@@ -155,7 +189,9 @@ export const artifactDelete = defineContract("artifact_delete", {
 });
 
 export const artifactVersions = defineContract("artifact_versions", {
-  description: "List an artifact's versions, newest last.",
+  mcpName: "list_versions",
+  description:
+    "List the immutable versions of an artifact, oldest first. Returns the head number and file metadata.",
   annotations: { readOnly: true, idempotent: true, title: "List versions" },
   authorization: invoke("artifact.versions"),
   failure: Failure,
@@ -165,6 +201,7 @@ export const artifactVersions = defineContract("artifact_versions", {
 });
 
 export const artifactCommit = defineContract("artifact_commit", {
+  mcpName: "commit_version",
   description:
     "Commit files as a new version. `base` is the head you planned from: a newer head fails with a conflict. " +
     "`files` maps a path to text, `{base64}` or null (delete). `from` restores version N; `restoreDocs` also restores its checkpointed documents. " +
@@ -175,28 +212,55 @@ export const artifactCommit = defineContract("artifact_commit", {
   http: { method: "POST", path: "/a/:ref/v" },
   input: Schema.Struct({
     ref,
-    base: Schema.optionalKey(Schema.Int),
-    force: Schema.optionalKey(Schema.Boolean),
-    keep: Schema.optionalKey(Schema.Boolean),
-    caps: Schema.optionalKey(Schema.Array(Schema.String)),
-    msg: Schema.optionalKey(Schema.String),
-    from: Schema.optionalKey(Schema.Int),
-    restoreDocs: Schema.optionalKey(Schema.Boolean),
-    copy: Schema.optionalKey(Schema.Array(Schema.String)),
-    rm: Schema.optionalKey(Schema.Array(Schema.String)),
-    files: Schema.optionalKey(Schema.Record(Schema.String, FileBody)),
+    base: Schema.optionalKey(Schema.Int).annotate({
+      description: "Expected head version when committing changes.",
+    }),
+    force: Schema.optionalKey(Schema.Boolean).annotate({
+      description: "Permit a commit despite a newer head.",
+    }),
+    keep: Schema.optionalKey(Schema.Boolean).annotate({
+      description: "Keep existing files when applying changes.",
+    }),
+    caps: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+      description: "Capabilities to declare for the new version.",
+    }),
+    msg: Schema.optionalKey(Schema.String).annotate({
+      description: "Message to store with the version.",
+    }),
+    from: Schema.optionalKey(Schema.Int).annotate({
+      description: "Earlier version number to restore.",
+    }),
+    restoreDocs: Schema.optionalKey(Schema.Boolean).annotate({
+      description: "Restore shared documents from the selected checkpoint.",
+    }),
+    copy: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+      description: "Files to copy as dest=ID[@N]:path.",
+    }),
+    rm: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+      description: "File paths to remove.",
+    }),
+    files: Schema.optionalKey(Schema.Record(Schema.String, FileBody)).annotate({
+      description: "Map of paths to UTF-8 text, base64 objects, or null to delete.",
+    }),
   }),
   output: Schema.Struct({ version: VersionView }),
 });
 
 export const artifactReadFile = defineContract("artifact_read_file", {
+  mcpName: "read_file",
   description:
     "Read one file of an artifact at a version (default the head). A missing or too-new version reads the head.",
   annotations: { readOnly: true, idempotent: true, title: "Read file" },
   authorization: invoke("artifact.file"),
   failure: Failure,
   http: { method: "GET", path: "/a/:ref/f/:path" },
-  input: Schema.Struct({ ref, path: Schema.String, version: Schema.optionalKey(Schema.Int) }),
+  input: Schema.Struct({
+    ref,
+    path: Schema.String.annotate({ description: "File path within the artifact." }),
+    version: Schema.optionalKey(Schema.Int).annotate({
+      description: "Version number to read. Defaults to the head.",
+    }),
+  }),
   output: Schema.Struct({
     path: Schema.String,
     version: Schema.Int,
@@ -208,25 +272,36 @@ export const artifactReadFile = defineContract("artifact_read_file", {
 });
 
 export const artifactDocGet = defineContract("artifact_doc_get", {
-  description: "Read one document of an artifact.",
+  mcpName: "get_document",
+  description:
+    "Read one JSON document by artifact ID and path. Use the returned revision for conditional edits.",
   annotations: { readOnly: true, idempotent: true, title: "Get document" },
   authorization: invoke("artifact.doc.read"),
   failure: Failure,
   http: { method: "GET", path: "/a/:ref/d/:path" },
-  input: Schema.Struct({ ref, path: Schema.String }),
+  input: Schema.Struct({
+    ref,
+    path: Schema.String.annotate({ description: "Path within the artifact." }),
+  }),
   output: Schema.Struct({ doc: DocView }),
 });
 
 export const artifactDocList = defineContract("artifact_doc_list", {
-  description: "List the documents you may read, optionally under a path prefix.",
+  mcpName: "list_documents",
+  description:
+    "List the documents you can read on an artifact. Use a path prefix to limit the results.",
   annotations: { readOnly: true, idempotent: true, title: "List documents" },
   authorization: invoke("artifact.doc.list"),
   failure: Failure,
   http: { method: "GET", path: "/a/:ref/d" },
   input: Schema.Struct({
     ref,
-    prefix: Schema.optionalKey(Schema.String),
-    limit: Schema.optionalKey(Schema.Int),
+    prefix: Schema.optionalKey(Schema.String).annotate({
+      description: "Only list document paths with this prefix.",
+    }),
+    limit: Schema.optionalKey(Schema.Int).annotate({
+      description: "Maximum entries to return in this page.",
+    }),
   }),
   output: Schema.Struct({
     seq: Schema.Int,
@@ -237,44 +312,73 @@ export const artifactDocList = defineContract("artifact_doc_list", {
 });
 
 export const artifactDocPut = defineContract("artifact_doc_put", {
-  description: "Create or replace one JSON document. `ifMatch` is the revision you read.",
+  mcpName: "upsert_document",
+  description:
+    "Create or replace a JSON document at a path. Send ifMatch to require a specific revision.",
   annotations: { idempotent: true, title: "Put document" },
   authorization: invoke("artifact.doc.write"),
   failure: Failure,
   http: { method: "PUT", path: "/a/:ref/d/:path" },
-  input: Schema.Struct({ ref, path: Schema.String, data: Schema.Unknown, ifMatch }),
+  input: Schema.Struct({
+    ref,
+    path: Schema.String.annotate({ description: "Path within the artifact." }),
+    data: Schema.Unknown.annotateKey({
+      description: "JSON value to store, or object fields to merge for a patch.",
+    }),
+    ifMatch,
+  }),
   output: Schema.Struct({ doc: DocMeta }),
 });
 
 export const artifactDocPatch = defineContract("artifact_doc_patch", {
+  mcpName: "patch_document",
   description:
     "Merge top-level keys into a JSON object document. A missing document is created from `data`.",
   annotations: { title: "Patch document" },
   authorization: invoke("artifact.doc.write"),
   failure: Failure,
   http: { method: "PATCH", path: "/a/:ref/d/:path" },
-  input: Schema.Struct({ ref, path: Schema.String, data: Schema.Unknown, ifMatch }),
+  input: Schema.Struct({
+    ref,
+    path: Schema.String.annotate({ description: "Path within the artifact." }),
+    data: Schema.Unknown.annotateKey({
+      description: "JSON value to store, or object fields to merge for a patch.",
+    }),
+    ifMatch,
+  }),
   output: Schema.Struct({ doc: DocMeta }),
 });
 
 export const artifactDocDelete = defineContract("artifact_doc_delete", {
-  description: "Delete one document.",
+  mcpName: "delete_document",
+  description:
+    "Delete a document from an artifact by path. Send ifMatch to protect a newer revision.",
   annotations: { destructive: true, idempotent: true, title: "Delete document" },
   authorization: invoke("artifact.doc.write"),
   failure: Failure,
   http: { method: "DELETE", path: "/a/:ref/d/:path" },
-  input: Schema.Struct({ ref, path: Schema.String, ifMatch }),
+  input: Schema.Struct({
+    ref,
+    path: Schema.String.annotate({ description: "Path within the artifact." }),
+    ifMatch,
+  }),
   output: Schema.Struct({ deleted: Schema.Boolean }),
 });
 
 export const artifactCheckpoint = defineContract("artifact_checkpoint", {
+  mcpName: "create_checkpoint",
   description:
     "Snapshot the shared documents (not comments, chats or per-user documents) into a new immutable version.",
   annotations: { title: "Checkpoint documents" },
   authorization: invoke("artifact.checkpoint"),
   failure: Failure,
   http: { method: "POST", path: "/a/:ref/checkpoint" },
-  input: Schema.Struct({ ref, msg: Schema.optionalKey(Schema.String) }),
+  input: Schema.Struct({
+    ref,
+    msg: Schema.optionalKey(Schema.String).annotate({
+      description: "Message to store with the version.",
+    }),
+  }),
   output: Schema.Struct({ version: VersionView, docs: Schema.Int, chunks: Schema.Int }),
 });
 

@@ -9,7 +9,6 @@ import { Effect, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
-import { TURN_ALLOWED_TOOLS } from "../src/cartridges.ts";
 import type { ServerConfig } from "../src/http/config.ts";
 import type { Ctx, Reply, Shared } from "../src/http/context.ts";
 import { makeWriteFence } from "../src/http/context.ts";
@@ -179,7 +178,159 @@ const toolNames = (reply: Rpc): ReadonlyArray<string> =>
     .sort();
 
 describe("/mcp cartridge tools", () => {
-  it.effect("lists the cartridge tools by scope and keeps the 11 pressbed tools", () =>
+  it.effect("hides prompt templates and private tag matches outside their grants", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const owner = yield* rig.principal("rw");
+            const other: Principal = {
+              ...owner,
+              identity: {
+                ...owner.identity,
+                accountId: "guest",
+              },
+            };
+            yield* rig.shared.store.ensureAccount("guest", "Guest");
+            yield* rig.shared.store.upsertPrincipal({
+              issuer: "https://id.example.com",
+              subject: "guest",
+              accountId: "guest",
+              email: "guest@example.test",
+              emailVerified: true,
+              displayName: "Guest",
+              groups: [],
+              instanceRole: null,
+              workspaces: {},
+            });
+            const saved = yield* rig.call(owner, "upsert_prompt", {
+              title: "Recipe",
+              tags: ["confidential"],
+              body: "Bake bread",
+              whenToUse: "Morning",
+            });
+            const draftId = saved.body.result.structuredContent.draftId;
+            const lookup = () => rig.rpc(other, "prompts/get", { name: draftId });
+            assert.deepStrictEqual((yield* rig.rpc(other, "prompts/list")).body.result.prompts, []);
+            assert.deepStrictEqual(
+              (yield* lookup()).body.error,
+              (yield* rig.rpc(other, "prompts/get", { name: "missing" })).body.error,
+            );
+            assert.isTrue(failed(yield* rig.call(other, "get_prompt", { draftId })));
+            yield* rig.shared.store.addGrant(
+              draftId,
+              "email",
+              "guest@example.test",
+              "viewer",
+              "local",
+            );
+            assert.strictEqual(
+              (yield* lookup()).body.result.messages[0].content.text,
+              "Bake bread",
+            );
+            const list = (query: string) =>
+              Effect.map(
+                rig.call(other, "list_prompts", { query }),
+                (r) => r.body.result.structuredContent.prompts,
+              );
+            assert.deepStrictEqual(yield* list("confidential"), []);
+            assert.deepStrictEqual((yield* list("bread"))[0].tags, []);
+            assert.strictEqual(
+              (yield* rig.call(other, "patch_prompt", { draftId, body: "Overwrite" })).status,
+              403,
+            );
+            assert.strictEqual(
+              (yield* rig.call(other, "upsert_prompt", {
+                draftId,
+                body: "Overwrite",
+                whenToUse: "Now",
+              })).status,
+              403,
+            );
+            for (const method of ["upsert_document", "patch_document", "delete_document"]) {
+              const args = { ref: draftId, path: "prompt", data: {} };
+              assert.strictEqual((yield* rig.call(owner, method, args)).status, 403, method);
+            }
+            assert.strictEqual(
+              (yield* lookup()).body.result.messages[0].content.text,
+              "Bake bread",
+            );
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect(
+    "pages both prompt lists past 5,001 older artifacts and skips inaccessible prompts",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(FIXED_NOW);
+          const dir = yield* tempDir;
+          yield* withRig(dir, false, (rig) =>
+            Effect.gen(function* () {
+              const owner = yield* rig.principal("rw");
+              const reader: Principal = {
+                ...owner,
+                identity: { ...owner.identity, accountId: "reader" },
+              };
+              // Fill the general artifact list before any prompt exists.
+              yield* rig.shared.store.db.run(
+                `WITH RECURSIVE pages(n) AS (
+                   VALUES (1) UNION ALL SELECT n + 1 FROM pages WHERE n < 5001
+                 )
+                 INSERT INTO drafts (draft_id, account_id, kind, artifact_type, doc)
+                 SELECT 'page' || n, 'other', 'site', 'page',
+                        json_object('draftId', 'page' || n, 'accountId', 'other', 'visibility', 'private')
+                 FROM pages`,
+              );
+              const ids: string[] = [];
+              for (let i = 0; i < 102; i++) {
+                const visible = i % 2 !== 0;
+                const saved = yield* rig.call(owner, "upsert_prompt", {
+                  title: String(i),
+                  body: "Check",
+                  whenToUse: "Review",
+                  visibility: visible ? "authenticated" : "private",
+                });
+                if (visible) ids.push(saved.body.result.structuredContent.draftId);
+              }
+              ids.sort();
+              for (const method of ["prompts/list", "list_prompts"]) {
+                const list = (cursor?: string) =>
+                  method === "prompts/list"
+                    ? Effect.map(rig.rpc(reader, method, { cursor }), (r) => r.body.result)
+                    : Effect.map(
+                        rig.call(reader, method, { cursor, query: "Check" }),
+                        (r) => r.body.result.structuredContent,
+                      );
+                const field = method === "prompts/list" ? "name" : "draftId";
+                const first = yield* list();
+                assert.deepStrictEqual(
+                  first.prompts.map((p: Record<string, string>) => p[field]),
+                  ids.slice(0, 50),
+                  method,
+                );
+                assert.strictEqual(first.nextCursor, ids[49], method);
+                const last = yield* list(first.nextCursor);
+                assert.deepStrictEqual(
+                  last.prompts.map((p: Record<string, string>) => p[field]),
+                  ids.slice(50),
+                  method,
+                );
+                assert.isUndefined(last.nextCursor, method);
+              }
+            }),
+          );
+        }),
+      ),
+    15000,
+  );
+
+  it.effect("lists the cartridge tools by scope and hides aliases", () =>
     Effect.scoped(
       Effect.gen(function* () {
         yield* TestClock.setTime(FIXED_NOW);
@@ -189,14 +340,14 @@ describe("/mcp cartridge tools", () => {
             const rw = yield* rig.principal("rw");
             const ro = yield* rig.principal("ro");
             const all = toolNames(yield* rig.rpc(rw, "tools/list"));
-            assert.strictEqual(all.filter((name) => name.startsWith("pressbed_")).length, 11);
-            assert.isTrue(all.includes("artifact_create"));
+            assert.strictEqual(all.filter((name) => name.startsWith("pressbed_")).length, 0);
+            assert.isTrue(all.includes("create_artifact"));
             assert.isAtMost(all.length, 40);
             const readOnly = toolNames(yield* rig.rpc(ro, "tools/list"));
-            assert.isFalse(readOnly.includes("artifact_create"));
-            assert.isFalse(readOnly.includes("pressbed_trash"));
-            assert.isTrue(readOnly.includes("artifact_get"));
-            assert.isTrue(readOnly.includes("artifact_doc_list"));
+            assert.isFalse(readOnly.includes("create_artifact"));
+            assert.isFalse(readOnly.includes("move_draft_to_trash"));
+            assert.isTrue(readOnly.includes("get_artifact"));
+            assert.isTrue(readOnly.includes("list_documents"));
           }),
         );
       }),
@@ -258,8 +409,28 @@ describe("/mcp turn scope", () => {
           Effect.gen(function* () {
             const turn = yield* rig.principal("turn", "draft-x");
             const names = toolNames(yield* rig.rpc(turn, "tools/list"));
-            assert.deepStrictEqual(names, [...TURN_ALLOWED_TOOLS].sort());
-            for (const banned of ["artifact_list", "artifact_create", "artifact_delete"]) {
+            assert.deepStrictEqual(
+              names,
+              [
+                "get_artifact",
+                "list_versions",
+                "read_file",
+                "commit_version",
+                "get_document",
+                "list_documents",
+                "upsert_document",
+                "patch_document",
+                "list_comments",
+                "reply_comment",
+                "set_comment_resolved",
+                "get_chat",
+                "reply_chat",
+              ].sort(),
+            );
+            for (const method of ["prompts/list", "prompts/get"]) {
+              assert.strictEqual((yield* rig.rpc(turn, method, { name: "draft-x" })).status, 403);
+            }
+            for (const banned of ["list_artifacts", "create_artifact", "delete_artifact"]) {
               assert.isFalse(names.includes(banned), banned);
             }
             assert.isFalse(names.some((name) => name.startsWith("pressbed_")));
@@ -278,6 +449,12 @@ describe("/mcp turn scope", () => {
           Effect.gen(function* () {
             const turn = yield* rig.principal("turn", "draft-x");
             for (const name of [
+              "list_prompts",
+              "get_prompt",
+              "upsert_prompt",
+              "patch_prompt",
+              "create_artifact",
+              "list_drafts",
               "pressbed_list",
               "pressbed_trash",
               "artifact_list",
@@ -305,7 +482,7 @@ describe("/mcp turn scope", () => {
             const mine = created(yield* rig.call(rw, "artifact_create", { title: "Mine" }));
             const other = created(yield* rig.call(rw, "artifact_create", { title: "Other" }));
             const turn = yield* rig.principal("turn", mine);
-            const own = yield* rig.call(turn, "artifact_get", { ref: mine });
+            const own = yield* rig.call(turn, "get_artifact", { ref: mine });
             assert.strictEqual(own.status, 200);
             assert.isFalse(own.body.result.isError);
             const wrote = yield* rig.call(turn, "artifact_doc_put", {

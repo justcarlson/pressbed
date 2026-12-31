@@ -26,6 +26,9 @@ export type {
   NewBlob,
   Param,
   Registry,
+  PromptChange,
   Sql,
   VersionInfo,
 } from "./ports.ts";
+export { reindexPrompt } from "./prompt-index.ts";
+export { storePrompt, nativePrompts } from "./prompts.ts";

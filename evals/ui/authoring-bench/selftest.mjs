@@ -17,7 +17,13 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { prepareBlindPackets, seededShuffle, unblindScores } from "./blind.mjs";
-import { aggregateArmMetrics, formatSummaryMarkdown, mean, percentile } from "./score.mjs";
+import {
+  aggregateArmMetrics,
+  cliViewportSpec,
+  formatSummaryMarkdown,
+  mean,
+  percentile,
+} from "./score.mjs";
 
 const BENCH_DIR = import.meta.dirname;
 const REPO_ROOT = resolve(BENCH_DIR, "../../..");
@@ -537,6 +543,64 @@ const testScoreCliEndToEnd = () => {
     const visArm = visSummary.arms.find((a) => a.arm === "pass");
     assert.equal(visArm.evaluated_views, 2);
     assert.equal(visArm.briefs.find((b) => b.id === "b1-adr-decision").visual.viewCount, 2);
+
+    // S7: cliViewportSpec rejects custom viewports whose mobile/touch flags or cardinality disagree with CLI resolver.
+    assert.equal(
+      cliViewportSpec([{ id: "mobile", width: 390, height: 844, hasTouch: true, isMobile: true }]),
+      "mobile",
+    );
+    assert.equal(
+      cliViewportSpec([
+        { id: "w700-mobile", width: 700, height: 800, hasTouch: true, isMobile: true },
+      ]),
+      null,
+    );
+    assert.equal(
+      cliViewportSpec([
+        { id: "w900-touch", width: 900, height: 800, hasTouch: true, isMobile: false },
+      ]),
+      null,
+    );
+    assert.equal(
+      cliViewportSpec([
+        { id: "mobile", width: 390, height: 844, hasTouch: true, isMobile: true },
+        { id: "mobile", width: 390, height: 844, hasTouch: true, isMobile: true },
+      ]),
+      null,
+    );
+
+    // S8: fallback visual scoring with a blocked screenshot directory exits cleanly without leaking HTTP server.
+    const touchVpPath = join(work, "custom-touch-viewports.json");
+    writeFileSync(
+      touchVpPath,
+      JSON.stringify([
+        { id: "w900-touch", width: 900, height: 800, hasTouch: true, isMobile: false },
+      ]),
+    );
+    const blockedOut = join(work, "blocked-out-file");
+    writeFileSync(blockedOut, "not a dir");
+    const blockedRes = spawnSync(
+      process.execPath,
+      [
+        join(BENCH_DIR, "score.mjs"),
+        "--arm",
+        `pass=${passArm}`,
+        "--bin",
+        CLI_BIN,
+        "--viewports",
+        touchVpPath,
+        "--out-dir",
+        blockedOut,
+        "--save-screenshots",
+      ],
+      { encoding: "utf8", timeout: 10_000 },
+    );
+    assert.equal(
+      blockedRes.signal,
+      null,
+      `score.mjs hung on blocked screenshot dir: ${blockedRes.stderr}`,
+    );
+    assert.notEqual(blockedRes.status, 0);
 
     process.stdout.write("PASS: score.mjs CLI end-to-end verify + summary.json/summary.md\n");
   } finally {

@@ -642,6 +642,7 @@ const TOOLS: ReadonlyArray<Tool> = [
       description: Schema.optionalKey(Schema.String),
       draftId: Schema.optionalKey(Schema.String),
       tags: Schema.optionalKey(Tags),
+      target: Schema.optionalKey(Schema.Literal("standalone")),
       strict: Schema.optionalKey(Schema.Boolean),
       allowCustomJs: Schema.optionalKey(Schema.Boolean),
       allowExternalAssets: Schema.optionalKey(Schema.Boolean),

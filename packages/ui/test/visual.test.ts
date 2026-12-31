@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -305,30 +306,41 @@ describe("visual unavailable handling", () => {
     }),
   );
 
-  it.effect("rejects an invalid --out-dir file path before starting the local HTTP server", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "pb-visual-outdir-" });
-        const blockingFile = join(dir, "existing-file.html");
-        writeFileSync(blockingFile, "<!doctype html><html><body>file</body></html>");
-        const res = yield* runCli(
-          [
-            "visual",
-            "-",
-            "--json",
-            "--viewports",
-            "desktop",
-            "--themes",
-            "light",
-            "--out-dir",
-            blockingFile,
-          ],
-          "<!doctype html><html><body>ok</body></html>",
-        );
-        assert.strictEqual(res.code, 2);
-        assert.include(res.stderr, "EEXIST");
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+  it.effect(
+    "terminates cleanly with exit 2 when --out-dir is blocked by a file (no leaked HTTP server)",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const dir = yield* fs.makeTempDirectoryScoped({ prefix: "pb-visual-outdir-" });
+          const blockingFile = join(dir, "existing-file.html");
+          writeFileSync(blockingFile, "<!doctype html><html><body>file</body></html>");
+          const binPath = resolve(import.meta.dirname, "../src/bin.ts");
+          const res = spawnSync(
+            process.execPath,
+            [
+              binPath,
+              "visual",
+              "-",
+              "--json",
+              "--viewports",
+              "desktop",
+              "--themes",
+              "light",
+              "--out-dir",
+              blockingFile,
+            ],
+            {
+              input: "<!doctype html><html><body>ok</body></html>",
+              encoding: "utf8",
+              timeout: 10_000,
+            },
+          );
+          assert.isNull(res.signal, `subprocess hung/killed: ${res.stderr}`);
+          assert.strictEqual(res.status, 2, res.stderr);
+          assert.include(res.stderr, "EEXIST");
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+    15_000,
   );
 });

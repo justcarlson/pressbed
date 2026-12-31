@@ -24,7 +24,10 @@ import { pathToFileURL } from "node:url";
 import { decodePng } from "../../../packages/evals-ui/src/verify-engine/png.ts";
 import { probePageInBrowser } from "../../../packages/evals-ui/src/verify-engine/probe.ts";
 import { scoreObservations } from "../../../packages/evals-ui/src/verify-engine/score.ts";
-import { DEFAULT_VISUAL_VIEWPORTS } from "../../../packages/ui/src/visual/viewports.ts";
+import {
+  DEFAULT_VISUAL_VIEWPORTS,
+  resolveVisualViewports,
+} from "../../../packages/ui/src/visual/viewports.ts";
 
 const CHROMIUM_NAMES = ["chromium", "chromium-browser", "google-chrome"];
 
@@ -228,7 +231,7 @@ export const supportsCliVisual = (binPath) => {
 
 const BUILTIN_VIEWPORTS = new Map(DEFAULT_VISUAL_VIEWPORTS.map((vp) => [vp.id, vp]));
 
-/** Map a configured viewport matrix to a CLI `--viewports` list when every entry is faithfully representable. */
+/** Map a configured viewport matrix to a CLI `--viewports` list when round-tripping preserves every entry. */
 export const cliViewportSpec = (viewports) => {
   if (!Array.isArray(viewports) || viewports.length === 0) return null;
   const tokens = [];
@@ -239,26 +242,30 @@ export const cliViewportSpec = (viewports) => {
     if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
       return null;
     }
-    const isMobile = Boolean(vp.isMobile);
-    const hasTouch = Boolean(vp.hasTouch);
     const builtin = typeof vp.id === "string" ? BUILTIN_VIEWPORTS.get(vp.id) : undefined;
-    if (
-      builtin &&
-      builtin.width === width &&
-      builtin.height === height &&
-      builtin.isMobile === isMobile &&
-      builtin.hasTouch === hasTouch
-    ) {
-      tokens.push(builtin.id);
-      continue;
-    }
-    if (isMobile === (width <= 700) && hasTouch === (width <= 1024)) {
-      tokens.push(`${width}x${height}`);
-      continue;
-    }
+    tokens.push(builtin ? builtin.id : `${width}x${height}`);
+  }
+  const spec = tokens.join(",");
+  let resolved;
+  try {
+    resolved = resolveVisualViewports(spec);
+  } catch {
     return null;
   }
-  return tokens.join(",");
+  if (resolved.length !== viewports.length) return null;
+  for (let i = 0; i < viewports.length; i++) {
+    const want = viewports[i];
+    const got = resolved[i];
+    if (
+      got.width !== Number(want.width) ||
+      got.height !== Number(want.height) ||
+      got.isMobile !== Boolean(want.isMobile) ||
+      got.hasTouch !== Boolean(want.hasTouch)
+    ) {
+      return null;
+    }
+  }
+  return spec;
 };
 
 const runCliVisual = (binPath, htmlPath, screenshotDir, viewportSpec) => {
@@ -317,6 +324,7 @@ const runCliVisual = (binPath, htmlPath, screenshotDir, viewportSpec) => {
  */
 export const scoreArtifactVisuals = async ({ browser, htmlPath, viewports, screenshotDir }) => {
   const html = readFileSync(htmlPath, "utf8");
+  if (screenshotDir) mkdirSync(screenshotDir, { recursive: true });
   const server = createServer((_req, res) => {
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
@@ -328,7 +336,6 @@ export const scoreArtifactVisuals = async ({ browser, htmlPath, viewports, scree
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
   const url = `http://127.0.0.1:${port}/`;
-  if (screenshotDir) mkdirSync(screenshotDir, { recursive: true });
 
   const observations = [];
   const screenshots = [];

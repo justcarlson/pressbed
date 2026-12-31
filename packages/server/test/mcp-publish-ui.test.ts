@@ -84,7 +84,10 @@ describe("MCP pressbed_publish_ui", () => {
           const found = rwTools.find((item) => item.name === "pressbed_publish_ui");
           assert.isDefined(found);
           assert.strictEqual(found?.annotations.readOnlyHint, false);
-          assert.notProperty(found?.inputSchema.properties ?? {}, "target");
+          assert.deepStrictEqual(found?.inputSchema.properties?.["target"], {
+            type: "string",
+            enum: ["standalone"],
+          });
 
           const roList = yield* rpc(server, ro, "tools/list");
           assert.strictEqual(roList.status, 200);
@@ -118,6 +121,16 @@ describe("MCP pressbed_publish_ui", () => {
         assert.strictEqual(content.status, 200);
         assert.include(content.text, "<svg ");
         assert.include(content.text, 'id="tp-ui"');
+
+        const rejectedTarget = yield* call(server, rw, "pressbed_publish_ui", {
+          html: VALID_HTML,
+          draftId,
+          target: "t3-embed",
+        });
+        assert.strictEqual(rejectedTarget.status, 200, JSON.stringify(rejectedTarget.body));
+        assert.strictEqual(rejectedTarget.body["error"]?.code, -32602);
+        const v2 = yield* send(server, `/d/${draftId}/v/2/content`);
+        assert.strictEqual(v2.status, 404);
       }),
     );
 

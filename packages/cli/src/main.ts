@@ -19,6 +19,7 @@ import { siteMain } from "./site.ts";
 import { nodeMain } from "./node.ts";
 import { reindexMain, workerMain } from "./worker.ts";
 import { defaultBaseUrl, lookupApiKey, turnLock } from "./state.ts";
+import { uiPublishMain } from "./ui-publish.ts";
 import { UPLOAD_USAGE, uploadMain } from "./upload.ts";
 
 const PUBLIC_SHARE_COMMANDS: ReadonlySet<string> = new Set(
@@ -128,6 +129,7 @@ const EPILOG =
 export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> => {
   const first = argv[0];
   if (first !== undefined && PUBLIC_SHARE_COMMANDS.has(first)) return publicShare(ctx, argv);
+  if (first === "ui" && argv[1] === "publish") return uiPublishMain(ctx, argv.slice(2));
   if (first === "ui") return ui(argv.slice(1));
   if (first === "artifact") {
     const rest = argv.slice(1);

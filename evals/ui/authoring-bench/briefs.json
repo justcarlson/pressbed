@@ -1,0 +1,411 @@
+{
+  "version": "1.0.0",
+  "contractVersion": 2,
+  "viewportsRef": "../viewports.json",
+  "rubricRef": "../rubric.json",
+  "briefs": [
+    {
+      "id": "b1-adr-decision",
+      "title": "ADR-042: Migrate Multi-Region Event Pipeline from Polling to CDC",
+      "pack": "grid",
+      "archetype": "decision",
+      "deck": false,
+      "requestedPack": "grid",
+      "expectedFeatures": {
+        "charts": 1,
+        "interactiveCharts": 0,
+        "details": 1,
+        "sortableTable": false,
+        "pbInteractive": false,
+        "customDiagram": false,
+        "slides": 0
+      },
+      "prompt": "Author a self-contained Pressbed UI Architecture Decision Record (ADR-042) with pack=\"grid\" and archetype=\"decision\". Decide to migrate a multi-region order-events pipeline from 5-second database polling to WAL-based change data capture (CDC) across us-east-1, eu-west-1, and ap-southeast-1. Include a concise decision summary, a structured trade-off matrix comparing Polling, WAL CDC, and Hybrid Trigger Outbox, exactly 1 inline bar or variance chart built with `pressbed ui chart` comparing p95 propagation latency (ms) and monthly infrastructure cost (USD), and 1 collapsible `<details>` migration checklist with cutover and rollback gates. Use pure-space typography, aligned numeric columns (`data-align=\"end\"`), light and dark token parity, and zero external requests.",
+      "data": {
+        "adrId": "ADR-042",
+        "status": "Proposed",
+        "date": "2026-11-18",
+        "regions": ["us-east-1", "eu-west-1", "ap-southeast-1"],
+        "dailyEventsMillions": 48,
+        "options": [
+          {
+            "option": "Current 5s Polling",
+            "p95LatencyMs": 4850,
+            "monthlyCostUsd": 6420,
+            "dbReadCpuPct": 41,
+            "replaySafety": "Poor",
+            "opsComplexity": "Low"
+          },
+          {
+            "option": "WAL CDC (Recommended)",
+            "p95LatencyMs": 320,
+            "monthlyCostUsd": 4180,
+            "dbReadCpuPct": 9,
+            "replaySafety": "Strong",
+            "opsComplexity": "Medium"
+          },
+          {
+            "option": "Hybrid Trigger Outbox",
+            "p95LatencyMs": 740,
+            "monthlyCostUsd": 5290,
+            "dbReadCpuPct": 22,
+            "replaySafety": "Strong",
+            "opsComplexity": "High"
+          }
+        ],
+        "checklist": [
+          "Enable logical replication slot monitoring and disk-lag alerts in all three regions",
+          "Backfill snapshot checkpoint into object storage and verify row-count parity",
+          "Run shadow CDC consumer for 7 days and diff payloads against polling stream",
+          "Cut over read-only analytics consumers first, then webhook dispatchers",
+          "Keep polling workers warm for 72 hours as the instant rollback path"
+        ]
+      },
+      "acceptance": [
+        "Passes `pressbed ui verify --strict` with zero errors and zero warnings",
+        "Declares pack=grid and archetype=decision",
+        "Shows decision summary, trade-off matrix, 1 inline bar or variance chart with units and baseline, and collapsible `<details>` migration checklist",
+        "Maintains Pure-Space hierarchy and light/dark parity across all 9 viewports"
+      ]
+    },
+    {
+      "id": "b2-incident-postmortem",
+      "title": "INC-2026-0412: Checkout API HTTP 503 Outage Postmortem",
+      "pack": "index",
+      "archetype": "report",
+      "deck": false,
+      "requestedPack": "index",
+      "expectedFeatures": {
+        "charts": 2,
+        "interactiveCharts": 2,
+        "details": 1,
+        "sortableTable": false,
+        "pbInteractive": false,
+        "customDiagram": false,
+        "slides": 0
+      },
+      "prompt": "Author a self-contained Pressbed UI Incident Postmortem report for INC-2026-0412 with pack=\"index\" and archetype=\"report\". Document a 47-minute Checkout API HTTP 503 outage caused by Postgres connection-pool exhaustion after deploy checkout-api v4.18.2 removed a per-worker idle timeout cap. Include executive impact summary, chronological timeline, root-cause analysis with corrective action owners (generic roles only), exactly 2 interactive inline charts built with `pressbed ui chart --interactive` (a time-series HTTP 5xx error-rate line chart and a regional p95 latency heatmap across us-east-1, eu-west-1, ap-southeast-1, and us-west-2), and 1 collapsible `<details>` raw log excerpt table. Use realistic generic request IDs, pure-space rules, aligned numeric columns, and light/dark parity.",
+      "data": {
+        "incidentId": "INC-2026-0412",
+        "severity": "SEV-1",
+        "durationMinutes": 47,
+        "startUtc": "2026-10-14T14:08:00Z",
+        "endUtc": "2026-10-14T14:55:00Z",
+        "failedRequests": 128430,
+        "peakErrorRatePct": 38.4,
+        "release": "checkout-api v4.18.2",
+        "errorSeries": [
+          { "time": "14:00", "errorPct": 0.2 },
+          { "time": "14:05", "errorPct": 0.3 },
+          { "time": "14:10", "errorPct": 11.8 },
+          { "time": "14:15", "errorPct": 27.6 },
+          { "time": "14:20", "errorPct": 38.4 },
+          { "time": "14:25", "errorPct": 35.1 },
+          { "time": "14:30", "errorPct": 29.7 },
+          { "time": "14:35", "errorPct": 19.2 },
+          { "time": "14:40", "errorPct": 8.4 },
+          { "time": "14:45", "errorPct": 1.6 },
+          { "time": "14:50", "errorPct": 0.4 },
+          { "time": "14:55", "errorPct": 0.2 }
+        ],
+        "regionalLatencyHeatmapMs": [
+          { "region": "us-east-1", "bucket": "14:00", "p95Ms": 145 },
+          { "region": "us-east-1", "bucket": "14:15", "p95Ms": 1980 },
+          { "region": "us-east-1", "bucket": "14:30", "p95Ms": 2410 },
+          { "region": "us-east-1", "bucket": "14:45", "p95Ms": 220 },
+          { "region": "eu-west-1", "bucket": "14:00", "p95Ms": 162 },
+          { "region": "eu-west-1", "bucket": "14:15", "p95Ms": 1540 },
+          { "region": "eu-west-1", "bucket": "14:30", "p95Ms": 1760 },
+          { "region": "eu-west-1", "bucket": "14:45", "p95Ms": 205 },
+          { "region": "ap-southeast-1", "bucket": "14:00", "p95Ms": 188 },
+          { "region": "ap-southeast-1", "bucket": "14:15", "p95Ms": 920 },
+          { "region": "ap-southeast-1", "bucket": "14:30", "p95Ms": 1080 },
+          { "region": "ap-southeast-1", "bucket": "14:45", "p95Ms": 212 },
+          { "region": "us-west-2", "bucket": "14:00", "p95Ms": 151 },
+          { "region": "us-west-2", "bucket": "14:15", "p95Ms": 1820 },
+          { "region": "us-west-2", "bucket": "14:30", "p95Ms": 2150 },
+          { "region": "us-west-2", "bucket": "14:45", "p95Ms": 198 }
+        ],
+        "actionItems": [
+          {
+            "id": "ACT-1",
+            "owner": "Platform On-Call",
+            "action": "Enforce server-side max pool idle timeout cap in PgBouncer",
+            "due": "2026-10-21"
+          },
+          {
+            "id": "ACT-2",
+            "owner": "Payments Lead",
+            "action": "Add canary gate for pool saturation > 75% over 2 minutes",
+            "due": "2026-10-28"
+          },
+          {
+            "id": "ACT-3",
+            "owner": "SRE Team",
+            "action": "Expose connection wait-queue depth on the checkout SLO dashboard",
+            "due": "2026-11-04"
+          }
+        ],
+        "sampleLogs": [
+          {
+            "ts": "14:11:04.218Z",
+            "region": "us-east-1",
+            "requestId": "req_01J9EXAMPLE01",
+            "status": 503,
+            "error": "pool_acquire_timeout_ms=2500 active=400 waiting=184"
+          },
+          {
+            "ts": "14:19:42.891Z",
+            "region": "us-west-2",
+            "requestId": "req_01J9EXAMPLE02",
+            "status": 503,
+            "error": "pool_acquire_timeout_ms=2500 active=400 waiting=261"
+          },
+          {
+            "ts": "14:28:15.440Z",
+            "region": "eu-west-1",
+            "requestId": "req_01J9EXAMPLE03",
+            "status": 503,
+            "error": "pool_acquire_timeout_ms=2500 active=400 waiting=143"
+          },
+          {
+            "ts": "14:43:51.007Z",
+            "region": "us-east-1",
+            "requestId": "req_01J9EXAMPLE04",
+            "status": 200,
+            "error": "rollback_complete v4.18.1 active=112 waiting=0"
+          }
+        ]
+      },
+      "acceptance": [
+        "Passes `pressbed ui verify --strict` with zero errors and zero warnings",
+        "Declares pack=index and archetype=report",
+        "Renders 2 interactive inline charts (error-rate line + regional latency heatmap) with readable ticks and contrast in both light and dark modes",
+        "Includes collapsible `<details>` raw log excerpt table and zero private hostnames or personal info"
+      ]
+    },
+    {
+      "id": "b3-product-comparison",
+      "title": "Managed PostgreSQL Provider Comparison (2026)",
+      "pack": "studio",
+      "archetype": "comparison",
+      "deck": false,
+      "requestedPack": "press",
+      "contractNote": "Design contract v2 (packages/ui/src/contract.ts) allows pack \"grid\" or \"studio\" for archetype \"comparison\"; \"press\" is rejected by `pressbed ui init` and warns `ui-unsupported-pairing` in `pressbed ui verify --strict`.",
+      "expectedFeatures": {
+        "charts": 1,
+        "interactiveCharts": 0,
+        "details": 1,
+        "sortableTable": true,
+        "pbInteractive": true,
+        "customDiagram": false,
+        "slides": 0
+      },
+      "prompt": "Author a self-contained Pressbed UI Managed PostgreSQL Vendor Comparison using pack=\"studio\" and archetype=\"comparison\". Compare 5 managed Postgres providers (Amazon RDS for PostgreSQL, Amazon Aurora PostgreSQL, Google Cloud SQL for PostgreSQL, Neon, and Supabase) at a 4 vCPU / 16 GB RAM multi-AZ baseline across monthly price (USD), failover RTO (seconds), read-replica lag p95 (ms), maximum storage (TiB), and supported extensions. Include a declarative sortable comparison table using `table[data-pb-sort]` with `data-pb-sort-value` on formatted numeric cells so the certified Pressbed interactive runtime sorts accurately, a short recommendation section, and 1 collapsible `<details>` benchmark methodology block.",
+      "data": {
+        "baselineSpec": "4 vCPU, 16 GiB RAM, 1 TiB SSD, multi-AZ HA, 1 read replica, us-east equivalent",
+        "providers": [
+          {
+            "provider": "Amazon RDS for PostgreSQL",
+            "monthlyUsd": 685,
+            "failoverRtoSec": 62,
+            "replicaLagP95Ms": 48,
+            "maxStorageTib": 64,
+            "extensions": "pgvector, PostGIS, pg_cron, pg_partman",
+            "lockIn": "Low"
+          },
+          {
+            "provider": "Amazon Aurora PostgreSQL",
+            "monthlyUsd": 890,
+            "failoverRtoSec": 18,
+            "replicaLagP95Ms": 14,
+            "maxStorageTib": 128,
+            "extensions": "pgvector, PostGIS, pg_cron, aws_s3",
+            "lockIn": "Medium"
+          },
+          {
+            "provider": "Google Cloud SQL for PostgreSQL",
+            "monthlyUsd": 710,
+            "failoverRtoSec": 54,
+            "replicaLagP95Ms": 42,
+            "maxStorageTib": 64,
+            "extensions": "pgvector, PostGIS, pg_cron, timescaledb",
+            "lockIn": "Low"
+          },
+          {
+            "provider": "Neon",
+            "monthlyUsd": 520,
+            "failoverRtoSec": 12,
+            "replicaLagP95Ms": 29,
+            "maxStorageTib": 16,
+            "extensions": "pgvector, PostGIS, pg_cron, timescaledb",
+            "lockIn": "Medium"
+          },
+          {
+            "provider": "Supabase",
+            "monthlyUsd": 599,
+            "failoverRtoSec": 45,
+            "replicaLagP95Ms": 36,
+            "maxStorageTib": 60,
+            "extensions": "pgvector, PostGIS, pg_cron, pg_net",
+            "lockIn": "Low"
+          }
+        ],
+        "methodology": [
+          "Published list pricing normalized to 730 hours/month with 1 TiB provisioned storage and multi-AZ enabled",
+          "Failover RTO measured across 10 forced primary restarts during steady 1,200 TPS pgbench load",
+          "Read-replica lag p95 recorded over a 60-minute write burst with 30% updates and 70% reads",
+          "Values are illustrative benchmark figures for comparison harness testing only"
+        ]
+      },
+      "acceptance": [
+        "Passes `pressbed ui verify --strict` with zero errors and zero warnings",
+        "Uses valid curated pairing pack=studio and archetype=comparison",
+        "Table uses `table[data-pb-sort]` with numeric `data-pb-sort-value` attributes and triggers certified interactive runtime bundling",
+        "Includes collapsible `<details>` methodology section and aligned numeric columns"
+      ]
+    },
+    {
+      "id": "b4-interactive-explorer",
+      "title": "Interactive Cloud Capacity & Pricing Calculator",
+      "pack": "grid",
+      "archetype": "spec",
+      "deck": false,
+      "requestedPack": "grid",
+      "expectedFeatures": {
+        "charts": 0,
+        "interactiveCharts": 0,
+        "details": 1,
+        "sortableTable": false,
+        "pbInteractive": true,
+        "customDiagram": false,
+        "slides": 0
+      },
+      "prompt": "Author a self-contained Pressbed UI Interactive Capacity & Pricing Calculator with pack=\"grid\" and archetype=\"spec\". Use only the certified declarative Pressbed interactivity runtime (zero custom `<script>` tags): include `data-pb-tabs` with 3 tabs (Calculator, Regional Catalog, Assumptions), `data-pb-filter` buttons wired to a `data-pb-filter-group` of `data-pb-item` regional pricing entries (All, US, EU, APAC), and live inputs (`input[type=\"range\"]`, `input[type=\"number\"]`, `select`) using `data-pb-bind` bound to computed outputs via `data-pb-out` and `data-pb-expr` with `data-pb-format=\"currency\"`, `\"number\"`, or `\"percent\"`. Keep every `data-pb-expr` limited to `+`, `-`, `*`, `/`, `%`, parentheses, numbers, and bound variable names. Ensure clean touch targets, focus rings, and light/dark parity.",
+      "data": {
+        "bindings": [
+          { "name": "seats", "label": "Active seats", "min": 10, "max": 500, "step": 10, "default": 120 },
+          { "name": "storage_gb", "label": "Object storage (GB)", "min": 100, "max": 10000, "step": 100, "default": 2400 },
+          { "name": "requests_m", "label": "API requests (millions/mo)", "min": 1, "max": 200, "step": 1, "default": 40 },
+          { "name": "discount_pct", "label": "Annual commit discount (%)", "min": 0, "max": 30, "step": 5, "default": 15 }
+        ],
+        "expressions": [
+          { "label": "List monthly cost", "expr": "seats * 18 + storage_gb * 0.08 + requests_m * 3.5", "format": "currency" },
+          { "label": "Discounted monthly cost", "expr": "(seats * 18 + storage_gb * 0.08 + requests_m * 3.5) * (1 - discount_pct / 100)", "format": "currency" },
+          { "label": "Annual savings", "expr": "(seats * 18 + storage_gb * 0.08 + requests_m * 3.5) * (discount_pct / 100) * 12", "format": "currency" },
+          { "label": "Cost per seat", "expr": "((seats * 18 + storage_gb * 0.08 + requests_m * 3.5) * (1 - discount_pct / 100)) / seats", "format": "currency" }
+        ],
+        "regions": [
+          { "region": "us-east-1", "group": "us", "multiplier": "1.00x", "dataResidency": "United States" },
+          { "region": "us-west-2", "group": "us", "multiplier": "1.02x", "dataResidency": "United States" },
+          { "region": "eu-central-1", "group": "eu", "multiplier": "1.08x", "dataResidency": "European Union" },
+          { "region": "eu-west-1", "group": "eu", "multiplier": "1.06x", "dataResidency": "European Union" },
+          { "region": "ap-southeast-1", "group": "apac", "multiplier": "1.12x", "dataResidency": "Singapore" },
+          { "region": "ap-northeast-1", "group": "apac", "multiplier": "1.14x", "dataResidency": "Japan" }
+        ]
+      },
+      "acceptance": [
+        "Passes `pressbed ui verify --strict` with zero errors, zero warnings, and zero author `<script>` tags",
+        "Bundles certified `data-pb-interactive-bundle` runtime automatically",
+        "Tabs (`data-pb-tabs`), region filters (`data-pb-filter`/`data-pb-filter-group`), and live bindings (`data-pb-bind`/`data-pb-expr`) work offline",
+        "No control overflows or drops below readable touch sizing across all 9 viewports"
+      ]
+    },
+    {
+      "id": "b5-spatial-diagram",
+      "title": "Zero-Downtime Blue/Green Deployment Topology",
+      "pack": "index",
+      "archetype": "spec",
+      "deck": false,
+      "requestedPack": "studio",
+      "contractNote": "Design contract v2 (packages/ui/src/contract.ts) allows pack \"grid\" or \"index\" for archetype \"spec\"; \"studio\" is rejected by `pressbed ui init` and warns `ui-unsupported-pairing` in `pressbed ui verify --strict`.",
+      "expectedFeatures": {
+        "charts": 0,
+        "interactiveCharts": 0,
+        "details": 1,
+        "sortableTable": false,
+        "pbInteractive": false,
+        "customDiagram": true,
+        "slides": 0
+      },
+      "prompt": "Author a self-contained Pressbed UI Spatial Architecture Explainer for a zero-downtime blue/green deployment topology using pack=\"index\" and archetype=\"spec\". Place the bespoke architecture diagram inside a semantic `[data-diagram]` container using inline SVG and/or scoped CSS arrow, arrowhead, connector, and triangle primitives (`.arrow`, `.arrowhead`, `.connector`, `.triangle`) so it exercises Pressbed lint diagram exemptions cleanly with zero false card-border or CSS-triangle warnings. Show Edge CDN, Traffic Router (canary 90/10 to 0/100 shift), Blue Stack v2.4 (stable), Green Stack v2.5 (candidate), Expand/Contract Schema Migration Gate, Primary + Standby PostgreSQL, Smoke Test Gate, and Automatic Rollback path. Keep all labels selectable text, stack gracefully on phone viewports, and pair with pure-space numbered phase notes plus a `<details>` rollback runbook.",
+      "data": {
+        "nodes": [
+          { "id": "edge", "label": "Edge CDN / TLS Termination", "role": "entry" },
+          { "id": "router", "label": "Traffic Router (90/10 -> 0/100)", "role": "switch" },
+          { "id": "blue", "label": "Blue Stack (v2.4 live)", "role": "active" },
+          { "id": "green", "label": "Green Stack (v2.5 candidate)", "role": "candidate" },
+          { "id": "smoke", "label": "Smoke Test & SLO Gate", "role": "gate" },
+          { "id": "db", "label": "Primary + Standby DB (expand/contract)", "role": "data" },
+          { "id": "rollback", "label": "Instant Router Revert (<15s)", "role": "recovery" }
+        ],
+        "phases": [
+          "1. Expand schema backward-compatibly before booting Green v2.5",
+          "2. Run synthetic checkout and health probes against Green privately",
+          "3. Shift 10% canary traffic; abort automatically if 5xx > 0.5% for 2m",
+          "4. Shift 50% then 100%; retain Blue warm for 30 minutes",
+          "5. Contract deprecated columns in a follow-up deploy"
+        ]
+      },
+      "acceptance": [
+        "Passes `pressbed ui verify --strict` with zero errors and zero warnings",
+        "Uses valid curated pairing pack=index and archetype=spec",
+        "Contains semantic `[data-diagram]` topology with SVG/CSS arrows/triangles and selectable text labels",
+        "No horizontal overflow or clipped labels across all 9 viewports in light and dark modes"
+      ]
+    },
+    {
+      "id": "b6-slide-deck",
+      "title": "Q4 Engineering Reliability Review (4-Slide Deck)",
+      "pack": "index",
+      "archetype": "report",
+      "deck": true,
+      "requestedPack": "index",
+      "expectedFeatures": {
+        "charts": 2,
+        "interactiveCharts": 2,
+        "details": 0,
+        "sortableTable": false,
+        "pbInteractive": false,
+        "customDiagram": false,
+        "slides": 4
+      },
+      "prompt": "Author a self-contained 4-slide 16:9 Pressbed UI Presentation Deck (`pressbed ui init --deck`, `data-slot=\"deck\" data-pb-deck=\"1\"`) with pack=\"index\" and archetype=\"report\" titled \"Q4 Engineering Reliability Review\". Include exactly 4 `<section data-slot=\"slide\">` slides: Slide 01 Title & Executive Summary (overall uptime 99.96%, incident count 14, MTTR 26m); Slide 02 SLO Attainment with an interactive inline bullet or bar chart comparing Q4 actual vs target across API, Checkout, Search, and Webhooks; Slide 03 Monthly Incident Trend with an interactive inline line or bar chart for Jul–Dec 2026 incidents split by SEV-1/SEV-2 vs SEV-3; Slide 04 Q1 Reliability Priorities with 4 concrete commitments. Use `--slide --interactive` on both charts so controls stay clean, keyboard navigation works, and nothing collides with slide headers, footers, or mobile deck controls.",
+      "data": {
+        "quarter": "Q4 2026",
+        "headline": {
+          "uptimePct": 99.96,
+          "totalIncidents": 14,
+          "medianMttrMin": 26,
+          "errorBudgetBurnPct": 38
+        },
+        "sloAttainment": [
+          { "service": "Public API", "actualPct": 99.98, "targetPct": 99.95 },
+          { "service": "Checkout", "actualPct": 99.91, "targetPct": 99.95 },
+          { "service": "Search", "actualPct": 99.97, "targetPct": 99.9 },
+          { "service": "Webhooks", "actualPct": 99.89, "targetPct": 99.9 }
+        ],
+        "monthlyIncidents": [
+          { "month": "2026-07", "highSev": 2, "sev3": 4 },
+          { "month": "2026-08", "highSev": 1, "sev3": 5 },
+          { "month": "2026-09", "highSev": 2, "sev3": 3 },
+          { "month": "2026-10", "highSev": 2, "sev3": 4 },
+          { "month": "2026-11", "highSev": 1, "sev3": 3 },
+          { "month": "2026-12", "highSev": 0, "sev3": 4 }
+        ],
+        "q1Priorities": [
+          "Enforce automated canary rollback on connection-pool saturation > 75%",
+          "Cut webhook retry p99 latency from 4.8s to under 1.2s",
+          "Run two game-day multi-region failover drills with live RTO verification",
+          "Move 100% of Tier-1 services onto automated SLO burn-rate paging"
+        ]
+      },
+      "acceptance": [
+        "Passes `pressbed ui verify --strict` with zero errors and zero warnings",
+        "Declares pack=index, archetype=report, and exactly 4 `<section data-slot=\"slide\">` slides inside `data-slot=\"deck\"`",
+        "Renders 2 interactive inline charts (SLO attainment + monthly incident trend) with readable text and non-overlapping chrome",
+        "Deck counter matches active slide and mobile deck controls remain unclipped in light and dark modes"
+      ]
+    }
+  ]
+}

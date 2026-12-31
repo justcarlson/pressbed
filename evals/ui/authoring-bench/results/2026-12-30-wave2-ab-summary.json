@@ -1,0 +1,1522 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-31T00:35:38.656Z",
+  "briefCount": 6,
+  "expectedViewsPerBrief": 18,
+  "craftFloor": 9.5,
+  "visualModeRequested": "auto",
+  "visualModeResolved": "playwright-verify-engine-fallback",
+  "arms": [
+    {
+      "arm": "arm0-baseline-astra-xhigh",
+      "briefs_expected": 6,
+      "briefs_evaluated": 6,
+      "models": [
+        "codex/gpt-6.3-astra"
+      ],
+      "efforts": [
+        "xhigh"
+      ],
+      "workflows": [
+        "baseline-0.13.0"
+      ],
+      "p50_wall_clock_ms": 123278.5,
+      "p95_wall_clock_ms": 220238,
+      "mean_wall_clock_ms": 141805.8333,
+      "mean_turns": 9.3333,
+      "mean_tool_calls": 9.3333,
+      "total_input_tokens": null,
+      "total_output_tokens": null,
+      "total_tokens": null,
+      "mean_tokens": null,
+      "reasoning_tokens": null,
+      "reasoning_tokens_visibility": "omitted",
+      "reasoning_tokens_reported_count": 0,
+      "reasoning_tokens_note": "Omitted by provider on all 6/6 briefs",
+      "pass1_verify_strict_rate": 1,
+      "final_verify_strict_rate": 1,
+      "total_verify_errors": 0,
+      "total_verify_warnings": 0,
+      "mean_output_bytes": 75024,
+      "visual_skipped": false,
+      "visual_engines": [
+        "playwright-verify-engine-fallback"
+      ],
+      "expected_views": 108,
+      "evaluated_views": 108,
+      "total_visual_defects": 22,
+      "mean_visual_defects": 3.6667,
+      "mean_visual_defects_per_view": 0.2037,
+      "visual_pixel_visibility_score": 0.9048,
+      "visual_layout_alignment_score": 1,
+      "visual_control_craft_score": 0.8618,
+      "visual_overall_score": 0.9222,
+      "mean_rubric_score": 9.0056,
+      "min_rubric_score": 8.3167,
+      "rubric_craft_floor": 9.5,
+      "rubric_floor_pass": false,
+      "rubric_submission_count": 6,
+      "briefs": [
+        {
+          "id": "b1-adr-decision",
+          "present": true,
+          "meta": {
+            "wallClockMs": 152414,
+            "turns": 13,
+            "toolCalls": 13,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "baseline-0.13.0"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 52911,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b2-incident-postmortem",
+          "present": true,
+          "meta": {
+            "wallClockMs": 127229,
+            "turns": 11,
+            "toolCalls": 11,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "baseline-0.13.0"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 3,
+            "outputBytes": 109647,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 14,
+            "defects": [
+              {
+                "category": "pixel_visibility",
+                "viewId": "light__desktop",
+                "code": "invisible-filled-marks",
+                "detail": "8/16 filled SVG marks blend invisibly into background",
+                "penalty": 8
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "light__desktop",
+                "code": "low-separation-soft-marks",
+                "detail": "2/16 filled SVG marks have murky separation from canvas (cr<1.55, dE<0.13)",
+                "penalty": 2
+              },
+              {
+                "category": "control_craft",
+                "viewId": "light__desktop",
+                "code": "bloated-desktop-controls",
+                "detail": "5 desktop buttons/controls bloated past 36px height",
+                "penalty": 3.5
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "light__laptop",
+                "code": "invisible-filled-marks",
+                "detail": "8/16 filled SVG marks blend invisibly into background",
+                "penalty": 8
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "light__laptop",
+                "code": "low-separation-soft-marks",
+                "detail": "2/16 filled SVG marks have murky separation from canvas (cr<1.55, dE<0.13)",
+                "penalty": 2
+              },
+              {
+                "category": "control_craft",
+                "viewId": "light__laptop",
+                "code": "bloated-desktop-controls",
+                "detail": "5 desktop buttons/controls bloated past 36px height",
+                "penalty": 3.5
+              },
+              {
+                "category": "control_craft",
+                "viewId": "light__tablet",
+                "code": "bloated-desktop-controls",
+                "detail": "5 desktop buttons/controls bloated past 36px height",
+                "penalty": 3.5
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "light__unfolded-landscape",
+                "code": "invisible-filled-marks",
+                "detail": "4/8 filled SVG marks blend invisibly into background",
+                "penalty": 6
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "dark__desktop",
+                "code": "invisible-filled-marks",
+                "detail": "8/16 filled SVG marks blend invisibly into background",
+                "penalty": 8
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__desktop",
+                "code": "bloated-desktop-controls",
+                "detail": "5 desktop buttons/controls bloated past 36px height",
+                "penalty": 3.5
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "dark__laptop",
+                "code": "invisible-filled-marks",
+                "detail": "8/16 filled SVG marks blend invisibly into background",
+                "penalty": 8
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__laptop",
+                "code": "bloated-desktop-controls",
+                "detail": "5 desktop buttons/controls bloated past 36px height",
+                "penalty": 3.5
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__tablet",
+                "code": "bloated-desktop-controls",
+                "detail": "5 desktop buttons/controls bloated past 36px height",
+                "penalty": 3.5
+              },
+              {
+                "category": "pixel_visibility",
+                "viewId": "dark__unfolded-landscape",
+                "code": "invisible-filled-marks",
+                "detail": "4/8 filled SVG marks blend invisibly into background",
+                "penalty": 6
+              }
+            ],
+            "pixel_visibility_score": 0.4286,
+            "layout_alignment_score": 1,
+            "control_craft_score": 0.6316,
+            "overall_score": 0.6867
+          }
+        },
+        {
+          "id": "b3-product-comparison",
+          "present": true,
+          "meta": {
+            "wallClockMs": 98079,
+            "turns": 8,
+            "toolCalls": 8,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "baseline-0.13.0"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 59725,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b4-interactive-explorer",
+          "present": true,
+          "meta": {
+            "wallClockMs": 119328,
+            "turns": 6,
+            "toolCalls": 6,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "baseline-0.13.0"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 13,
+            "outputBytes": 79286,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b5-spatial-diagram",
+          "present": true,
+          "meta": {
+            "wallClockMs": 110939,
+            "turns": 4,
+            "toolCalls": 4,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "baseline-0.13.0"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 1,
+            "outputBytes": 35098,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b6-slide-deck",
+          "present": true,
+          "meta": {
+            "wallClockMs": 242846,
+            "turns": 14,
+            "toolCalls": 14,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "baseline-0.13.0"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 7,
+            "outputBytes": 113477,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 8,
+            "defects": [
+              {
+                "category": "control_craft",
+                "viewId": "light__desktop",
+                "code": "bloated-desktop-controls",
+                "detail": "7 desktop buttons/controls bloated past 36px height",
+                "penalty": 4.300000000000001
+              },
+              {
+                "category": "control_craft",
+                "viewId": "light__laptop",
+                "code": "bloated-desktop-controls",
+                "detail": "7 desktop buttons/controls bloated past 36px height",
+                "penalty": 4.300000000000001
+              },
+              {
+                "category": "control_craft",
+                "viewId": "light__tablet",
+                "code": "bloated-desktop-controls",
+                "detail": "7 desktop buttons/controls bloated past 36px height",
+                "penalty": 4.300000000000001
+              },
+              {
+                "category": "control_craft",
+                "viewId": "light__unfolded-landscape",
+                "code": "mobile-shortcut-clutter",
+                "detail": "5 mobile deck buttons display raw desktop keyboard shortcut suffixes",
+                "penalty": 2.5
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__desktop",
+                "code": "bloated-desktop-controls",
+                "detail": "7 desktop buttons/controls bloated past 36px height",
+                "penalty": 4.300000000000001
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__laptop",
+                "code": "bloated-desktop-controls",
+                "detail": "7 desktop buttons/controls bloated past 36px height",
+                "penalty": 4.300000000000001
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__tablet",
+                "code": "bloated-desktop-controls",
+                "detail": "7 desktop buttons/controls bloated past 36px height",
+                "penalty": 4.300000000000001
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__unfolded-landscape",
+                "code": "mobile-shortcut-clutter",
+                "detail": "5 mobile deck buttons display raw desktop keyboard shortcut suffixes",
+                "penalty": 2.5
+              }
+            ],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 0.5389,
+            "overall_score": 0.8463
+          }
+        }
+      ]
+    },
+    {
+      "arm": "arm1-new-astra-xhigh",
+      "briefs_expected": 6,
+      "briefs_evaluated": 6,
+      "models": [
+        "codex/gpt-6.3-astra"
+      ],
+      "efforts": [
+        "xhigh"
+      ],
+      "workflows": [
+        "wave2-streamlined"
+      ],
+      "p50_wall_clock_ms": 93227.5,
+      "p95_wall_clock_ms": 176744.75,
+      "mean_wall_clock_ms": 110439.5,
+      "mean_turns": 7.6667,
+      "mean_tool_calls": 15,
+      "total_input_tokens": null,
+      "total_output_tokens": null,
+      "total_tokens": null,
+      "mean_tokens": null,
+      "reasoning_tokens": null,
+      "reasoning_tokens_visibility": "omitted",
+      "reasoning_tokens_reported_count": 0,
+      "reasoning_tokens_note": "Omitted by provider on all 6/6 briefs",
+      "pass1_verify_strict_rate": 0.6667,
+      "final_verify_strict_rate": 1,
+      "total_verify_errors": 0,
+      "total_verify_warnings": 0,
+      "mean_output_bytes": 65829.3333,
+      "visual_skipped": false,
+      "visual_engines": [
+        "playwright-verify-engine-fallback"
+      ],
+      "expected_views": 108,
+      "evaluated_views": 108,
+      "total_visual_defects": 0,
+      "mean_visual_defects": 0,
+      "mean_visual_defects_per_view": 0,
+      "visual_pixel_visibility_score": 1,
+      "visual_layout_alignment_score": 1,
+      "visual_control_craft_score": 1,
+      "visual_overall_score": 1,
+      "mean_rubric_score": 9.3472,
+      "min_rubric_score": 9.0667,
+      "rubric_craft_floor": 9.5,
+      "rubric_floor_pass": false,
+      "rubric_submission_count": 6,
+      "briefs": [
+        {
+          "id": "b1-adr-decision",
+          "present": true,
+          "meta": {
+            "wallClockMs": 97493,
+            "turns": 11,
+            "toolCalls": 19,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 50682,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b2-incident-postmortem",
+          "present": true,
+          "meta": {
+            "wallClockMs": 88962,
+            "turns": 7,
+            "toolCalls": 10,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 103928,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b3-product-comparison",
+          "present": true,
+          "meta": {
+            "wallClockMs": 71076,
+            "turns": 5,
+            "toolCalls": 7,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 54480,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b4-interactive-explorer",
+          "present": true,
+          "meta": {
+            "wallClockMs": 88819,
+            "turns": 5,
+            "toolCalls": 12,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 41004,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b5-spatial-diagram",
+          "present": true,
+          "meta": {
+            "wallClockMs": 120941,
+            "turns": 8,
+            "toolCalls": 14,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 0,
+            "outputBytes": 27801,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b6-slide-deck",
+          "present": true,
+          "meta": {
+            "wallClockMs": 195346,
+            "turns": 10,
+            "toolCalls": 28,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "xhigh",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 8,
+            "outputBytes": 117081,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        }
+      ]
+    },
+    {
+      "arm": "arm2a-new-astra-medium",
+      "briefs_expected": 6,
+      "briefs_evaluated": 6,
+      "models": [
+        "codex/gpt-6.3-astra"
+      ],
+      "efforts": [
+        "medium"
+      ],
+      "workflows": [
+        "wave2-streamlined"
+      ],
+      "p50_wall_clock_ms": 37441,
+      "p95_wall_clock_ms": 85441.25,
+      "mean_wall_clock_ms": 49639.8333,
+      "mean_turns": 5.6667,
+      "mean_tool_calls": 9.3333,
+      "total_input_tokens": null,
+      "total_output_tokens": null,
+      "total_tokens": null,
+      "mean_tokens": null,
+      "reasoning_tokens": null,
+      "reasoning_tokens_visibility": "omitted",
+      "reasoning_tokens_reported_count": 0,
+      "reasoning_tokens_note": "Omitted by provider on all 6/6 briefs",
+      "pass1_verify_strict_rate": 0.6667,
+      "final_verify_strict_rate": 1,
+      "total_verify_errors": 0,
+      "total_verify_warnings": 0,
+      "mean_output_bytes": 55252.1667,
+      "visual_skipped": false,
+      "visual_engines": [
+        "playwright-verify-engine-fallback"
+      ],
+      "expected_views": 108,
+      "evaluated_views": 108,
+      "total_visual_defects": 0,
+      "mean_visual_defects": 0,
+      "mean_visual_defects_per_view": 0,
+      "visual_pixel_visibility_score": 1,
+      "visual_layout_alignment_score": 1,
+      "visual_control_craft_score": 1,
+      "visual_overall_score": 1,
+      "mean_rubric_score": 8.35,
+      "min_rubric_score": 7.7333,
+      "rubric_craft_floor": 9.5,
+      "rubric_floor_pass": false,
+      "rubric_submission_count": 6,
+      "briefs": [
+        {
+          "id": "b1-adr-decision",
+          "present": true,
+          "meta": {
+            "wallClockMs": 66029,
+            "turns": 8,
+            "toolCalls": 15,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "medium",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 46617,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b2-incident-postmortem",
+          "present": true,
+          "meta": {
+            "wallClockMs": 33192,
+            "turns": 5,
+            "toolCalls": 7,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "medium",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 101519,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b3-product-comparison",
+          "present": true,
+          "meta": {
+            "wallClockMs": 31824,
+            "turns": 4,
+            "toolCalls": 7,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "medium",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 1,
+            "outputBytes": 27880,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b4-interactive-explorer",
+          "present": true,
+          "meta": {
+            "wallClockMs": 40809,
+            "turns": 4,
+            "toolCalls": 7,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "medium",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 31734,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b5-spatial-diagram",
+          "present": true,
+          "meta": {
+            "wallClockMs": 34073,
+            "turns": 3,
+            "toolCalls": 7,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "medium",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 0,
+            "outputBytes": 18169,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b6-slide-deck",
+          "present": true,
+          "meta": {
+            "wallClockMs": 91912,
+            "turns": 10,
+            "toolCalls": 13,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "codex/gpt-6.3-astra",
+            "effort": "medium",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 7,
+            "outputBytes": 105594,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        }
+      ]
+    },
+    {
+      "arm": "arm2b-new-neon-high",
+      "briefs_expected": 6,
+      "briefs_evaluated": 6,
+      "models": [
+        "antigravity/gemini-4-neon"
+      ],
+      "efforts": [
+        "high"
+      ],
+      "workflows": [
+        "wave2-streamlined"
+      ],
+      "p50_wall_clock_ms": 58210,
+      "p95_wall_clock_ms": 78247,
+      "mean_wall_clock_ms": 55271.1667,
+      "mean_turns": 4.1667,
+      "mean_tool_calls": 4.1667,
+      "total_input_tokens": null,
+      "total_output_tokens": null,
+      "total_tokens": null,
+      "mean_tokens": null,
+      "reasoning_tokens": null,
+      "reasoning_tokens_visibility": "omitted",
+      "reasoning_tokens_reported_count": 0,
+      "reasoning_tokens_note": "Omitted by provider on all 6/6 briefs",
+      "pass1_verify_strict_rate": 0.6667,
+      "final_verify_strict_rate": 1,
+      "total_verify_errors": 0,
+      "total_verify_warnings": 0,
+      "mean_output_bytes": 66581.8333,
+      "visual_skipped": false,
+      "visual_engines": [
+        "playwright-verify-engine-fallback"
+      ],
+      "expected_views": 108,
+      "evaluated_views": 108,
+      "total_visual_defects": 2,
+      "mean_visual_defects": 0.3333,
+      "mean_visual_defects_per_view": 0.0185,
+      "visual_pixel_visibility_score": 1,
+      "visual_layout_alignment_score": 1,
+      "visual_control_craft_score": 0.9797,
+      "visual_overall_score": 0.9932,
+      "mean_rubric_score": 7.4694,
+      "min_rubric_score": 6.9833,
+      "rubric_craft_floor": 9.5,
+      "rubric_floor_pass": false,
+      "rubric_submission_count": 6,
+      "briefs": [
+        {
+          "id": "b1-adr-decision",
+          "present": true,
+          "meta": {
+            "wallClockMs": 62506,
+            "turns": 4,
+            "toolCalls": 4,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "antigravity/gemini-4-neon",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 51894,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b2-incident-postmortem",
+          "present": true,
+          "meta": {
+            "wallClockMs": 67645,
+            "turns": 6,
+            "toolCalls": 6,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "antigravity/gemini-4-neon",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 10,
+            "outputBytes": 106786,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b3-product-comparison",
+          "present": true,
+          "meta": {
+            "wallClockMs": 28831,
+            "turns": 2,
+            "toolCalls": 2,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "antigravity/gemini-4-neon",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 58088,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b4-interactive-explorer",
+          "present": true,
+          "meta": {
+            "wallClockMs": 36950,
+            "turns": 2,
+            "toolCalls": 2,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "antigravity/gemini-4-neon",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 4,
+            "outputBytes": 38202,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b5-spatial-diagram",
+          "present": true,
+          "meta": {
+            "wallClockMs": 53914,
+            "turns": 3,
+            "toolCalls": 3,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "antigravity/gemini-4-neon",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 32133,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b6-slide-deck",
+          "present": true,
+          "meta": {
+            "wallClockMs": 81781,
+            "turns": 8,
+            "toolCalls": 8,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "antigravity/gemini-4-neon",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 9,
+            "outputBytes": 112388,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 2,
+            "defects": [
+              {
+                "category": "control_craft",
+                "viewId": "light__unfolded-landscape",
+                "code": "mobile-shortcut-clutter",
+                "detail": "5 mobile deck buttons display raw desktop keyboard shortcut suffixes",
+                "penalty": 2.5
+              },
+              {
+                "category": "control_craft",
+                "viewId": "dark__unfolded-landscape",
+                "code": "mobile-shortcut-clutter",
+                "detail": "5 mobile deck buttons display raw desktop keyboard shortcut suffixes",
+                "penalty": 2.5
+              }
+            ],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 0.878,
+            "overall_score": 0.9593
+          }
+        }
+      ]
+    },
+    {
+      "arm": "arm2c-new-sonnet-high",
+      "briefs_expected": 6,
+      "briefs_evaluated": 6,
+      "models": [
+        "claudeAgent/claude-sonnet-5-6"
+      ],
+      "efforts": [
+        "high"
+      ],
+      "workflows": [
+        "wave2-streamlined"
+      ],
+      "p50_wall_clock_ms": 98299,
+      "p95_wall_clock_ms": 211034.25,
+      "mean_wall_clock_ms": 110366.5,
+      "mean_turns": 13.8333,
+      "mean_tool_calls": 17.3333,
+      "total_input_tokens": null,
+      "total_output_tokens": null,
+      "total_tokens": null,
+      "mean_tokens": null,
+      "reasoning_tokens": null,
+      "reasoning_tokens_visibility": "omitted",
+      "reasoning_tokens_reported_count": 0,
+      "reasoning_tokens_note": "Omitted by provider on all 6/6 briefs",
+      "pass1_verify_strict_rate": 0.8333,
+      "final_verify_strict_rate": 1,
+      "total_verify_errors": 0,
+      "total_verify_warnings": 0,
+      "mean_output_bytes": 60729.6667,
+      "visual_skipped": false,
+      "visual_engines": [
+        "playwright-verify-engine-fallback"
+      ],
+      "expected_views": 108,
+      "evaluated_views": 108,
+      "total_visual_defects": 0,
+      "mean_visual_defects": 0,
+      "mean_visual_defects_per_view": 0,
+      "visual_pixel_visibility_score": 1,
+      "visual_layout_alignment_score": 1,
+      "visual_control_craft_score": 1,
+      "visual_overall_score": 1,
+      "mean_rubric_score": 8.225,
+      "min_rubric_score": 7.6667,
+      "rubric_craft_floor": 9.5,
+      "rubric_floor_pass": false,
+      "rubric_submission_count": 6,
+      "briefs": [
+        {
+          "id": "b1-adr-decision",
+          "present": true,
+          "meta": {
+            "wallClockMs": 100254,
+            "turns": 15,
+            "toolCalls": 20,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "claudeAgent/claude-sonnet-5-6",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 48751,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b2-incident-postmortem",
+          "present": true,
+          "meta": {
+            "wallClockMs": 96344,
+            "turns": 13,
+            "toolCalls": 15,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "claudeAgent/claude-sonnet-5-6",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 5,
+            "outputBytes": 101685,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b3-product-comparison",
+          "present": true,
+          "meta": {
+            "wallClockMs": 64768,
+            "turns": 10,
+            "toolCalls": 11,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "claudeAgent/claude-sonnet-5-6",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 51929,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b4-interactive-explorer",
+          "present": true,
+          "meta": {
+            "wallClockMs": 49526,
+            "turns": 5,
+            "toolCalls": 7,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "claudeAgent/claude-sonnet-5-6",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 2,
+            "outputBytes": 33243,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b5-spatial-diagram",
+          "present": true,
+          "meta": {
+            "wallClockMs": 104892,
+            "turns": 8,
+            "toolCalls": 12,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": false,
+            "model": "claudeAgent/claude-sonnet-5-6",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 0,
+            "outputBytes": 20372,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        },
+        {
+          "id": "b6-slide-deck",
+          "present": true,
+          "meta": {
+            "wallClockMs": 246415,
+            "turns": 32,
+            "toolCalls": 39,
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "reasoningTokensVisible": false,
+            "pass1VerifyStrict": true,
+            "model": "claudeAgent/claude-sonnet-5-6",
+            "effort": "high",
+            "workflow": "wave2-streamlined"
+          },
+          "verify": {
+            "ok": true,
+            "errors": [],
+            "warnings": [],
+            "slotCount": 7,
+            "outputBytes": 108398,
+            "uiVersion": "1.1.0",
+            "exitCode": 0
+          },
+          "visual": {
+            "engine": "playwright-verify-engine-fallback",
+            "viewCount": 18,
+            "defectCount": 0,
+            "defects": [],
+            "pixel_visibility_score": 1,
+            "layout_alignment_score": 1,
+            "control_craft_score": 1,
+            "overall_score": 1
+          }
+        }
+      ]
+    }
+  ]
+}

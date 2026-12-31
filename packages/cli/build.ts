@@ -54,6 +54,7 @@ await build({
   minify: true,
   legalComments: "none",
   logLevel: "warning",
+  external: ["playwright-core"],
   plugins: [assetRoot],
   // The first line of `src/bin.ts` is the shebang. esbuild keeps it on line 1.
   banner: {

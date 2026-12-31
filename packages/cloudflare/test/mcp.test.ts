@@ -135,7 +135,7 @@ describe("MCP on workerd", () => {
       "pressbed_search",
     ]);
     const rwTools = toolNames(await rpc(await key("rw"), "tools/list"));
-    assert.strictEqual(rwTools.length, 10);
+    assert.strictEqual(rwTools.length, 11);
     assert.isTrue(roTools.every((name) => rwTools.includes(name)));
 
     const refused = await call(ro, "pressbed_put_doc", { content: "# No" });
@@ -226,7 +226,7 @@ describe("MCP on workerd", () => {
     const reply = await response.text();
     assert.strictEqual(response.status, 200, reply);
     const listed = parse(reply)["result"].tools as ReadonlyArray<{ name: string }>;
-    assert.strictEqual(listed.filter((tool) => tool.name.startsWith("pressbed_")).length, 10);
+    assert.strictEqual(listed.filter((tool) => tool.name.startsWith("pressbed_")).length, 11);
   });
 
   it("gives a media download URL that opens and reads text put without a type", async () => {

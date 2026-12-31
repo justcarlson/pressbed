@@ -9,6 +9,7 @@ import { SPECS, rewriteTagTokens } from "../packages/cli/src/manage.ts";
 import { NODE_SPEC } from "../packages/cli/src/node.ts";
 import { SPEC as publicInit } from "../packages/cli/src/public-init.ts";
 import { SITE_SPEC } from "../packages/cli/src/site.ts";
+import { UI_PUBLISH_SPEC } from "../packages/cli/src/ui-publish.ts";
 import { UPLOAD_SPEC } from "../packages/cli/src/upload.ts";
 import { REINDEX_SPEC, WORKER_SPEC } from "../packages/cli/src/worker.ts";
 import { ALLOWED, NO_ARGUMENT, OPTION_TABLE, isCommand } from "../packages/public-share/src/cli.ts";
@@ -22,6 +23,7 @@ const commands = new Map<string, ArgSpec>(
     "skill install": SKILL_SPEC,
     init: INIT_SPEC,
     upload: UPLOAD_SPEC,
+    "ui publish": UI_PUBLISH_SPEC,
     put: PUT_SPEC,
     get: GET_SPEC,
     "site put": SITE_SPEC,
@@ -83,7 +85,11 @@ export const commandProblem = (example: string): string | undefined => {
     return "automated site uploads need --strict";
   if (command === "publish-public" && !parsed.flags.has("--i-approve-public-sharing"))
     return "public examples must require explicit approval";
-  if (command === "upload" && parsed.flags.has("--new") && parsed.ones.has("--draft"))
+  if (
+    (command === "upload" || command === "ui publish") &&
+    parsed.flags.has("--new") &&
+    parsed.ones.has("--draft")
+  )
     return "choose a new draft or an update";
   return undefined;
 };

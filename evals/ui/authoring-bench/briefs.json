@@ -328,7 +328,7 @@
         "customDiagram": true,
         "slides": 0
       },
-      "prompt": "Author a self-contained Pressbed UI Spatial Architecture Explainer for a zero-downtime blue/green deployment topology using pack=\"index\" and archetype=\"spec\". Place the bespoke architecture diagram inside a semantic `[data-slot=\"diagram\"]` or `[data-diagram]` container using inline SVG and/or scoped CSS arrow, arrowhead, connector, and triangle primitives (`.arrow`, `.arrowhead`, `.connector`, `.triangle`) so it exercises Pressbed lint diagram exemptions cleanly with zero false card-border or CSS-triangle warnings. Show Edge CDN, Traffic Router (canary 90/10 to 0/100 shift), Blue Stack v2.4 (stable), Green Stack v2.5 (candidate), Expand/Contract Schema Migration Gate, Primary + Standby PostgreSQL, Smoke Test Gate, and Automatic Rollback path. Keep all labels selectable text, stack gracefully on phone viewports, and pair with pure-space numbered phase notes plus a `<details>` rollback runbook.",
+      "prompt": "Author a self-contained Pressbed UI Spatial Architecture Explainer for a zero-downtime blue/green deployment topology using pack=\"index\" and archetype=\"spec\". Place the bespoke architecture diagram inside a semantic `[data-diagram]` container using inline SVG and/or scoped CSS arrow, arrowhead, connector, and triangle primitives (`.arrow`, `.arrowhead`, `.connector`, `.triangle`) so it exercises Pressbed lint diagram exemptions cleanly with zero false card-border or CSS-triangle warnings. Show Edge CDN, Traffic Router (canary 90/10 to 0/100 shift), Blue Stack v2.4 (stable), Green Stack v2.5 (candidate), Expand/Contract Schema Migration Gate, Primary + Standby PostgreSQL, Smoke Test Gate, and Automatic Rollback path. Keep all labels selectable text, stack gracefully on phone viewports, and pair with pure-space numbered phase notes plus a `<details>` rollback runbook.",
       "data": {
         "nodes": [
           { "id": "edge", "label": "Edge CDN / TLS Termination", "role": "entry" },
@@ -350,7 +350,7 @@
       "acceptance": [
         "Passes `pressbed ui verify --strict` with zero errors and zero warnings",
         "Uses valid curated pairing pack=index and archetype=spec",
-        "Contains semantic `[data-slot=\"diagram\"]` or `[data-diagram]` topology with SVG/CSS arrows/triangles and selectable text labels",
+        "Contains semantic `[data-diagram]` topology with SVG/CSS arrows/triangles and selectable text labels",
         "No horizontal overflow or clipped labels across all 9 viewports in light and dark modes"
       ]
     },

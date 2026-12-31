@@ -13,7 +13,7 @@ See [briefs.json](briefs.json) for prompts, sample data, and acceptance rules.
 | `b2-incident-postmortem` | `index` | `report` | 2 interactive charts (line + heatmap), `<details>` log table |
 | `b3-product-comparison` | `studio` | `comparison` | 5 Postgres providers, `data-pb-sort` table, `<details>` method |
 | `b4-interactive-explorer` | `grid` | `spec` | Declarative tabs, region filters, `data-pb-bind` / `data-pb-expr` |
-| `b5-spatial-diagram` | `index` | `spec` | Semantic `[data-slot="diagram"]` SVG/CSS arrows and runbook |
+| `b5-spatial-diagram` | `index` | `spec` | Semantic `[data-diagram]` SVG/CSS arrows and runbook |
 | `b6-slide-deck` | `index` | `report` | 4-slide `--deck` with 2 interactive inline charts |
 
 Contract v2 rejects `press/comparison` and `studio/spec`.

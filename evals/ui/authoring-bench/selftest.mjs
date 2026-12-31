@@ -551,6 +551,12 @@ const testScoreCliEndToEnd = () => {
     );
     assert.equal(
       cliViewportSpec([
+        { id: "desktop", width: 1200, height: 900, hasTouch: false, isMobile: false },
+      ]),
+      "1200x900",
+    );
+    assert.equal(
+      cliViewportSpec([
         { id: "w700-mobile", width: 700, height: 800, hasTouch: true, isMobile: true },
       ]),
       null,

@@ -243,7 +243,13 @@ export const cliViewportSpec = (viewports) => {
       return null;
     }
     const builtin = typeof vp.id === "string" ? BUILTIN_VIEWPORTS.get(vp.id) : undefined;
-    tokens.push(builtin ? builtin.id : `${width}x${height}`);
+    const matchesBuiltin =
+      builtin !== undefined &&
+      builtin.width === width &&
+      builtin.height === height &&
+      builtin.isMobile === Boolean(vp.isMobile) &&
+      builtin.hasTouch === Boolean(vp.hasTouch);
+    tokens.push(matchesBuiltin ? builtin.id : `${width}x${height}`);
   }
   const spec = tokens.join(",");
   let resolved;

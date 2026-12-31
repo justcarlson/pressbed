@@ -1,0 +1,20 @@
+{
+  "priority": ["preserve published data", "reduce check latency", "keep edge/node parity"],
+  "subsystems": {
+    "core": "L2",
+    "cloudflare": "L2",
+    "server": "L2",
+    "ui": "L3",
+    "deployment": "L4"
+  },
+  "core_solo": [
+    "packages/core/**",
+    "packages/cloudflare/src/do*",
+    "packages/server/src/storage/**",
+    ".github/workflows/**"
+  ],
+  "budgets": {
+    "cold_check_s": 180,
+    "incremental_check_s": 30
+  }
+}

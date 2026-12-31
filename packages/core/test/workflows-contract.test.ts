@@ -492,6 +492,7 @@ const junit = (dir: string, content: string) => {
 describe("check_junit.py", () => {
   for (const content of [
     "<testsuites/>",
+    '<testsuites><testsuite name="empty" tests="0" failures="0" errors="0" skipped="0"/></testsuites>',
     ...["failure", "error", "skipped"].map(
       (tag) => `<testsuite><testcase><${tag}/></testcase></testsuite>`,
     ),

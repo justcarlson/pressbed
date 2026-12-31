@@ -8,6 +8,8 @@ build/
 tailplan-data*.tar.gz
 .DS_Store
 test-results/
+.cache/
+__pycache__/
 node_modules/
 packages/*/dist/
 .proof/

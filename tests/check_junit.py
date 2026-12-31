@@ -1,4 +1,4 @@
-"""Reject empty, skipped, failed, or errored required test lanes."""
+"""Reject zero executed, skipped, failed, or errored required test lanes."""
 import argparse
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -7,12 +7,16 @@ import xml.etree.ElementTree as ET
 def check_report(path: Path) -> int:
     root = ET.parse(path).getroot()
     cases = list(root.iter('testcase'))
-    if not cases:
-        raise ValueError('Expected at least 1 test; found 0')
-    if any(case.find(tag) is not None for case in cases
-           for tag in ('failure', 'error', 'skipped')):
+    passed = [
+        case for case in cases
+        if not any(case.find(tag) is not None
+                   for tag in ('failure', 'error', 'skipped'))
+    ]
+    if not passed:
+        raise ValueError('Expected at least 1 executed and passed test; found 0')
+    if len(passed) != len(cases):
         raise ValueError('Required tests failed, errored, or skipped')
-    return len(cases)
+    return len(passed)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 /**
- * Cartridge host: the one place the server imports `@pressbed/artifact-docs`.
+ * Cartridge host for the server's artifact, prompt, chat and comment capabilities.
  *
  * A cartridge sees its host only through the `ArtifactHost` ports. This file builds those ports
  * from the `Store` for one caller, adds the `Authorize` policy, and offers the row-only purge that
@@ -17,6 +17,9 @@ import {
   ArtifactHost,
   ArtifactLimit,
   ArtifactNotFound,
+  nativePrompts,
+  reindexPrompt,
+  storePrompt,
 } from "@pressbed/artifact-docs";
 import type {
   Access,
@@ -25,6 +28,7 @@ import type {
   FileMeta,
   HostService,
   NewBlob,
+  PromptChange,
   Sql,
   VersionInfo,
 } from "@pressbed/artifact-docs";
@@ -51,7 +55,13 @@ import { refreshRefCount } from "./store/assets.ts";
 import { indexNames } from "./store/ingest-queue.ts";
 import { blobKey } from "./store/blob-store.ts";
 import type { Db } from "./store/db.ts";
-import { draftIdOf, insertVersionRow, saveDraftRow } from "./store/drafts.ts";
+import {
+  draftIdOf,
+  insertVersionRow,
+  saveDraftRow,
+  normalizeTagList,
+  syncTagRows,
+} from "./store/drafts.ts";
 import {
   canComment,
   canEdit,
@@ -67,6 +77,7 @@ import type { AuthConfig, Grant, Identity } from "./store/rbac.ts";
 import { siteTypeOf } from "./store/sites.ts";
 import type { StoreShape } from "./store/store.ts";
 import {
+  asDoc,
   asInt,
   asString,
   asStringArray,
@@ -77,6 +88,8 @@ import {
   truthy,
 } from "./store/util.ts";
 import type { Doc } from "./store/util.ts";
+import { DraftDispatch, draftCapabilities } from "./http/routes/draft-capabilities.ts";
+import type { Env as DispatchEnv } from "./http/routes/draft-capabilities.ts";
 import { messageOf } from "./http/routes/capability-glue.ts";
 
 /** What the host reads from the server. */
@@ -368,12 +381,96 @@ const oneChunk = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
 const putBlobOf = (env: HostEnv, blob: NewBlob) =>
   env.store.putBlob(env.limits, blob.sha256, oneChunk(blob.bytes), null).pipe(
     Effect.catchTag("PolicyLimit", (error) =>
-      Effect.fail(new ArtifactLimit({ message: error.message })),
+      Effect.fail(new ArtifactLimit({ message: messageOf(error) })),
     ),
     Effect.catch((error) =>
       Effect.fail(Predicate.isTagged(error, "ArtifactLimit") ? error : fault()),
     ),
   );
+
+/** Called with the write lock inside the transaction that owns this version. */
+const commitRows = (env: HostEnv, input: CommitInput) =>
+  Effect.gen(function* () {
+    const { db } = env.store;
+    const found = yield* env.store.resolveDraft(input.id);
+    if (found === undefined) {
+      return yield* fault();
+    }
+    const head = asInt(found["latestVersionNumber"]) ?? 0;
+    if (head !== input.expectedHead) {
+      return yield* new ArtifactConflict({
+        message: "The artifact changed since you read it.",
+        head,
+        base: input.expectedHead,
+      });
+    }
+    const next = head + 1;
+    const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
+    const entries = Object.entries(input.files);
+    const sizeBytes = entries.reduce((sum, [, meta]) => sum + meta.size, 0);
+    for (const [path, meta] of entries) {
+      const known = yield* db.get("SELECT 1 AS found FROM content_blobs WHERE sha256 = ?", [
+        meta.sha256,
+      ]);
+      if (known === undefined) {
+        return yield* fault();
+      }
+      yield* db.run(
+        "INSERT INTO draft_assets (draft_id, version, rel_path, sha256, size_bytes," +
+          " mime_type) VALUES (?, ?, ?, ?, ?, ?)",
+        [
+          input.id,
+          next,
+          path,
+          meta.sha256,
+          meta.size,
+          siteTypeOf(path) ?? "application/octet-stream",
+        ],
+      );
+    }
+    yield* insertVersionRow(db, input.id, next, {
+      versionId: newId(),
+      versionNumber: next,
+      createdAt: stamp,
+      fileSize: sizeBytes,
+      fileSha256: null,
+      contentHash: null,
+      filename: null,
+      pageCount: 0,
+      fileCount: entries.length,
+      eventType: "draft.version",
+      msg: input.msg,
+      by: input.by,
+      base: input.base,
+      caps: [...input.caps],
+    });
+    yield* saveDraftRow(db, {
+      ...found,
+      latestVersionNumber: next,
+      fileCount: entries.length,
+      sizeBytes,
+      updatedAt: stamp,
+    });
+    yield* db.run(
+      "UPDATE drafts SET kind = 'site', size_bytes = ?, caps_json = ? WHERE draft_id = ?",
+      [sizeBytes, JSON.stringify(input.caps), input.id],
+    );
+    yield* indexArtifactNames(db, input.id, asString(found["title"]) ?? "", next);
+    yield* appendEvent(db, {
+      draftId: input.id,
+      kind: "version",
+      path: null,
+      actor: input.by,
+      payload: headPayload(next, asString(found["title"]) ?? ""),
+      nowMs: yield* Clock.currentTimeMillis,
+    });
+    yield* Effect.forEach(
+      new Set(entries.map(([, meta]) => meta.sha256)),
+      (sha256) => refreshRefCount(db, sha256),
+      { discard: true },
+    );
+    return next;
+  });
 
 const filesOf = (env: HostEnv): HostService["files"] => {
   const { db } = env.store;
@@ -407,92 +504,6 @@ const filesOf = (env: HostEnv): HostService["files"] => {
       );
     });
 
-  const commitRows = (input: CommitInput) =>
-    env.store.writeLock.withPermit(
-      db.tx(
-        Effect.gen(function* () {
-          const found = yield* env.store.resolveDraft(input.id);
-          if (found === undefined) {
-            return yield* fault();
-          }
-          const head = asInt(found["latestVersionNumber"]) ?? 0;
-          if (head !== input.expectedHead) {
-            return yield* new ArtifactConflict({
-              message: "The artifact changed since you read it.",
-              head,
-              base: input.expectedHead,
-            });
-          }
-          const next = head + 1;
-          const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
-          const entries = Object.entries(input.files);
-          const sizeBytes = entries.reduce((sum, [, meta]) => sum + meta.size, 0);
-          for (const [path, meta] of entries) {
-            const known = yield* db.get("SELECT 1 AS found FROM content_blobs WHERE sha256 = ?", [
-              meta.sha256,
-            ]);
-            if (known === undefined) {
-              return yield* fault();
-            }
-            yield* db.run(
-              "INSERT INTO draft_assets (draft_id, version, rel_path, sha256, size_bytes," +
-                " mime_type) VALUES (?, ?, ?, ?, ?, ?)",
-              [
-                input.id,
-                next,
-                path,
-                meta.sha256,
-                meta.size,
-                siteTypeOf(path) ?? "application/octet-stream",
-              ],
-            );
-          }
-          yield* insertVersionRow(db, input.id, next, {
-            versionId: newId(),
-            versionNumber: next,
-            createdAt: stamp,
-            fileSize: sizeBytes,
-            fileSha256: null,
-            contentHash: null,
-            filename: null,
-            pageCount: 0,
-            fileCount: entries.length,
-            eventType: "draft.version",
-            msg: input.msg,
-            by: input.by,
-            base: input.base,
-            caps: [...input.caps],
-          });
-          yield* saveDraftRow(db, {
-            ...found,
-            latestVersionNumber: next,
-            fileCount: entries.length,
-            sizeBytes,
-            updatedAt: stamp,
-          });
-          yield* db.run(
-            "UPDATE drafts SET kind = 'site', size_bytes = ?, caps_json = ? WHERE draft_id = ?",
-            [sizeBytes, JSON.stringify(input.caps), input.id],
-          );
-          yield* indexArtifactNames(db, input.id, asString(found["title"]) ?? "", next);
-          yield* appendEvent(db, {
-            draftId: input.id,
-            kind: "version",
-            path: null,
-            actor: input.by,
-            payload: headPayload(next, asString(found["title"]) ?? ""),
-            nowMs: yield* Clock.currentTimeMillis,
-          });
-          yield* Effect.forEach(
-            new Set(entries.map(([, meta]) => meta.sha256)),
-            (sha256) => refreshRefCount(db, sha256),
-            { discard: true },
-          );
-          return next;
-        }),
-      ),
-    );
-
   return {
     versions: (id) => versionsOf(id),
     version: (id, n) => Effect.map(versionsOf(id, n), (rows) => rows[0]),
@@ -506,11 +517,13 @@ const filesOf = (env: HostEnv): HostService["files"] => {
         for (const blob of input.blobs) {
           yield* putBlobOf(env, blob);
         }
-        const next = yield* commitRows(input).pipe(
-          Effect.catch((error) =>
-            Effect.fail(Predicate.isTagged(error, "ArtifactConflict") ? error : fault()),
-          ),
-        );
+        const next = yield* env.store.writeLock
+          .withPermit(db.tx(commitRows(env, input)))
+          .pipe(
+            Effect.catch((error) =>
+              Effect.fail(Predicate.isTagged(error, "ArtifactConflict") ? error : fault()),
+            ),
+          );
         const created = yield* Effect.mapError(
           versionsOf(input.id, next),
           (error): ArtifactFault => error,
@@ -525,6 +538,30 @@ const filesOf = (env: HostEnv): HostService["files"] => {
 
 const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] => {
   const { db } = env.store;
+  // Blob uploads take their own lock. Check the captured head and doc sequence again inside the transaction.
+  const prepare = (prompt: PromptChange | undefined) =>
+    Effect.gen(function* () {
+      if (prompt === undefined) return undefined;
+      const tags =
+        prompt.tags === undefined
+          ? undefined
+          : yield* normalizeTagList(prompt.tags).pipe(
+              Effect.mapError((error) => new ArtifactLimit({ message: messageOf(error) })),
+            );
+      for (const blob of prompt.snapshot.blobs) yield* putBlobOf(env, blob);
+      return tags;
+    });
+  const commitPrompt = (id: string, prompt: PromptChange, tags: readonly string[] | undefined) =>
+    Effect.gen(function* () {
+      if (tags !== undefined) yield* syncTagRows(db, id, tags);
+      yield* storePrompt(sqlOf(db), id, caller.identity.accountId, prompt);
+      yield* commitRows(env, {
+        ...prompt.snapshot,
+        id,
+        by: caller.identity.accountId,
+        msg: "Save prompt",
+      });
+    });
   const load = (id: string) =>
     Effect.gen(function* () {
       const found = yield* Effect.mapError(findArtifact(env, id), fault);
@@ -542,120 +579,155 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
           : undefined,
       ),
     create: (input) =>
-      env.store.writeLock
-        .withPermit(
-          db.tx(
-            Effect.gen(function* () {
-              const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
-              let id = newId();
-              while (
-                (yield* db.get("SELECT 1 AS found FROM drafts WHERE draft_id = ?", [id])) !==
-                undefined
-              ) {
-                id = newId();
-              }
-              const fallback =
-                env.auth.defaultVisibility === "link" ? "workspace" : env.auth.defaultVisibility;
-              const visibility = input.visibility ?? fallback;
-              if (!interactiveVisibilities(env).includes(visibility)) {
-                return yield* new ArtifactLimit({
-                  message: `Visibility "${visibility}" is above this server's maximum.`,
+      Effect.gen(function* () {
+        const tags = yield* prepare(input.prompt);
+        return yield* env.store.writeLock
+          .withPermit(
+            db.tx(
+              Effect.gen(function* () {
+                const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
+                let id = newId();
+                while (
+                  (yield* db.get("SELECT 1 AS found FROM drafts WHERE draft_id = ?", [id])) !==
+                  undefined
+                ) {
+                  id = newId();
+                }
+                const fallback =
+                  env.auth.defaultVisibility === "link" ? "workspace" : env.auth.defaultVisibility;
+                const visibility = input.visibility ?? fallback;
+                if (!interactiveVisibilities(env).includes(visibility)) {
+                  return yield* new ArtifactLimit({
+                    message: `Visibility "${visibility}" is above this server's maximum.`,
+                  });
+                }
+                // Under a configured policy the artifact lands in the first workspace the caller
+                // may publish to, as an upload does.
+                const workspace = env.auth.policy.configured
+                  ? publishWorkspaces(caller.identity, env.auth)[0]
+                  : undefined;
+                const doc: Doc = {
+                  ...(workspace === undefined ? {} : { workspace }),
+                  draftId: id,
+                  slug: null,
+                  title: cleanText(input.title) ?? id,
+                  filename: null,
+                  latestVersionNumber: 0,
+                  createdAt: stamp,
+                  updatedAt: stamp,
+                  publicUrl: "",
+                  accountId: input.owner,
+                  description: null,
+                  kind: "site",
+                  mimeType: null,
+                  sizeBytes: 0,
+                  sha256: null,
+                  fileSha256: null,
+                  fileCount: 0,
+                  entry: "index.html",
+                  tags: tags ?? [],
+                  visibility,
+                };
+                yield* saveDraftRow(db, doc);
+                yield* db.run(
+                  "UPDATE drafts SET kind = 'site', artifact_type = ?, type_layer = ?, caps_json = '[]'," +
+                    " folder = ? WHERE draft_id = ?",
+                  [input.type, input.typeLayer, input.folder, id],
+                );
+                if (input.prompt !== undefined) yield* commitPrompt(id, input.prompt, tags);
+                const found = yield* findArtifact(env, id);
+                if (found === undefined) {
+                  return yield* fault();
+                }
+                if (input.prompt === undefined) {
+                  yield* indexArtifactNames(db, id, found.artifact.title, found.artifact.head);
+                }
+                yield* appendEvent(db, {
+                  draftId: id,
+                  kind: "meta",
+                  path: null,
+                  actor: caller.identity.accountId,
+                  payload: headPayload(found.artifact.head, found.artifact.title),
+                  nowMs: yield* Clock.currentTimeMillis,
                 });
-              }
-              // Under a configured policy the artifact lands in the first workspace the caller
-              // may publish to, as an upload does.
-              const workspace = env.auth.policy.configured
-                ? publishWorkspaces(caller.identity, env.auth)[0]
-                : undefined;
-              const doc: Doc = {
-                ...(workspace === undefined ? {} : { workspace }),
-                draftId: id,
-                slug: null,
-                title: cleanText(input.title) ?? id,
-                filename: null,
-                latestVersionNumber: 0,
-                createdAt: stamp,
-                updatedAt: stamp,
-                publicUrl: "",
-                accountId: input.owner,
-                description: null,
-                kind: "site",
-                mimeType: null,
-                sizeBytes: 0,
-                sha256: null,
-                fileSha256: null,
-                fileCount: 0,
-                entry: "index.html",
-                tags: [],
-                visibility,
-              };
-              yield* saveDraftRow(db, doc);
-              yield* db.run(
-                "UPDATE drafts SET kind = 'site', artifact_type = ?, type_layer = ?, caps_json = '[]'," +
-                  " folder = ? WHERE draft_id = ?",
-                [input.type, input.typeLayer, input.folder, id],
-              );
-              const found = yield* findArtifact(env, id);
-              if (found === undefined) {
-                return yield* fault();
-              }
-              yield* indexArtifactNames(db, id, found.artifact.title, found.artifact.head);
-              yield* appendEvent(db, {
-                draftId: id,
-                kind: "meta",
-                path: null,
-                actor: caller.identity.accountId,
-                payload: headPayload(found.artifact.head, found.artifact.title),
-                nowMs: yield* Clock.currentTimeMillis,
-              });
-              return found.artifact;
-            }),
-          ),
-        )
-        .pipe(Effect.mapError((error) => (error instanceof ArtifactLimit ? error : fault()))),
+                return found.artifact;
+              }),
+            ),
+          )
+          .pipe(
+            Effect.mapError((error) =>
+              error instanceof ArtifactLimit || error instanceof ArtifactConflict ? error : fault(),
+            ),
+          );
+      }),
     update: (id, patch) =>
-      env.store.writeLock
-        .withPermit(
-          db.tx(
-            Effect.gen(function* () {
-              const { draft } = yield* load(id);
-              if (
-                patch.visibility !== undefined &&
-                !interactiveVisibilities(env).includes(patch.visibility)
-              ) {
-                return yield* new ArtifactLimit({
-                  message: `Visibility "${patch.visibility}" is above this server's maximum.`,
+      Effect.gen(function* () {
+        const tags = yield* prepare(patch.prompt);
+        return yield* env.store.writeLock
+          .withPermit(
+            db.tx(
+              Effect.gen(function* () {
+                const found = yield* load(id);
+                const { draft, artifact: before } = found;
+                if (patch.prompt !== undefined) {
+                  // A grant can be revoked while the snapshot blobs are being written.
+                  const access = yield* accessOf(env, caller, found);
+                  if (!access?.edit || (tags !== undefined && !access.owner)) {
+                    return yield* new ArtifactForbidden({ message: "Prompt access changed." });
+                  }
+                }
+                if (
+                  patch.visibility !== undefined &&
+                  !interactiveVisibilities(env).includes(patch.visibility)
+                ) {
+                  return yield* new ArtifactLimit({
+                    message: `Visibility "${patch.visibility}" is above this server's maximum.`,
+                  });
+                }
+                const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
+                const next: Doc = {
+                  ...draft,
+                  ...(tags === undefined ? {} : { tags }),
+                  ...(patch.title === undefined ? {} : { title: cleanText(patch.title) ?? id }),
+                  ...(patch.visibility === undefined ? {} : { visibility: patch.visibility }),
+                  updatedAt: stamp,
+                };
+                yield* saveDraftRow(db, next);
+                if (patch.prompt !== undefined) yield* commitPrompt(id, patch.prompt, tags);
+                else if (before.type === "prompt" && patch.title !== undefined)
+                  yield* reindexPrompt(db.run, id);
+                if (patch.folder !== undefined) {
+                  yield* db.run("UPDATE drafts SET folder = ? WHERE draft_id = ?", [
+                    patch.folder,
+                    id,
+                  ]);
+                }
+                const { artifact } = yield* load(id);
+                if (patch.prompt === undefined) {
+                  yield* indexArtifactNames(db, id, artifact.title, artifact.head);
+                }
+                yield* appendEvent(db, {
+                  draftId: id,
+                  kind: "meta",
+                  path: null,
+                  actor: caller.identity.accountId,
+                  payload: headPayload(artifact.head, artifact.title),
+                  nowMs: yield* Clock.currentTimeMillis,
                 });
-              }
-              const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
-              const next: Doc = {
-                ...draft,
-                ...(patch.title === undefined ? {} : { title: cleanText(patch.title) ?? id }),
-                ...(patch.visibility === undefined ? {} : { visibility: patch.visibility }),
-                updatedAt: stamp,
-              };
-              yield* saveDraftRow(db, next);
-              if (patch.folder !== undefined) {
-                yield* db.run("UPDATE drafts SET folder = ? WHERE draft_id = ?", [
-                  patch.folder,
-                  id,
-                ]);
-              }
-              const { artifact } = yield* load(id);
-              yield* indexArtifactNames(db, id, artifact.title, artifact.head);
-              yield* appendEvent(db, {
-                draftId: id,
-                kind: "meta",
-                path: null,
-                actor: caller.identity.accountId,
-                payload: headPayload(artifact.head, artifact.title),
-                nowMs: yield* Clock.currentTimeMillis,
-              });
-              return artifact;
-            }),
-          ),
-        )
-        .pipe(Effect.mapError((error) => (error instanceof ArtifactLimit ? error : fault()))),
+                return artifact;
+              }),
+            ),
+          )
+          .pipe(
+            Effect.mapError((error) =>
+              error instanceof ArtifactLimit ||
+              error instanceof ArtifactConflict ||
+              error instanceof ArtifactForbidden
+                ? error
+                : fault(),
+            ),
+          );
+      }),
     remove: (id) =>
       Effect.gen(function* () {
         const { artifact, draft } = yield* load(id);
@@ -736,7 +808,7 @@ const authorizeFor = (env: HostEnv, caller: HostCaller | undefined) =>
   Layer.succeed(
     Authorize,
     Authorize.of({
-      authorize: ({ capabilityName }) => {
+      authorize: ({ capabilityName, input }) => {
         if (caller === undefined || caller.identity.accountId === "anonymous") {
           return Effect.fail(AuthorizationDenied.refusal(capabilityName, "unauthenticated"));
         }
@@ -747,7 +819,10 @@ const authorizeFor = (env: HostEnv, caller: HostCaller | undefined) =>
             : Effect.fail(AuthorizationDenied.refusal(capabilityName, "forbidden"));
         }
         // Creating an artifact is publishing: it needs the same right as an upload.
-        return capabilityName === "artifact_create" && !canPublish(caller.identity, env.auth)
+        const creates =
+          capabilityName === "artifact_create" ||
+          (capabilityName === "upsert_prompt" && asDoc(input)?.["draftId"] === undefined);
+        return creates && !canPublish(caller.identity, env.auth)
           ? Effect.fail(AuthorizationDenied.refusal(capabilityName, "forbidden"))
           : Effect.void;
       },
@@ -755,8 +830,13 @@ const authorizeFor = (env: HostEnv, caller: HostCaller | undefined) =>
   );
 
 /** The layers a cartridge capability needs for one request. */
-export const cartridgeLayer = (env: HostEnv, caller: HostCaller | undefined) =>
-  Layer.merge(
+export const cartridgeLayer = (
+  env: HostEnv,
+  caller: HostCaller | undefined,
+  dispatch?: DispatchEnv,
+) =>
+  Layer.mergeAll(
+    dispatch === undefined ? Layer.empty : Layer.succeed(DraftDispatch, dispatch),
     authorizeFor(env, caller),
     caller === undefined
       ? Layer.empty
@@ -932,18 +1012,36 @@ export const executeMcpTool = (
   caller: HostCaller | undefined,
   spec: McpToolSpec,
   args: unknown,
+  dispatch?: DispatchEnv,
 ) =>
   afterCommit(
     env,
-    Effect.provide(spec.execute(args), cartridgeLayer(env, caller)) as Effect.Effect<
+    Effect.provide(spec.execute(args), cartridgeLayer(env, caller, dispatch)) as Effect.Effect<
       unknown,
       unknown
     >,
   );
 
+/** Native prompt methods use the same identity and host as the corresponding read tools. */
+export const executeNativePrompts = Effect.fn("mcp.prompts")(function* (
+  env: HostEnv,
+  caller: HostCaller,
+  method: "prompts/list" | "prompts/get",
+  params: unknown,
+) {
+  if (caller.scope === "turn" || caller.identity.accountId === "anonymous") {
+    return yield* AuthorizationDenied.refusal(method, "forbidden");
+  }
+  return yield* Effect.provideService(
+    nativePrompts(method, params),
+    ArtifactHost,
+    hostFor(env, caller),
+  );
+});
+
 /** The MCP tool specs of these capabilities. */
 export const mcpToolSpecs = (
-  capabilities: ReadonlyArray<AnyCapability> = servedCapabilities(),
+  capabilities: ReadonlyArray<AnyCapability> = [...draftCapabilities, ...servedCapabilities()],
 ): ReadonlyArray<McpToolSpec> => toMcpTools(capabilities);
 
 /** A failure as an HTTP status and JSON body. */

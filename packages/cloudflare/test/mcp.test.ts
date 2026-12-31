@@ -89,12 +89,71 @@ const ok = (reply: {
 };
 
 const toolNames = (reply: { readonly body: Json }): ReadonlyArray<string> =>
-  (reply.body["result"].tools as ReadonlyArray<{ name: string }>)
-    .map((tool) => tool.name)
-    .filter((name) => name.startsWith("pressbed_"))
-    .sort();
+  (reply.body["result"].tools as ReadonlyArray<{ name: string }>).map((tool) => tool.name).sort();
 
 describe("MCP on workerd", () => {
+  it("advertises the resource and serves versioned FTS prompts from Durable Object SQLite", async () => {
+    const path = "/.well-known/oauth-protected-resource";
+    const denied = await mf.dispatchFetch(ORIGIN + "/mcp", { method: "POST", body: "{}" });
+    assert.strictEqual(denied.status, 401);
+    assert.strictEqual(
+      denied.headers.get("www-authenticate"),
+      `Bearer resource_metadata="${ORIGIN}${path}/mcp"`,
+    );
+    await denied.text();
+    for (const url of [ORIGIN + path, ORIGIN + path + "/mcp"]) {
+      const response = await mf.dispatchFetch(url);
+      assert.deepStrictEqual(await response.json(), {
+        resource: ORIGIN + "/mcp",
+        resource_name: "Pressbed",
+        bearer_methods_supported: ["header"],
+        scopes_supported: ["pressbed:read", "pressbed:write"],
+      });
+      const head = await mf.dispatchFetch(url, { method: "HEAD" });
+      assert.strictEqual(head.status, 200);
+      assert.strictEqual(await head.text(), "");
+    }
+    const rw = await key("rw");
+    const ro = await key("ro");
+    const hello = await rpc(ro, "initialize", { protocolVersion: "2025-11-25" });
+    assert.strictEqual(hello.body["result"].protocolVersion, "2025-11-25");
+    const draftId = ok(
+      await call(rw, "upsert_prompt", {
+        title: "Willow",
+        tags: ["lagoon"],
+        whenToUse: "During storms",
+        body: "Shelter {{animal}}",
+        variables: [{ name: "animal", default: "egret" }],
+      }),
+    )["draftId"];
+    const query = "willow lagoon storms shelter";
+    assert.strictEqual(
+      ok(await call(ro, "search_drafts", { query }))["drafts"][0].draftId,
+      draftId,
+    );
+    assert.strictEqual(
+      ok(await call(ro, "list_prompts", { query }))["prompts"][0].draftId,
+      draftId,
+    );
+    assert.strictEqual((await rpc(ro, "prompts/list")).body["result"].prompts[0].name, draftId);
+    assert.strictEqual(
+      (await rpc(ro, "prompts/get", { name: draftId })).body["result"].messages[0].content.text,
+      "Shelter egret",
+    );
+    const changed = ok(await call(rw, "patch_prompt", { draftId, body: "Return {{animal}}" }));
+    assert.strictEqual(changed["version"], 2);
+    ok(await call(rw, "pressbed_tag", { ref: draftId, tags: ["forest"] }));
+    ok(await call(rw, "artifact_update", { ref: draftId, title: "Cedar" }));
+    assert.deepStrictEqual(ok(await call(ro, "list_prompts", { query }))["prompts"], []);
+    assert.strictEqual(
+      ok(await call(ro, "search_drafts", { query: "cedar forest storms return" }))["drafts"][0]
+        .draftId,
+      draftId,
+    );
+    assert.strictEqual(ok(await call(ro, "get_prompt", { draftId }))["body"], "Return {{animal}}");
+    ok(await call(rw, "delete_artifact", { ref: draftId }));
+  });
+
   it("answers initialize and refuses a bad method, a missing key and a worker key", async () => {
     const hello = await rpc(TOKEN, "initialize", { protocolVersion: "2025-06-18" });
     assert.strictEqual(hello.status, 200, hello.text);
@@ -128,14 +187,28 @@ describe("MCP on workerd", () => {
   it("lists the tools of each key scope and refuses a write from a ro key", async () => {
     const ro = await key("ro");
     const roTools = toolNames(await rpc(ro, "tools/list"));
-    assert.deepStrictEqual(roTools, [
-      "pressbed_get",
-      "pressbed_list",
-      "pressbed_read_text",
-      "pressbed_search",
-    ]);
+    assert.sameMembers(
+      [...roTools],
+      [
+        "get_draft",
+        "list_drafts",
+        "read_text",
+        "search_drafts",
+        "list_artifacts",
+        "get_artifact",
+        "list_versions",
+        "read_file",
+        "get_document",
+        "list_documents",
+        "list_prompts",
+        "get_prompt",
+        "list_comments",
+        "list_chats",
+        "get_chat",
+      ],
+    );
     const rwTools = toolNames(await rpc(await key("rw"), "tools/list"));
-    assert.strictEqual(rwTools.length, 11);
+    assert.strictEqual(rwTools.length, 40);
     assert.isTrue(roTools.every((name) => rwTools.includes(name)));
 
     const refused = await call(ro, "pressbed_put_doc", { content: "# No" });
@@ -226,7 +299,8 @@ describe("MCP on workerd", () => {
     const reply = await response.text();
     assert.strictEqual(response.status, 200, reply);
     const listed = parse(reply)["result"].tools as ReadonlyArray<{ name: string }>;
-    assert.strictEqual(listed.filter((tool) => tool.name.startsWith("pressbed_")).length, 11);
+    assert.strictEqual(listed.length, 40);
+    assert.isFalse(listed.some((tool) => tool.name.startsWith("pressbed_")));
   });
 
   it("gives a media download URL that opens and reads text put without a type", async () => {

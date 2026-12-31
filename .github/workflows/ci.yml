@@ -125,6 +125,35 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      - name: Cache verified MCP gateway checker
+        id: gateway-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/mcp-gateway-check
+          key: mcp-gateway-check-${{ runner.os }}-3fd290ab5c50d8aaadc5ba3e40ba8a2bd0119355-c2754fb4e0e7a7fe7a901a593d7645f9984b95569da60ae0bc3ee4ce98b7b940
+      # Upstream excludes dist/ from Git. Build its frozen tree only on a cache miss.
+      - name: Build pinned MCP gateway checker
+        if: steps.gateway-cache.outputs.cache-hit != 'true'
+        env:
+          REVISION: '3fd290ab5c50d8aaadc5ba3e40ba8a2bd0119355'
+        run: |
+          source_dir="$RUNNER_TEMP/mcp-gateway-spec"
+          mkdir -p "$source_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/justcarlson/mcp-gateway-spec/archive/$REVISION.tar.gz" \
+            --output "$RUNNER_TEMP/gateway.tar.gz"
+          tar -xzf "$RUNNER_TEMP/gateway.tar.gz" -C "$source_dir" --strip-components=1
+          cd "$source_dir"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          install -Dm755 dist/mcp-gateway-check.mjs "$RUNNER_TOOL_CACHE/mcp-gateway-check/mcp-gateway-check.mjs"
+      - name: Verify checker and check the MCP contract offline
+        env:
+          MCP_GATEWAY_CHECK_BIN: ${{ runner.tool_cache }}/mcp-gateway-check/mcp-gateway-check.mjs
+          CHECKER_SHA256: 'c2754fb4e0e7a7fe7a901a593d7645f9984b95569da60ae0bc3ee4ce98b7b940'
+        run: |
+          echo "$CHECKER_SHA256  $MCP_GATEWAY_CHECK_BIN" | sha256sum --check
+          pnpm run check:mcp
       - name: Format, lint, knip, typecheck, and bundle check
         run: |
           pnpm run format:check

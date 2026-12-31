@@ -1030,18 +1030,18 @@ describe("e2e suite 1: artifact API and command", () => {
           const rwNames = listNames(yield* mcp(world, rw, "tools/list"));
           const roNames = listNames(yield* mcp(world, ro, "tools/list"));
           assert.includeMembers(rwNames, [
-            "artifact_create",
-            "artifact_commit",
-            "artifact_doc_put",
-            "artifact_delete",
-            "comment_create",
+            "create_artifact",
+            "commit_version",
+            "upsert_document",
+            "delete_artifact",
+            "create_comment",
           ]);
-          assert.includeMembers(roNames, ["artifact_list", "artifact_get", "artifact_doc_get"]);
+          assert.includeMembers(roNames, ["list_artifacts", "get_artifact", "get_document"]);
           for (const name of [
-            "artifact_create",
-            "artifact_commit",
-            "artifact_doc_put",
-            "artifact_delete",
+            "create_artifact",
+            "commit_version",
+            "upsert_document",
+            "delete_artifact",
           ]) {
             assert.notInclude(roNames, name);
           }

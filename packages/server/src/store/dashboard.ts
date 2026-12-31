@@ -341,7 +341,10 @@ export const searchFts = (
       " bm25(artifact_search, 0.0, 0.0, 1.0) AS rank," +
       ` ${rankOnly ? "''" : `snippet(artifact_search, 2, ${MARK})`} AS s0` +
       " FROM artifact_search JOIN drafts AS d ON d.draft_id = artifact_search.draft_id" +
-      ` WHERE artifact_search MATCH ?${drafts}`;
+      ` WHERE artifact_search MATCH ?${drafts}` +
+      (excludeTags
+        ? " AND (d.artifact_type IS NOT 'prompt' OR artifact_search.path != 'prompt')"
+        : " AND artifact_search.path != 'prompt#shared'");
     const nameBase =
       "SELECT asset_name_trigram.draft_id AS draft_id, 0 AS rank, '' AS s0" +
       " FROM asset_name_trigram JOIN drafts AS d ON d.draft_id = asset_name_trigram.draft_id" +

@@ -8,6 +8,7 @@ import * as artifacts from "./artifacts.ts";
 import * as contracts from "./contracts.ts";
 import * as docs from "./docs.ts";
 import { SNAPSHOT_PREFIX } from "./files.ts";
+import { promptCapabilities } from "./prompts.ts";
 import * as versions from "./versions.ts";
 
 export const artifactCapabilities = [
@@ -25,6 +26,7 @@ export const artifactCapabilities = [
   implement(contracts.artifactDocPatch, docs.docPatch),
   implement(contracts.artifactDocDelete, docs.docDelete),
   implement(contracts.artifactCheckpoint, versions.checkpoint),
+  ...promptCapabilities,
 ] as const;
 
 /**

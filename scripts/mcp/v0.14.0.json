@@ -1,0 +1,1148 @@
+{
+  "tools": [
+    {
+      "name": "pressbed_list",
+      "description": "List your drafts: documents, files, media and sites. Newest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "active",
+              "all",
+              "archived",
+              "favorites",
+              "deleted"
+            ]
+          },
+          "tag": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "pressbed_search",
+      "description": "Search the text, title and tags of your drafts. Each hit has a snippet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "active",
+              "all",
+              "archived",
+              "favorites",
+              "deleted"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "pressbed_get",
+      "description": "Read one draft: its metadata, plus any of summary, transcript, files (one page) and a download URL. Without include, you get the summary and the download URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,40}$",
+            "description": "A draft id or slug."
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "transcript",
+                "files",
+                "download"
+              ]
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "pressbed_read_text",
+      "description": "Read the text of a document or a text file, one window at a time. The reply says where the next window starts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,40}$",
+            "description": "A draft id or slug."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262144
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "pressbed_put_doc",
+      "description": "Publish a Markdown or plain-text document. Send draftId or an existing slug to add a version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "markdown",
+              "text"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "draftId": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pressbed_publish_ui",
+      "description": "Bundle and strictly verify a Pressbed UI HTML page, then publish it. Compiles inline data-viz-data charts and refuses pages with errors (or warnings when strict is true) before creating a draft.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "minLength": 1
+          },
+          "filename": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "draftId": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "standalone"
+            ]
+          },
+          "strict": {
+            "type": "boolean"
+          },
+          "allowCustomJs": {
+            "type": "boolean"
+          },
+          "allowExternalAssets": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "html"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pressbed_put_file",
+      "description": "Store a file as a draft. Send text or contentBase64, not both. The size and type limits of the HTTP upload apply. Use `pressbed put` for a large file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string"
+          },
+          "contentBase64": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "filename"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pressbed_tag",
+      "description": "Change the tags of a draft: replace them with tags, or add and remove some.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,40}$",
+            "description": "A draft id or slug."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pressbed_trash",
+      "description": "Move a draft to the trash. Its internet links stop working.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,40}$",
+            "description": "A draft id or slug."
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pressbed_restore",
+      "description": "Bring a draft back from the trash.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,40}$",
+            "description": "A draft id or slug."
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pressbed_reindex",
+      "description": "Run the ingest pipeline on a draft again: text, summary, transcript and previews.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,40}$",
+            "description": "A draft id or slug."
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_create",
+      "description": "Create an empty artifact. `layer` names a type artifact (`design`, `design@2`) whose files sit under this artifact's own.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "page",
+              "design",
+              "slides",
+              "doc",
+              "sheet",
+              "whiteboard",
+              "type"
+            ]
+          },
+          "layer": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "workspace",
+              "authenticated"
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_list",
+      "description": "List the artifacts you can view, newest first. `q` keeps those whose title, folder, type or slug holds it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "q": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "artifact_get",
+      "description": "Read one artifact's record and your role on it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "artifact_update",
+      "description": "Change an artifact's title (editor), or its folder or visibility (owner).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "title": {
+            "type": "string"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "workspace",
+              "authenticated"
+            ]
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_delete",
+      "description": "Delete an artifact with its versions and documents. Owner only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_versions",
+      "description": "List an artifact's versions, newest last.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "artifact_commit",
+      "description": "Commit files as a new version. `base` is the head you planned from: a newer head fails with a conflict. `files` maps a path to text, `{base64}` or null (delete). `from` restores version N; `restoreDocs` also restores its checkpointed documents. `copy` entries read `dest=ID[@N]:path`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "base": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "keep": {
+            "type": "boolean"
+          },
+          "caps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "from": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "restoreDocs": {
+            "type": "boolean"
+          },
+          "copy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rm": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "base64": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "base64"
+                  ],
+                  "additionalProperties": true
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_read_file",
+      "description": "Read one file of an artifact at a version (default the head). A missing or too-new version reads the head.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "path": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "ref",
+          "path"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "artifact_doc_get",
+      "description": "Read one document of an artifact.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "path"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "artifact_doc_list",
+      "description": "List the documents you may read, optionally under a path prefix.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "artifact_doc_put",
+      "description": "Create or replace one JSON document. `ifMatch` is the revision you read.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "path": {
+            "type": "string"
+          },
+          "data": {},
+          "ifMatch": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Required document revision; 0 means the document must not exist"
+          }
+        },
+        "required": [
+          "ref",
+          "path",
+          "data"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_doc_patch",
+      "description": "Merge top-level keys into a JSON object document. A missing document is created from `data`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "path": {
+            "type": "string"
+          },
+          "data": {},
+          "ifMatch": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Required document revision; 0 means the document must not exist"
+          }
+        },
+        "required": [
+          "ref",
+          "path",
+          "data"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_doc_delete",
+      "description": "Delete one document.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "path": {
+            "type": "string"
+          },
+          "ifMatch": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Required document revision; 0 means the document must not exist"
+          }
+        },
+        "required": [
+          "ref",
+          "path"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "artifact_checkpoint",
+      "description": "Snapshot the shared documents (not comments, chats or per-user documents) into a new immutable version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "comment_list",
+      "description": "List the comment threads of an artifact, each with its integrity check.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "comment_create",
+      "description": "Start a comment thread. The server stamps the author and the time. `anchor` is a JSON value that says what the comment is about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text, 1 to 10000 characters"
+          },
+          "anchor": {}
+        },
+        "required": [
+          "ref",
+          "text"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "comment_reply",
+      "description": "Add a message to a thread. The thread's history is checked first and a message is never edited afterwards.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          },
+          "text": {
+            "type": "string",
+            "description": "Message text, 1 to 10000 characters"
+          }
+        },
+        "required": [
+          "ref",
+          "id",
+          "text"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "comment_resolve",
+      "description": "Mark a thread resolved, or open it again with `resolved: false`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          },
+          "resolved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "comment_send_agent",
+      "description": "Ask the artifact's agent to act on a thread (`requested`, an editor), or report the outcome (`delivered` or `failed`, a node key that holds a request).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "delivered",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "comment_delete",
+      "description": "Delete a whole thread. Editor only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "id": {
+            "type": "string",
+            "description": "Comment id"
+          }
+        },
+        "required": [
+          "ref",
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "chat_list",
+      "description": "List your agent chats on an artifact. Only the artifact's owner has any.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "chat_get",
+      "description": "Read one agent chat with all its messages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "sid": {
+            "type": "string",
+            "description": "Chat id"
+          }
+        },
+        "required": [
+          "ref",
+          "sid"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "chat_create",
+      "description": "Start an agent chat with a first message. The chat is requested at once; `host` names the machine whose agent answers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "host": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "host",
+          "title",
+          "text"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "chat_reply",
+      "description": "Add to a chat. The owner sends `text` (the chat is requested again). The machine that runs the agent may bind `thread` once and report `state` (`delivered` or `failed` with `error`). The bound agent thread sends `text` as an agent message.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "sid": {
+            "type": "string",
+            "description": "Chat id"
+          },
+          "text": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "delivered",
+              "failed"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "sid"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "chat_retry",
+      "description": "Ask the agent again after a failure: a failed chat becomes requested and its error clears.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Artifact id or slug"
+          },
+          "sid": {
+            "type": "string",
+            "description": "Chat id"
+          }
+        },
+        "required": [
+          "ref",
+          "sid"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+[[waiver]]
+rule = "DISC-1"
+target = "*"
+owner = "justcarlson"
+reason = "Native MCP clients discover all 40 tools in a single list. Scope filtering limits reads and turns. DISC-2 and the 40-tool budget remain enforced."
+expires = 2027-05-31

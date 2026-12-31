@@ -6,6 +6,7 @@ import type { Role } from "./access.ts";
 import { parseDocPath, isPrivatePath, ruleFor } from "./doc-path.ts";
 import type { DocPath } from "./doc-path.ts";
 import { ArtifactConflict, ArtifactForbidden, ArtifactLimit, ArtifactNotFound } from "./errors.ts";
+import { reindexPrompt } from "./prompt-index.ts";
 import { ArtifactHost } from "./ports.ts";
 import type { Access, Caller, Sql } from "./ports.ts";
 
@@ -68,22 +69,34 @@ export const saveState = (
   );
 
 /** The search index holds shared documents only: never `_*` or `users/*`. */
-export const reindexDoc = (sql: Sql, id: string, path: string, body: string | undefined) =>
-  isPrivatePath(path)
-    ? Effect.void
-    : sql
-        .run("DELETE FROM artifact_search WHERE draft_id = ? AND path = ?", [id, path])
-        .pipe(
-          Effect.andThen(
-            body === undefined
-              ? Effect.void
-              : sql.run("INSERT INTO artifact_search (draft_id, path, body) VALUES (?, ?, ?)", [
-                  id,
-                  path,
-                  body,
-                ]),
-          ),
-        );
+export const reindexDoc = Effect.fnUntraced(function* (
+  sql: Sql,
+  id: string,
+  path: string,
+  body: string | undefined,
+) {
+  if (isPrivatePath(path)) return;
+  if (path === "prompt") {
+    const draft = yield* sql.get(
+      "SELECT 1 FROM drafts WHERE draft_id=? AND artifact_type='prompt'",
+      [id],
+    );
+    if (draft !== undefined) return yield* reindexPrompt(sql.run, id);
+  }
+  yield* sql
+    .run("DELETE FROM artifact_search WHERE draft_id = ? AND path = ?", [id, path])
+    .pipe(
+      Effect.andThen(
+        body === undefined
+          ? Effect.void
+          : sql.run("INSERT INTO artifact_search (draft_id, path, body) VALUES (?, ?, ?)", [
+              id,
+              path,
+              body,
+            ]),
+      ),
+    );
+});
 
 export const logEvent = (
   sql: Sql,
@@ -132,18 +145,21 @@ const mayReadChat = (caller: Caller, body: string): boolean => {
   return isRecord(value) && value["owner"] === caller.principal;
 };
 
-/**
- * Comments and chats carry a hash chain and an owner rule that only their own cartridges check, so
- * the generic document capabilities never write or delete them.
- */
-const refuseSystem = (doc: DocPath) =>
-  doc.kind === "comment" || doc.kind === "chat"
+/** Only the owning capabilities maintain comment chains, chat ownership and prompt versions. */
+const refuseSystem = (access: Access, doc: DocPath) => {
+  if (access.artifact.type === "prompt" && doc.path === "prompt") {
+    return Effect.fail(
+      new ArtifactForbidden({ message: "Use the prompt tools to change a prompt template." }),
+    );
+  }
+  return doc.kind === "comment" || doc.kind === "chat"
     ? Effect.fail(
         new ArtifactForbidden({
           message: "Comments and chats are written through their own capabilities.",
         }),
       )
     : Effect.void;
+};
 
 export const checkIfMatch = (ifMatch: number | undefined, existing: DocRow | undefined) => {
   const actual = existing?.rev ?? 0;
@@ -329,7 +345,7 @@ const writeDoc = (mode: "put" | "patch") =>
     if (input.data === undefined) {
       return yield* invalid("A document needs data.");
     }
-    yield* refuseSystem(doc);
+    yield* refuseSystem(access, doc);
     const nowMs = yield* Clock.currentTimeMillis;
     const id = access.artifact.id;
     const { sql, caller } = host;
@@ -370,7 +386,7 @@ export const docDelete = Effect.fn("artifact.doc.delete")(function* docDelete(in
   const access = yield* requireView(input.ref);
   const doc = yield* parsePath(input.path);
   yield* authorize(access, doc, "write", host.caller);
-  yield* refuseSystem(doc);
+  yield* refuseSystem(access, doc);
   const nowMs = yield* Clock.currentTimeMillis;
   const id = access.artifact.id;
   const { sql, caller } = host;

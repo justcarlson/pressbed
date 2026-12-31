@@ -8,6 +8,7 @@
  */
 import { Effect, Option } from "effect";
 import type { Semaphore } from "effect";
+import { reindexPrompt } from "@pressbed/artifact-docs";
 import { validateHtml } from "@pressbed/core/html-validator";
 import {
   MAX_BULK_DRAFTS,
@@ -911,6 +912,11 @@ export const syncDraftTags = (
         tags.join(" "),
         draftId,
       ]);
+      const prompt = yield* db.get(
+        "SELECT 1 FROM drafts WHERE draft_id=? AND artifact_type='prompt'",
+        [draftId],
+      );
+      if (prompt !== undefined) yield* reindexPrompt(db.run, draftId);
     }
   });
 

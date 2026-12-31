@@ -6,6 +6,8 @@ import {
   ApprovalDenied,
   AuthorizationDenied,
   Authorize,
+  defineContract,
+  implement,
   InvalidInput,
   toMcpTools,
 } from "../src/index.ts";
@@ -51,6 +53,28 @@ describe("toMcpTools", () => {
       properties: {},
       type: "object",
     });
+  });
+
+  it("keeps the contract name and inlines named schemas on both sides of an MCP rename", () => {
+    const item = Schema.Struct({ id: Schema.String }).annotate({ identifier: "Item" });
+    const contract = defineContract("item_get", {
+      mcpName: "get_item",
+      annotations: { title: "Get item", readOnly: true },
+      description: "Read one item.",
+      input: Schema.Struct({ item }),
+      output: Schema.Struct({ items: Schema.Array(item) }),
+      failure: Schema.Never,
+    });
+    const [tool] = toMcpTools([
+      implement(contract, (input) => Effect.succeed({ items: [input.item] })),
+    ]);
+    assert.isDefined(tool);
+    assert.strictEqual(tool.contractName, "item_get");
+    assert.strictEqual(tool.name, "get_item");
+    assert.strictEqual(tool.title, "Get item");
+    assert.notMatch(JSON.stringify([tool.inputSchema, tool.outputSchema]), /\$(?:ref|defs)/u);
+    assert.deepStrictEqual(tool.outputSchema["required"], ["items"]);
+    assert.include(JSON.stringify(tool.outputSchema), '"id":{"type":"string"}');
   });
 
   it("derives access and the MCP hints from the contract annotations", () => {

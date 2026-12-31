@@ -1,0 +1,6 @@
+[[waiver]]
+rule = "GRP-4"
+target = "pressbed"
+owner = "justcarlson"
+reason = "One upstream and credential serve six related tool families. Keep a single stable namespace with progressive discovery and scope filtering."
+expires = 2027-05-31

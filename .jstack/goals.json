@@ -16,5 +16,41 @@
   "budgets": {
     "cold_check_s": 180,
     "incremental_check_s": 30
+  },
+  "prose": {
+    "markdown_allowlist": [
+      ".github/pull_request_template.md",
+      "AGENTS.md",
+      "CHANGELOG.md",
+      "ENFORCEMENT.md",
+      "PROJECT_GOALS.md",
+      "README.md",
+      "SECURITY.md",
+      "SUPPORT.md",
+      "THIRD_PARTY_NOTICES.md",
+      "docs/auth-oidc.md",
+      "docs/cloudflare.md",
+      "docs/deploy.md",
+      "docs/mcp.md",
+      "docs/public-sharing.md",
+      "packages/AGENTS.md",
+      "packages/cloudflare/README.md",
+      "skills/pressbed/SKILL.md",
+      "skills/tailplan/SKILL.md"
+    ],
+    "markdown_external_paths": {
+      "CHANGELOG.md": ["tests/test_share_duo_browser.py"],
+      "packages/AGENTS.md": ["node_modules/effect/AGENTS.md"]
+    },
+    "ignore": [
+      "npm/bin/pressbed.mjs",
+      "packages/core/src/preview-atlases/**",
+      "packages/ui/src/interactive-runtime-bundle.ts",
+      "packages/ui/src/viz/chart-runtime-bundle.ts",
+      "scripts/oxlint-plugin-executor/rules/!(known-pressbed-env|no-vitest-import).js"
+    ],
+    "max_legacy_comments": 7755,
+    "max_legacy_markdown_files": 14,
+    "max_markdown_bytes": 121239
   }
 }

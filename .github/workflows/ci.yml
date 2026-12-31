@@ -26,9 +26,44 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A pull request checks out a merge commit. Its first parent is the base.
-          fetch-depth: 2
+          # Fetch full history for scope checks and the prose ratchet base.
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: Cache verified jstack
+        id: jstack-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/jstack/0c6668fcb3c3f8b88ccb871c0cd80a5e1da38f53
+          key: jstack-${{ runner.os }}-0c6668fcb3c3f8b88ccb871c0cd80a5e1da38f53-0e95892bbecffcdc776c3d6accd1001dcf6ef9950fd0915c486cd481d62fb67d
+      - name: Install verified jstack
+        if: steps.jstack-cache.outputs.cache-hit != 'true'
+        env:
+          JSTACK_REVISION: '0c6668fcb3c3f8b88ccb871c0cd80a5e1da38f53'
+          JSTACK_SHA256: '0e95892bbecffcdc776c3d6accd1001dcf6ef9950fd0915c486cd481d62fb67d'
+          JSTACK_DIR: ${{ runner.tool_cache }}/jstack/0c6668fcb3c3f8b88ccb871c0cd80a5e1da38f53
+        run: |
+          mkdir -p "$JSTACK_DIR"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://raw.githubusercontent.com/justcarlson/jstack/${JSTACK_REVISION}/bin/jstack.mjs" \
+            --output "$RUNNER_TEMP/jstack.mjs"
+          echo "$JSTACK_SHA256  $RUNNER_TEMP/jstack.mjs" | sha256sum --check
+          install -m 755 "$RUNNER_TEMP/jstack.mjs" "$JSTACK_DIR/jstack.mjs"
+      - name: Check comment and Markdown prose ratchet
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+          JSTACK_BIN: ${{ runner.tool_cache }}/jstack/0c6668fcb3c3f8b88ccb871c0cd80a5e1da38f53/jstack.mjs
+          JSTACK_SHA256: '0e95892bbecffcdc776c3d6accd1001dcf6ef9950fd0915c486cd481d62fb67d'
+        run: |
+          base_ref="${BASE_REF:-main}"
+          if ! git rev-parse --verify --quiet "origin/${base_ref}^{commit}" > /dev/null; then
+            git fetch --no-tags origin "${base_ref}:refs/remotes/origin/${base_ref}"
+          fi
+          echo "$JSTACK_SHA256  $JSTACK_BIN" | sha256sum --check
+          node "$JSTACK_BIN" gate prose self-test
+          node "$JSTACK_BIN" gate prose --base "origin/${base_ref}"
       - id: scope
         name: Decide CI scope and check rules
         run: python3 .github/scripts/ci_scope.py

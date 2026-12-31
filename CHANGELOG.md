@@ -6,6 +6,8 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-30
+
 - Add semantic finance tokens (`--viz-up`, `--viz-down`, `--viz-flat`, `--viz-up-soft`, `--viz-down-soft`, `--viz-crosshair`, `--viz-annotation`) with CVD-safe variants.
   All launch packs, surfaces, high-contrast modes and `t3-embed` bridges now solve these tokens.
 - Add 29 finance and analytical chart marks to `pressbed ui chart`.
@@ -13,6 +15,15 @@ The project uses semantic version numbers.
   Charts now support `time` and `tradingTime` scales, financial number formatting, series normalization and secondary right Y-axes.
 - Add the certified `pb-chart` interactive runtime (`--interactive`) with SHA-256 verification and automatic bundle deduplication in `pressbed ui bundle`.
   Add broadcast-grade chart animations (`--animate`), `buildFinanceSiteRecipe` for `/s/` workbenches and native 16:9 live-stream slide decks (`data-slot="deck"`, `pressbed ui init --deck`).
+- Add an end-user visual verification engine with dark and light palette, button and slide deck fixes.
+  Prevent uploads from downgrading pages stamped with a newer UI version such as `1.1.0`.
+- Fix preview and handshake races, harden timeouts and shard browser CI suites.
+- Bundle inline `data-viz-data` charts in `pressbed ui bundle` and expand archetype starters.
+  Add the certified `pb-interactive` runtime for tabs, accordions, sorting, filtering and live controls.
+  Fix offline and lint checks and minify the standalone CLI bundle.
+- Add `pressbed ui visual` for headless Chromium checks across multiple viewports.
+  Add atomic `pressbed ui publish` and the `pressbed_publish_ui` MCP tool, bringing `rw` keys to 11 tools.
+  Streamline the Pressbed UI skill to default plans and reports to bundled HTML.
 
 ## 0.13.0 - 2026-12-24
 

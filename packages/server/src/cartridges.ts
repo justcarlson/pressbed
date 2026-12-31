@@ -49,7 +49,7 @@ import type {
   RowPurge,
 } from "@pressbed/capability";
 import { appendEvent, deletePayload, headPayload, realtimeCartridge } from "@pressbed/realtime";
-import { Clock, Effect, Layer, Option, Predicate, Schema } from "effect";
+import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import type { ContentLimits } from "./store/assets.ts";
 import { refreshRefCount } from "./store/assets.ts";
 import { indexNames } from "./store/ingest-queue.ts";
@@ -755,17 +755,61 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
 
 // --- Host --------------------------------------------------------------------------------------
 
+const principalOf = (caller: HostCaller) =>
+  caller.passive === true ? "" : caller.identity.accountId;
+
+const visibleById = Effect.fnUntraced(function* (env: HostEnv, caller: HostCaller, id: string) {
+  if (!reaches(caller, id)) return undefined;
+  const found = yield* findArtifact(env, id);
+  return found?.artifact.id === id ? yield* accessOf(env, caller, found) : undefined;
+});
+
+const PROMPT_BATCH_SIZE = 64;
+
+/** Advance on the last candidate even when the caller cannot see anything in a batch. */
+const visiblePrompts =
+  (env: HostEnv, caller: HostCaller): HostService["visiblePrompts"] =>
+  (after, match) => {
+    // Only the owner can match a private tag. Match all terms against the same search row.
+    const search =
+      match === undefined
+        ? ""
+        : `JOIN artifact_search s ON s.draft_id = d.draft_id AND artifact_search MATCH ?
+           AND s.path = CASE WHEN d.account_id = ? THEN 'prompt' ELSE 'prompt#shared' END`;
+    const args = match === undefined ? [] : [match, principalOf(caller)];
+    return Stream.paginate(after, (cursor) =>
+      Effect.gen(function* () {
+        const rows = yield* env.store.db.all<{ readonly draft_id: string }>(
+          `SELECT d.draft_id FROM drafts d ${search}
+           WHERE d.artifact_type = 'prompt' AND d.deleted_at IS NULL AND d.trashed_at IS NULL
+             AND d.draft_id > ? ORDER BY d.draft_id LIMIT ?`,
+          [...args, cursor, PROMPT_BATCH_SIZE],
+        );
+        const next =
+          rows.length === PROMPT_BATCH_SIZE
+            ? Option.fromUndefinedOr(rows.at(-1)?.draft_id)
+            : Option.none<string>();
+        return [rows, next] as const;
+      }),
+    ).pipe(
+      Stream.mapEffect((row) => visibleById(env, caller, row.draft_id)),
+      Stream.filter(Predicate.isNotUndefined),
+      Stream.mapError(fault),
+    );
+  };
+
 /** The ports for one caller. */
 export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
   sql: sqlOf(env.store.db),
   files: filesOf(env),
   registry: registryOf(env, caller),
   caller: {
-    principal: caller.passive === true ? "" : caller.identity.accountId,
+    principal: principalOf(caller),
     thread: caller.thread,
     scope: caller.scope,
   },
   kdf: env.kdf,
+  visiblePrompts: visiblePrompts(env, caller),
   access: (ref) =>
     Effect.mapError(
       Effect.gen(function* () {
@@ -785,11 +829,7 @@ export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
       );
       const seen: Array<Access> = [];
       for (const row of rows) {
-        if (!reaches(caller, row.draft_id)) {
-          continue;
-        }
-        const found = yield* findArtifact(env, row.draft_id);
-        const access = found === undefined ? undefined : yield* accessOf(env, caller, found);
+        const access = yield* visibleById(env, caller, row.draft_id);
         if (access !== undefined) {
           seen.push(access);
         }

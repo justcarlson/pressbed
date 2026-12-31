@@ -3,7 +3,7 @@
  * hands in these ports as one `ArtifactHost` service, built for one caller per request.
  */
 import { Context } from "effect";
-import type { Effect } from "effect";
+import type { Effect, Stream } from "effect";
 
 import type { PromptDocument } from "./prompt-schema.ts";
 import type {
@@ -170,6 +170,8 @@ export interface HostService {
   readonly access: (ref: string) => Effect.Effect<Access | undefined, ArtifactFault>;
   /** The artifacts the caller may view. */
   readonly visible: Effect.Effect<ReadonlyArray<Access>, ArtifactFault>;
+  /** Visible prompts in ascending draft ID order, strictly after the supplied cursor. */
+  readonly visiblePrompts: (after: string, match?: string) => Stream.Stream<Access, ArtifactFault>;
   /** A server secret derived for one purpose, as hex. It never leaves the server. */
   readonly kdf: (purpose: string) => string;
 }

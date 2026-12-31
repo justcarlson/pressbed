@@ -264,7 +264,7 @@ describe("/mcp cartridge tools", () => {
   );
 
   it.effect(
-    "pages native prompt discovery after filtering out inaccessible prompts",
+    "pages both prompt lists past 5,001 older artifacts and skips inaccessible prompts",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -277,26 +277,52 @@ describe("/mcp cartridge tools", () => {
                 ...owner,
                 identity: { ...owner.identity, accountId: "reader" },
               };
+              // Fill the general artifact list before any prompt exists.
+              yield* rig.shared.store.db.run(
+                `WITH RECURSIVE pages(n) AS (
+                   VALUES (1) UNION ALL SELECT n + 1 FROM pages WHERE n < 5001
+                 )
+                 INSERT INTO drafts (draft_id, account_id, kind, artifact_type, doc)
+                 SELECT 'page' || n, 'other', 'site', 'page',
+                        json_object('draftId', 'page' || n, 'accountId', 'other', 'visibility', 'private')
+                 FROM pages`,
+              );
               const ids: string[] = [];
-              for (let i = 0; i < 52; i++) {
+              for (let i = 0; i < 102; i++) {
+                const visible = i % 2 !== 0;
                 const saved = yield* rig.call(owner, "upsert_prompt", {
                   title: String(i),
                   body: "Check",
                   whenToUse: "Review",
-                  visibility: i === 5 ? "private" : "authenticated",
+                  visibility: visible ? "authenticated" : "private",
                 });
-                const id = saved.body.result.structuredContent.draftId;
-                if (i !== 5) ids.push(id);
+                if (visible) ids.push(saved.body.result.structuredContent.draftId);
               }
-              const first = (yield* rig.rpc(reader, "prompts/list")).body.result;
-              assert.isString(first.nextCursor);
-              const last = (yield* rig.rpc(reader, "prompts/list", { cursor: first.nextCursor }))
-                .body.result;
-              assert.isUndefined(last.nextCursor);
-              assert.deepStrictEqual(
-                [...first.prompts, ...last.prompts].map((p: { name: string }) => p.name),
-                ids.sort(),
-              );
+              ids.sort();
+              for (const method of ["prompts/list", "list_prompts"]) {
+                const list = (cursor?: string) =>
+                  method === "prompts/list"
+                    ? Effect.map(rig.rpc(reader, method, { cursor }), (r) => r.body.result)
+                    : Effect.map(
+                        rig.call(reader, method, { cursor, query: "Check" }),
+                        (r) => r.body.result.structuredContent,
+                      );
+                const field = method === "prompts/list" ? "name" : "draftId";
+                const first = yield* list();
+                assert.deepStrictEqual(
+                  first.prompts.map((p: Record<string, string>) => p[field]),
+                  ids.slice(0, 50),
+                  method,
+                );
+                assert.strictEqual(first.nextCursor, ids[49], method);
+                const last = yield* list(first.nextCursor);
+                assert.deepStrictEqual(
+                  last.prompts.map((p: Record<string, string>) => p[field]),
+                  ids.slice(50),
+                  method,
+                );
+                assert.isUndefined(last.nextCursor, method);
+              }
             }),
           );
         }),

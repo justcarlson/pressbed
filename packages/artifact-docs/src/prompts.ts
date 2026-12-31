@@ -1,5 +1,5 @@
 /** A prompt is a shared document in a versioned artifact. Only editors can change its template. */
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Predicate, Schema, Stream } from "effect";
 import { defineContract, implement } from "@pressbed/capability";
 import { invalid, requireRole, utf8Size } from "./access.ts";
 import { Failure, invoke } from "./contracts.ts";
@@ -127,40 +127,29 @@ const getPrompt = Effect.fn("prompt.get")(function* (input: { readonly draftId: 
 
 const listPrompts = Effect.fn("prompt.list")(function* (input: typeof ListInput.Type) {
   const host = yield* ArtifactHost;
-  const visible = (yield* host.visible)
-    .filter((a) => a.artifact.type === "prompt" && a.artifact.id > (input.cursor ?? ""))
-    .sort((a, b) => (a.artifact.id < b.artifact.id ? -1 : 1));
   const query = input.query?.trim() ?? "";
   const words =
     query
       .slice(0, 512)
       .match(/[\p{L}\p{N}]+/gu)
       ?.slice(0, 12) ?? [];
-  // Only the owner can match a private tag. Match the whole query against one row.
-  const matches = new Set<string>();
-  if (words.length > 0) {
-    const rows = yield* host.sql.all<{ readonly draft_id: string }>(
-      `SELECT s.draft_id FROM artifact_search s JOIN drafts d ON d.draft_id=s.draft_id
-       WHERE artifact_search MATCH ? AND d.artifact_type='prompt'
-       AND s.path=CASE WHEN d.account_id=? THEN 'prompt' ELSE 'prompt#shared' END`,
-      [words.map((word) => `"${word}"*`).join(" "), host.caller.principal],
-    );
-    for (const row of rows) matches.add(row.draft_id);
-  }
-  const prompts = [];
+  if (query !== "" && words.length === 0) return { prompts: [] };
+  const match = words.length === 0 ? undefined : words.map((word) => `"${word}"*`).join(" ");
   const limit = input.limit ?? 50;
-  for (const access of visible) {
-    if (query !== "" && !matches.has(access.artifact.id)) continue;
-    const prompt = yield* load(access);
-    if (prompt === undefined || (input.status !== undefined && prompt.status !== input.status))
-      continue;
-    if (prompts.length === limit) {
-      return { prompts, nextCursor: prompts[limit - 1]?.draftId ?? "" };
-    }
-    const { body: _body, source: _source, outcomeNotes: _notes, ...entry } = prompt;
-    prompts.push(entry);
-  }
-  return { prompts };
+  // Only an additional visible, matching document warrants a public continuation cursor.
+  const page = yield* host.visiblePrompts(input.cursor ?? "", match).pipe(
+    Stream.mapEffect(load),
+    Stream.filter(Predicate.isNotUndefined),
+    Stream.filter((prompt) => input.status === undefined || prompt.status === input.status),
+    Stream.map(({ body: _body, source: _source, outcomeNotes: _notes, ...entry }) => entry),
+    Stream.take(limit + 1),
+    Stream.runCollect,
+  );
+  const prompts = page.slice(0, limit);
+  const last = prompts.at(-1);
+  return page.length > limit && last !== undefined
+    ? { prompts, nextCursor: last.draftId }
+    : { prompts };
 });
 
 /** Commit the row in the same transaction as the metadata, tag index and immutable checkpoint. */

@@ -772,7 +772,6 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const roles = yield* withRoles(ctx, identity);
     if (roles === undefined) return yield* stop(unauthorized());
     const ref = draftId ?? slug;
-    // Read only the caller's own draft: another owner's must look exactly like a missing one.
     const existing =
       ref === undefined ? undefined : yield* store.resolveDraft(ref, { owner: accountId });
     const creatingNew = draftId === null && existing === undefined;

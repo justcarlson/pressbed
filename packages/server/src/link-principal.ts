@@ -299,7 +299,6 @@ const processOutput: LinkPrincipalOutput = {
   },
 };
 
-/** One binding plan as the first parameter, then those of `draftWorkspaceSql`. */
 const bindingCounts = (draftWorkspace: string) => `
   WITH plan AS (
     SELECT value->>'issuer' AS issuer, value->>'subject' AS subject,

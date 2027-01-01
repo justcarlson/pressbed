@@ -410,7 +410,6 @@ describe("public share: private upload targets", () => {
             uploadKeyLimit: 100,
             auth: new AuthConfig({ policy }),
           },
-          // Every draft holds an internet link.
           publicShare: {
             ...shared.publicShare!,
             listForDraft: () => Effect.succeed([{} as never]),
@@ -454,7 +453,6 @@ describe("public share: private upload targets", () => {
             assert.deepStrictEqual(yield* upload(id, extra), missing, JSON.stringify(extra));
           }
         }
-        // The owner of the target draft still gets the reason.
         const [status, body] = yield* upload(yield* seed(account, "team"), { workspace: "desk" });
         assert.strictEqual(status, 422);
         assert.strictEqual(body["error"], "Revoke internet links before moving this draft.");

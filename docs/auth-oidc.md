@@ -27,23 +27,17 @@ All conditions must match. The highest matching role wins per workspace.
 ## Personal workspaces on Node
 
 Use [personal policies](../examples/personal-workspaces.example.json) with verified OIDC emails.
-Disable anonymous uploads and unset `PRESSBED_OIDC_LINK_EMAILS`.
-Revoke internet links before binding existing accounts by issuer and subject.
-Only the owner reads personal drafts. Use shared workspaces for collaboration and the bootstrap bearer for maintenance.
-Enrolled members keep workspaces from rules that match a group alone.
-Email rules, login rules and groups with an instance role add nothing.
-An unbound member without a current grant gets no access, even to shared workspaces.
-
-Personal policies ignore `--owner-login`, even when the proxy email matches the owner's.
-That login becomes a separate account with rule-based roles and cannot read `local` drafts.
-Before you switch, bind the owner's OIDC subject to `local` or keep the owner API key.
+Disable anonymous uploads and `PRESSBED_OIDC_LINK_EMAILS`.
+Revoke internet links before binding accounts by issuer and subject.
+Only owners read personal drafts. Maintain with the bootstrap bearer.
+Enrollment keeps group-only rules, except instance-role groups. Unbound members need a current grant.
+`--owner-login` is ignored: that login cannot read `local` drafts. Bind the owner's subject to `local` first or keep the owner API key.
 
 Automatic creation requires a group and [grant](../examples/personal-grants.example.json).
 Replace grants atomically before expiry (Unix seconds). Remove withdrawn grants. Use fresh IDs and new keys after renewed consent.
 On fixed bindings, `group` and `required_groups` limit [MCP delegation](mcp.md#keys-and-scopes) only.
 
-Validate with `pressbed-server check-policy --rbac-policy-file PATH`.
-For existing accounts, require zero issues from `pressbed-server check-bindings --rbac-policy-file PATH --data-dir DIR` (read-only counts).
+Validate with `pressbed-server check-policy`. Existing accounts need zero `check-bindings` issues.
 
 ## Visibility and viewer modes
 

@@ -132,7 +132,6 @@ describe("check-bindings", () => {
             misplacedDrafts: 0,
           },
         });
-        // An unset workspace falls back like the server: the owner's binding, then the legacy one.
         const seed = new DatabaseSync(file);
         seed.exec(
           "INSERT INTO drafts(draft_id,account_id,workspace,doc) VALUES" +

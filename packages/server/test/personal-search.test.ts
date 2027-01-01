@@ -1,4 +1,3 @@
-/** Dashboard search must see the same effective workspace and visibility as access checks. */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
@@ -12,7 +11,6 @@ const binding = (subject: string, workspace: string, account_id: string) => ({
   workspace,
   account_id,
 });
-// The legacy workspace is bound, so it is private.
 const AUTH = new AuthConfig({
   policy: new RBACPolicy({
     personal_workspaces: {

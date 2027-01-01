@@ -547,11 +547,6 @@ const poolSql = (accountId: string, view: string, scope: ArchiveScope): Sql => {
   ]);
 };
 
-/**
- * The drafts whose effective visibility is one of `wanted`. A personal workspace is always private.
- * Elsewhere the effective value is the stored one (or the default) capped by the server maximum, so
- * it is found by asking `cappedVisibility` for each stored value instead of repeating its rules here.
- */
 const visibilitySql = (auth: AuthConfig, wanted: ReadonlyArray<string>): Sql => {
   const secret = privateDraftSql(auth.policy);
   const names = VISIBILITIES.filter((name) => wanted.includes(cappedVisibility(name, auth)));
@@ -576,7 +571,6 @@ const visibilitySql = (auth: AuthConfig, wanted: ReadonlyArray<string>): Sql => 
   ]);
 };
 
-/** Shared: a grant or an open visibility. A personal workspace ignores both. */
 const sharedSql = (auth: AuthConfig): Sql => {
   const secret = privateDraftSql(auth.policy);
   return allOf([

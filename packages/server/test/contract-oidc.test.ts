@@ -798,7 +798,6 @@ describe("personal workspaces", { timeout: 30_000 }, () => {
           idp.accessTokens.set("client-access", access);
           save([]);
           assert.strictEqual((yield* read()).status, 401);
-          // Renewed consent revives no token issued before it.
           save([SECOND.sub], "second");
           assert.strictEqual((yield* read()).status, 401);
           yield* login(server, idp, SECOND);
@@ -821,7 +820,6 @@ describe("personal workspaces", { timeout: 30_000 }, () => {
             json: { html: HTML_DOC, workspace: "team", visibility: "workspace" },
           }),
         );
-        // Shared first, then enrolled by joining the personal group.
         const before = yield* credentials(server, idp, { ...SECOND, groups: ["editors"] });
         assert.strictEqual((yield* send(server, `/d/${team}/`, before.browser)).status, 200);
         const joined = yield* credentials(server, idp, {
@@ -844,7 +842,6 @@ describe("personal workspaces", { timeout: 30_000 }, () => {
         for (const denied of ["ops", "aliased", "owner", "notebook"]) {
           assert.strictEqual((yield* publish(denied)).status, 403, denied);
         }
-        // An operator group shares nothing with an enrolled member.
         const operator = yield* credentials(server, idp, PERSONAL);
         const theirs = (yield* api(server, "/api/me", { token: operator.token })).body;
         assert.deepStrictEqual(theirs["publishWorkspaces"], [theirs["defaultWorkspace"]]);

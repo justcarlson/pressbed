@@ -212,15 +212,10 @@ export class RBACPolicy {
     );
   }
 
-  /**
-   * The workspaces an enrolled member keeps: those of rules matched by group alone. A group that any
-   * rule gives an instance role is an operator group and shares nothing.
-   */
   private collaboration(groups: ReadonlyArray<string>) {
     const operators = new Set(
       this.rules.flatMap((rule) => (rule.instanceRole === null ? [] : [rule.group])),
     );
-    // With no email or login claim, a rule that names either one cannot match.
     return this.resolve(
       { email: null, emailVerified: false, groups },
       this.rules.filter((rule) => rule.group !== null && !operators.has(rule.group)),
@@ -397,14 +392,12 @@ export interface Grant {
   readonly displayName?: string | null;
 }
 
-/** A stored visibility outside a personal workspace: defaulted, then capped by the server maximum. */
 export const cappedVisibility = (stored: unknown, auth: AuthConfig): string => {
   const raw = asString(stored) || auth.defaultVisibility;
   const value = Object.hasOwn(VISIBILITY_RANK, raw) ? raw : "private";
   return visibilityRank(value) <= visibilityRank(auth.maxVisibility) ? value : auth.maxVisibility;
 };
 
-/** The draft visibility: private in a personal workspace, else the capped stored value. */
 export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string =>
   auth.policy.privateWorkspace(draftWorkspace(draft, auth))
     ? "private"
@@ -415,7 +408,6 @@ export const draftWorkspace = (draft: Doc, auth: AuthConfig): string =>
   auth.policy.personal?.bindings.find((row) => row.account_id === ownerOf(draft))?.workspace ||
   auth.policy.legacyWorkspace;
 
-/** `draftWorkspace` as SQL over the `drafts` table named `d`. */
 export const draftWorkspaceSql = (policy: RBACPolicy) => {
   const bindings = policy.personal?.bindings ?? [];
   const fallback =
@@ -428,7 +420,6 @@ export const draftWorkspaceSql = (policy: RBACPolicy) => {
   };
 };
 
-/** `privateWorkspace(draftWorkspace(d))` as SQL. */
 export const privateDraftSql = (policy: RBACPolicy) => {
   if (policy.personal === undefined) return { where: "0", params: [] };
   const workspace = draftWorkspaceSql(policy);

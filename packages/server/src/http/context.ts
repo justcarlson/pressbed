@@ -203,6 +203,7 @@ export interface Shared {
 
 /** The request, as a route sees it. */
 export interface Ctx {
+  readonly mcpAccess?: Who;
   readonly method: string;
   /** `GET` for `HEAD`: the writer drops the body for HEAD. */
   readonly isHead: boolean;

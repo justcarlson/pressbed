@@ -1,0 +1,11 @@
+{
+  "grants": [
+    {
+      "issuer": "https://id.example.com",
+      "subject": "writer",
+      "group": "members",
+      "grant_id": "first",
+      "expires_at": 1700000000
+    }
+  ]
+}

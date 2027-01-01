@@ -305,12 +305,109 @@ export const RbacRule = Schema.Struct({
 });
 export type RbacRule = typeof RbacRule.Type;
 
+const ExactName = Schema.String.check(
+  Schema.makeFilter(
+    (value) =>
+      value.length > 0 && value.length <= 255 && value === value.trim() && !hasControl(value),
+  ),
+);
+const Subject = {
+  issuer: ExactName.check(
+    Schema.makeFilter((value) => {
+      const url = URL.parse(value);
+      return (
+        url !== null &&
+        (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "127.0.0.1")) &&
+        !url.username &&
+        !url.password &&
+        !/[?#]/u.test(value)
+      );
+    }),
+  ),
+  subject: ExactName,
+};
+const uniqueSubjects = (rows: ReadonlyArray<{ issuer: string; subject: string }>) =>
+  new Set(rows.map((row) => JSON.stringify([row.issuer, row.subject]))).size === rows.length;
+
+export const PersonalGrantsJson = Schema.fromJsonString(
+  Schema.Struct({
+    grants: Schema.Array(
+      Schema.Struct({
+        ...Subject,
+        group: ExactName,
+        grant_id: ExactName,
+        expires_at: Schema.Int.check(Schema.isGreaterThan(0)),
+      }),
+    ).check(Schema.makeFilter(uniqueSubjects)),
+  }),
+);
+
+const PersonalWorkspaces = Schema.Struct({
+  bindings: Schema.Array(
+    Schema.Struct({
+      ...Subject,
+      workspace: Workspace,
+      account_id: pattern(/^(?:local|[a-f0-9]{32})$/u),
+      group: Schema.optionalKey(ExactName),
+      required_groups: Schema.optionalKey(Schema.Array(ExactName)),
+    }),
+  ),
+  group: Schema.optionalKey(ExactName),
+  grants_file: Schema.optionalKey(
+    pattern(/^\/.+$/u).check(Schema.makeFilter((path) => !hasControl(path))),
+  ),
+  mcp_resource: Schema.optionalKey(
+    Schema.String.check(
+      Schema.makeFilter((value) => {
+        const url = URL.parse(value);
+        return (
+          url !== null &&
+          url.protocol === "https:" &&
+          !url.username &&
+          !url.password &&
+          url.href === value &&
+          !/[?#]/u.test(value) &&
+          url.pathname.endsWith("/mcp")
+        );
+      }),
+    ),
+  ),
+}).check(
+  Schema.makeFilter(
+    ({ bindings, group, grants_file }) =>
+      (group === undefined) === (grants_file === undefined) &&
+      (bindings.length > 0 || group !== undefined) &&
+      uniqueSubjects(bindings) &&
+      new Set(bindings.map((row) => row.account_id)).size === bindings.length &&
+      new Set(bindings.map((row) => row.workspace)).size === bindings.length &&
+      bindings.every(
+        (row) =>
+          !row.workspace.startsWith("personal-") &&
+          (row.group === undefined || grants_file !== undefined) &&
+          (row.required_groups === undefined || row.group !== undefined),
+      ),
+  ),
+);
+
 /** The `rbac-policy.json` file. Unknown fields fail, as Python's `RBACPolicy` fails them. */
 export const RbacPolicy = Schema.Struct({
   legacy_workspace: Schema.optionalKey(Workspace),
   default_workspace: Schema.optionalKey(Workspace),
+  personal_workspaces: Schema.optionalKey(PersonalWorkspaces),
   rules: Schema.optionalKey(Schema.Array(RbacRule)),
-});
+}).check(
+  Schema.makeFilter(
+    ({ personal_workspaces: personal, rules }) =>
+      personal === undefined ||
+      (rules ?? []).every((rule) =>
+        Object.keys(rule.workspaces ?? {}).every(
+          (name) =>
+            !name.startsWith("personal-") &&
+            !personal.bindings.some((row) => row.workspace === name),
+        ),
+      ),
+  ),
+);
 export type RbacPolicy = typeof RbacPolicy.Type;
 
 export const decodeRbacPolicy = Schema.decodeUnknownResult(RbacPolicy, {

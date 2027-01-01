@@ -23,6 +23,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { isoFromMillis } from "./store/util.ts";
+import { RBACPolicy } from "./store/rbac.ts";
 
 export interface LinkPrincipalArgs {
   readonly dataDir: string | undefined;
@@ -297,6 +298,81 @@ const processOutput: LinkPrincipalOutput = {
     (stream === "stdout" ? process.stdout : process.stderr).write(text);
   },
 };
+
+const BINDING_COUNTS = `
+  WITH plan AS (
+    SELECT value->>'issuer' AS issuer, value->>'subject' AS subject,
+      value->>'account_id' AS account_id, value->>'workspace' AS workspace
+    FROM json_each(?)
+  ), matches AS (
+    SELECT b.account_id AS wanted, p.account_id AS actual FROM plan b
+      LEFT JOIN principals p USING (issuer, subject)
+  ), known AS (
+    SELECT account_id FROM accounts UNION SELECT 'local' UNION SELECT 'anonymous'
+  )
+  SELECT
+    (SELECT count(*) FROM plan) AS planned,
+    (SELECT count(*) FROM matches WHERE wanted = actual) AS matched,
+    (SELECT count(*) FROM matches WHERE actual IS NULL) AS missing,
+    (SELECT count(*) FROM matches WHERE wanted <> actual) AS conflicts,
+    (SELECT count(*) FROM principals p JOIN plan b USING (account_id)
+      WHERE p.issuer <> b.issuer OR p.subject <> b.subject) AS stale,
+    (SELECT count(*) FROM (SELECT account_id FROM principals JOIN plan USING (account_id)
+      GROUP BY account_id HAVING count(*) > 1)) AS duplicates,
+    (SELECT count(*) FROM principals p WHERE NOT EXISTS
+      (SELECT 1 FROM known k WHERE k.account_id = p.account_id)) AS orphanPrincipals,
+    (SELECT count(*) FROM drafts d WHERE d.deleted_at IS NULL AND NOT EXISTS
+      (SELECT 1 FROM known k WHERE k.account_id = coalesce(d.account_id, 'local'))) AS orphanDrafts,
+    (SELECT count(*) FROM drafts d JOIN plan b USING (workspace)
+      WHERE d.deleted_at IS NULL AND coalesce(d.account_id, 'local') <> b.account_id) AS misplacedDrafts
+`;
+
+export const runCheckBindings = (
+  argv: ReadonlyArray<string>,
+  output: LinkPrincipalOutput = processOutput,
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const [policyFlag, path, dirFlag, dir] = argv;
+      if (
+        argv.length !== 4 ||
+        policyFlag !== "--rbac-policy-file" ||
+        !path?.trim() ||
+        dirFlag !== "--data-dir" ||
+        !dir?.trim()
+      ) {
+        output.write("stderr", "usage: check-bindings --rbac-policy-file PATH --data-dir DIR\n");
+        return 2;
+      }
+      const { personal } = yield* RBACPolicy.load(path);
+      const file = yield* Brand.resolveDbPath(resolve(dir));
+      const fs = yield* FileSystem.FileSystem;
+      if (!personal?.bindings.length || !(yield* fs.exists(file))) {
+        output.write("stdout", '{"ok":false}\n');
+        return 1;
+      }
+      const db = yield* openDatabase(file, true);
+      const counts = yield* sqlite(() =>
+        db.prepare(BINDING_COUNTS).get(JSON.stringify(personal.bindings)),
+      );
+      const ok =
+        counts !== undefined &&
+        counts["planned"] === counts["matched"] &&
+        Object.entries(counts).every(
+          ([key, value]) => key === "planned" || key === "matched" || value === 0,
+        );
+      output.write("stdout", JSON.stringify({ ok, ...counts }) + "\n");
+      return ok ? 0 : 1;
+    }),
+  ).pipe(
+    Effect.provide(NodeServices.layer),
+    Effect.catch(() =>
+      Effect.sync(() => {
+        output.write("stdout", '{"ok":false}\n');
+        return 1;
+      }),
+    ),
+  );
 
 /** Run the command against the data folder and return the exit code. */
 export const runLinkPrincipal = (

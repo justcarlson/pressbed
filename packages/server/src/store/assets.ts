@@ -88,12 +88,30 @@ const invalid = (message: string): Effect.Effect<never, InvalidInput> =>
 
 interface BlobRow {
   readonly size_bytes: number | bigint;
+  readonly mime_type: string | null;
 }
+
+const leaseKey = (accountId: string, hash: string) => `blob-lease:${accountId}:${hash}`;
+
+export const availableBlob = (db: Db, hash: string, accountId?: string) =>
+  accountId === undefined
+    ? db.get<BlobRow>("SELECT size_bytes, mime_type FROM content_blobs WHERE sha256 = ?", [hash])
+    : Effect.flatMap(nowSeconds, (now) =>
+        db.get<BlobRow>(
+          "SELECT size_bytes, mime_type FROM content_blobs WHERE sha256 = ? AND (" +
+            "EXISTS (SELECT 1 FROM meta_extra WHERE key = ? AND CAST(value AS INTEGER) > ?) OR " +
+            "EXISTS (SELECT 1 FROM drafts WHERE sha256 = ? AND account_id = ? AND deleted_at IS NULL) OR " +
+            "EXISTS (SELECT 1 FROM draft_assets a JOIN drafts d ON d.draft_id = a.draft_id" +
+            " WHERE a.sha256 = ? AND d.account_id = ? AND d.deleted_at IS NULL))",
+          [hash, leaseKey(accountId, hash), now, hash, accountId, hash, accountId],
+        ),
+      );
 
 /** Split the blobs into the ones the store holds and the ones it lacks. A held blob gets a lease. */
 export const checkBlobs = (
   ctx: DraftsCtx,
   specs: ReadonlyArray<BlobSpec>,
+  accountId?: string,
 ): Effect.Effect<BlobCheck, StorageError> =>
   ctx.writeLock.withPermit(
     Effect.gen(function* () {
@@ -101,13 +119,13 @@ export const checkBlobs = (
       const present: Array<string> = [];
       const missing: Array<string> = [];
       for (const spec of specs) {
-        const row = yield* ctx.db.get<BlobRow>(
-          "SELECT size_bytes FROM content_blobs WHERE sha256 = ?",
-          [spec.sha256],
-        );
+        const row = yield* availableBlob(ctx.db, spec.sha256, accountId);
+        if (row === undefined) {
+          missing.push(spec.sha256);
+          continue;
+        }
         const stored = yield* ctx.blobs.head(blobKey(spec.sha256));
         if (
-          row !== undefined &&
           stored !== undefined &&
           Number(row.size_bytes) === spec.sizeBytes &&
           stored.size === spec.sizeBytes
@@ -162,6 +180,7 @@ export const registerBlob = (
   ctx: DraftsCtx,
   limits: ContentLimits,
   blob: { readonly sha256: string; readonly size: number; readonly mimeType: string | null },
+  accountId?: string,
 ): Effect.Effect<BlobSpec, StoreError> =>
   ctx.writeLock.withPermit(
     Effect.gen(function* () {
@@ -198,6 +217,12 @@ export const registerBlob = (
           [now + lease, blob.mimeType, blob.sha256],
         );
       }
+      if (accountId !== undefined) {
+        yield* ctx.db.run("INSERT OR REPLACE INTO meta_extra (key,value) VALUES (?,?)", [
+          leaseKey(accountId, blob.sha256),
+          String(now + LEASE_SECONDS),
+        ]);
+      }
       return { sha256: blob.sha256, sizeBytes: blob.size };
     }),
   );
@@ -209,11 +234,12 @@ export const putBlob = (
   sha256: string,
   body: ReadableStream<Uint8Array>,
   mimeType: string | null,
+  accountId?: string,
 ): Effect.Effect<BlobSpec, StoreError> =>
   Effect.gen(function* () {
     const maxBytes = yield* uploadCeiling(ctx, limits, sha256);
     const stored = yield* ctx.blobs.putContent(body, { maxBytes, expectedSha256: sha256 });
-    return yield* registerBlob(ctx, limits, { ...stored, mimeType });
+    return yield* registerBlob(ctx, limits, { ...stored, mimeType }, accountId);
   });
 
 // --- Resumable uploads --------------------------------------------------------------------------
@@ -401,6 +427,7 @@ export const completeUpload = (
   limits: ContentLimits,
   accountId: string,
   id: string,
+  isolated = false,
 ): Effect.Effect<BlobSpec, StoreError> =>
   Effect.gen(function* () {
     const session = yield* loadSession(ctx.db, accountId, id);
@@ -420,7 +447,12 @@ export const completeUpload = (
       maxBytes: Math.min(total, maxBytes),
       expectedSha256: session.expected_sha256 ?? undefined,
     });
-    const blob = yield* registerBlob(ctx, limits, { ...stored, mimeType: session.mime_type });
+    const blob = yield* registerBlob(
+      ctx,
+      limits,
+      { ...stored, mimeType: session.mime_type },
+      isolated ? accountId : undefined,
+    );
     yield* dropSession(ctx, id, keys);
     return blob;
   });
@@ -440,6 +472,7 @@ const dropSession = (
 // --- File and media drafts ----------------------------------------------------------------------
 
 export interface FileInput {
+  readonly isolated?: boolean;
   readonly accountId: string;
   readonly sha256: string;
   readonly filename: string | null;
@@ -496,10 +529,11 @@ export const commitFile = (
         }
       }
       const tags = yield* normalizeTagList(input.tags);
-      const stored = yield* ctx.db.get<{
-        readonly size_bytes: number | bigint;
-        readonly mime_type: string | null;
-      }>("SELECT size_bytes, mime_type FROM content_blobs WHERE sha256 = ?", [input.sha256]);
+      const stored = yield* availableBlob(
+        ctx.db,
+        input.sha256,
+        input.isolated ? input.accountId : undefined,
+      );
       if (stored === undefined || (yield* ctx.blobs.head(blobKey(input.sha256))) === undefined) {
         return { draft: undefined, missing: [input.sha256] };
       }
@@ -894,6 +928,10 @@ export const sweep = (
 ): Effect.Effect<SweepResult, StorageError> =>
   Effect.gen(function* () {
     const now = yield* nowSeconds;
+    yield* ctx.db.run(
+      "DELETE FROM meta_extra WHERE key GLOB 'blob-lease:*' AND CAST(value AS INTEGER) <= ?",
+      [now],
+    );
     const expiring = yield* ctx.db.all<{ readonly doc: string }>(
       "SELECT doc FROM drafts WHERE expires_at IS NOT NULL AND expires_at <= ?" +
         " AND trashed_at IS NULL AND deleted_at IS NULL",

@@ -310,7 +310,7 @@ const resourceBase = (ctx: Ctx) => ctx.baseUrl.replace(/\/+$/u, "");
 const protectedResource = (ctx: Ctx) => {
   const issuer = ctx.shared.oidc?.issuer;
   return json(200, {
-    resource: `${resourceBase(ctx)}/mcp`,
+    resource: ctx.shared.config.auth.policy.personal?.mcp_resource ?? `${resourceBase(ctx)}/mcp`,
     bearer_methods_supported: ["header"],
     scopes_supported: ["pressbed:read", "pressbed:write"],
     resource_name: "Pressbed",

@@ -32,7 +32,7 @@ import { chromeOf, shareProps } from "../../ui/session.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { json, jsonError, prefixOf, queryValues, redirect } from "../reply.ts";
 import { WORKSPACE_RE, safeNextPath } from "../security.ts";
-import { asGrant, auditEvent, notFoundReply, wantsJson } from "../session.ts";
+import { asGrant, auditEvent, authorizedDraft, notFoundReply, wantsJson } from "../session.ts";
 import { webTheme } from "./auth.ts";
 import { mayExternalShare, publicSharingOf } from "./public-shares.ts";
 
@@ -71,14 +71,18 @@ export const dashboardRole = (
 ): Effect.Effect<readonly [Doc | undefined, string | null], StoreError> =>
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
-    const draft = yield* store.resolveDraft(ref);
+    const draft = yield* store.resolveDraft(ref, config.auth.policy.personal ? "access" : "full");
     if (draft === undefined) {
       return [undefined, null] as const;
     }
-    const grants = yield* store.listGrants(asString(draft["draftId"]) ?? "");
+    const grants = config.auth.policy.privateWorkspace(draftWorkspace(draft, config.auth))
+      ? []
+      : yield* store.listGrants(asString(draft["draftId"]) ?? "");
     const role = draftRole(session, draft, grants.map(asGrant), config.auth);
     const hidden = role !== "owner" && role !== "admin" && truthy(draft["disabledAt"]);
-    return [draft, hidden ? null : role] as const;
+    if (config.auth.policy.personal && (hidden || role === null)) return [undefined, null] as const;
+    const full = yield* authorizedDraft(ctx, draft);
+    return [full, hidden || !full ? null : role] as const;
   });
 
 /**
@@ -158,6 +162,7 @@ export const sharingPayload = (
     const publicUrl = `${trimSlash(ctx.baseUrl)}/${route}/${draftSlug(draft)}`;
     const stored = yield* store.listGrants(draftId);
     const workspace = draftWorkspace(draft, auth);
+    const personal = auth.policy.privateWorkspace(workspace);
     const visibility = effectiveVisibility(draft, auth);
     const roster = truthy(identity.passive) ? undefined : yield* store.sharingRoster(auth);
     // Only an owner or admin may move the draft.
@@ -188,16 +193,23 @@ export const sharingPayload = (
       ...grant,
       displayName: names.get(`${String(grant["type"])}\u0000${String(grant["value"])}`) ?? null,
     }));
-    const summary = audienceSummary(role, visibility, workspace, grants.map(asGrant));
+    const summary = audienceSummary(
+      role,
+      visibility,
+      workspace,
+      personal ? [] : grants.map(asGrant),
+    );
     const payload: Doc = {
       ok: true,
       draftId,
       workspace,
       visibility,
-      maxVisibility: auth.maxVisibility,
-      allowedVisibilities: (yield* isArtifact(ctx, draftId))
-        ? auth.allowedVisibilities().filter((name) => name !== "link")
-        : auth.allowedVisibilities(),
+      maxVisibility: personal ? "private" : auth.maxVisibility,
+      allowedVisibilities: personal
+        ? ["private"]
+        : (yield* isArtifact(ctx, draftId))
+          ? auth.allowedVisibilities().filter((name) => name !== "link")
+          : auth.allowedVisibilities(),
       viewerAuthMode: auth.viewerMode,
       shareUrl: kind === "doc" ? `${publicUrl}/share` : publicUrl,
       publicUrl,
@@ -211,7 +223,7 @@ export const sharingPayload = (
     if (role === "owner") {
       payload["seenBy"] = yield* store.seenBy(draft, ctx.listener.ownerLogin ?? null);
     }
-    if (!truthy(identity.passive) && mayExternalShare(identity, role)) {
+    if (!personal && !truthy(identity.passive) && mayExternalShare(identity, role)) {
       payload["publicSharing"] = yield* publicSharingOf(ctx, draft);
     }
     return payload;
@@ -264,21 +276,43 @@ export const changeSharing = (
           workspace = null;
         } else if (
           (role !== "owner" && role !== "admin") ||
-          !workspaceAllowed(identity, workspace)
+          !workspaceAllowed(identity, workspace, auth.policy) ||
+          (auth.policy.privateWorkspace(workspace) && role !== "owner")
         ) {
           return yield* new PermissionDenied({
             message: "You cannot move this draft to that workspace.",
           });
         }
       }
+      const personal = auth.policy.privateWorkspace(
+        typeof workspace === "string" ? workspace : draftWorkspace(draft, auth),
+      );
+      if (personal && visibility !== null && visibility !== "private") {
+        return yield* new PolicyLimit({ message: "Personal workspaces are private." });
+      }
+      if (
+        personal &&
+        workspace &&
+        ctx.shared.publicShare &&
+        (yield* ctx.shared.publicShare.listForDraft(draftId)).length > 0
+      ) {
+        return yield* new PolicyLimit({
+          message: "Revoke internet links before moving this draft.",
+        });
+      }
       draft = yield* store.setSharing(draftId, {
         workspace: typeof workspace === "string" ? workspace : null,
-        visibility: typeof visibility === "string" ? visibility : null,
+        visibility: personal ? "private" : typeof visibility === "string" ? visibility : null,
       });
       yield* auditEvent(ctx, "sharing.update", identity as Doc, "draft", draftId, {
         detail: { visibility, workspace },
       });
     } else if (action === "grant") {
+      if (auth.policy.privateWorkspace(draftWorkspace(draft, auth))) {
+        return yield* new PolicyLimit({
+          message: "Move the draft to a shared workspace before granting access.",
+        });
+      }
       let principalType = payload["type"];
       if (
         principalType === undefined ||

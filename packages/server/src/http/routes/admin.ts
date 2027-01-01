@@ -23,7 +23,7 @@ import { bytes } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
 import { runContentSweep } from "../content-sweep.ts";
 import { failJson, json, jsonError } from "../reply.ts";
-import { auditEvent } from "../session.ts";
+import { auditEvent, maintenanceAccess } from "../session.ts";
 import { adminJob, adminSweep, hasLivePublicShares } from "./public-shares.ts";
 
 /** How long a freeze waits for admitted writes. The fence stays on after a timeout, so a retry waits again. */
@@ -132,7 +132,7 @@ export const adminApi = (
   who: Who,
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
-    if (!isAdmin(who)) {
+    if (!isAdmin(who) || !maintenanceAccess(ctx, who)) {
       return yield* new PermissionDenied({ message: "Admin role required." });
     }
     const { store, writeFence } = ctx.shared;

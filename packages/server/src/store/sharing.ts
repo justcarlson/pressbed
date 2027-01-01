@@ -318,7 +318,7 @@ export const movableWorkspaces = (
     return [];
   }
   const names = [...workspaceNames(identity, auth)].filter((name) =>
-    workspaceAllowed(identity, name),
+    workspaceAllowed(identity, name, auth.policy),
   );
   return workspaceCards(names, roster);
 };
@@ -397,7 +397,7 @@ export const sharingDirectory = (
     ) {
       return empty;
     }
-    const admin = identity.instanceRole === "admin";
+    const admin = identity.instanceRole === "admin" && !auth.policy.personal;
     const visible = workspaceNames(identity, auth);
     const roster = knownRoster ?? (yield* sharingRoster(db, auth));
     // The caller, and on a draft its grantees and owner, are never offered.

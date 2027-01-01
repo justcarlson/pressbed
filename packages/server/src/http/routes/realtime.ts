@@ -153,7 +153,12 @@ const authorizer =
   (event: RealtimeEvent, memo: Map<string, unknown>): Effect.Effect<boolean> =>
     Effect.gen(function* () {
       const env = hostEnv(ctx);
-      const actor = current();
+      const initial = current();
+      if (ctx.shared.config.auth.policy.personal && !memo.has("actor")) {
+        memo.set("actor", yield* actorOf(ctx, initial.passive));
+      }
+      const actor = memo.has("actor") ? (memo.get("actor") as Actor | undefined) : initial;
+      if (!actor || actor.docAccount !== initial.docAccount) return false;
       let snapshot: DraftSnapshot | undefined;
       if (event.type === "delete") {
         const was = decodeWas(event.was);

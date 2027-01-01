@@ -537,6 +537,17 @@ export const loadConfig = (
           Effect.mapError((problem) => refusal(problem.message)),
         );
 
+    if (
+      policy.personal !== undefined &&
+      (allowAnonymousUploads ||
+        oidcLinkEmails.trim() !== "" ||
+        !modes.modes.includes("oidc") ||
+        policy.personal.bindings.some((row) => row.issuer !== oidcIssuer))
+    ) {
+      return yield* refusal(
+        "Personal workspaces require matching OIDC issuers, no email linking and no anonymous uploads.",
+      );
+    }
     let oidc: Oidc.OidcConfig | undefined;
     if (oidcIssuer !== "") {
       if (sessionSecret === undefined) {

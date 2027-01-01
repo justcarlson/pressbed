@@ -31,6 +31,7 @@ export interface Running {
 export class Server extends Context.Service<Server, Running>()("pressbed/test/Server") {}
 
 export interface StartOptions {
+  readonly dataDir?: string | undefined;
   /** Extra flags. `{dir}` in a value becomes the temp folder. */
   readonly args?: ReadonlyArray<string>;
   /** Files to write under the temp folder before the start, by relative path. */
@@ -85,7 +86,7 @@ export const startServer = (
           "--proxy-port",
           String(proxyPort),
           "--data-dir",
-          join(dir, "data"),
+          options.dataDir ?? join(dir, "data"),
           "--token-file",
           join(dir, "token"),
           "--upload-ip-limit",

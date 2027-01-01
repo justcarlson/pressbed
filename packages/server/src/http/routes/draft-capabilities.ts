@@ -56,6 +56,7 @@ const subRequest = (ctx: Ctx, call: Call): Ctx => {
   const path = `${prefix}${call.path}`;
   const headers = new Map<string, string>();
   for (const name of FORWARDED) {
+    if (ctx.mcpAccess && name === "authorization") continue;
     const value = ctx.header(name);
     if (value !== undefined) {
       headers.set(name, value);

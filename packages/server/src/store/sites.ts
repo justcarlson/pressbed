@@ -8,7 +8,7 @@
  */
 import { Clock, Effect } from "effect";
 import { slugProblem } from "@pressbed/core/schemas";
-import { refreshRefCount } from "./assets.ts";
+import { availableBlob, refreshRefCount } from "./assets.ts";
 import { blobKey, isSha256 } from "./blob-store.ts";
 import {
   draftIdOf,
@@ -117,6 +117,7 @@ export interface SiteEntry {
 }
 
 export interface SiteInput {
+  readonly isolated?: boolean;
   readonly accountId: string;
   readonly entries: ReadonlyArray<SiteEntry>;
   /** The page that `/s/<token>/` serves. Default `index.html`. */
@@ -198,9 +199,10 @@ export const commitSite = (
       const stored = new Map<string, StoredBlob>();
       const missing: Array<string> = [];
       for (const sha256 of new Set(input.entries.map((entry) => entry.sha256))) {
-        const row = yield* ctx.db.get<StoredBlob>(
-          "SELECT size_bytes, mime_type FROM content_blobs WHERE sha256 = ?",
-          [sha256],
+        const row = yield* availableBlob(
+          ctx.db,
+          sha256,
+          input.isolated ? input.accountId : undefined,
         );
         if (row === undefined || (yield* ctx.blobs.head(blobKey(sha256))) === undefined) {
           missing.push(sha256);

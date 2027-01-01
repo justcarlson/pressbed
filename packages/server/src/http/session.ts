@@ -6,11 +6,12 @@
  */
 import { Brand, Schemas } from "@pressbed/core";
 import { Clock, Effect, Option } from "effect";
-import { draftRole } from "../store/rbac.ts";
+import { draftRole, draftWorkspace, effectiveVisibility } from "../store/rbac.ts";
+import { tailscaleAccountId } from "../store/accounts.ts";
 import type { Grant, Identity } from "../store/rbac.ts";
 import { PermissionDenied } from "../store/errors.ts";
 import type { StoreError } from "../store/errors.ts";
-import { asString, cleanText } from "../store/util.ts";
+import { asString, asStringArray, cleanText } from "../store/util.ts";
 import { scopeAllows } from "./scope.ts";
 import type { Doc } from "../store/util.ts";
 import { notFound } from "../web/home.ts";
@@ -246,7 +247,7 @@ export const passiveTailscaleIdentity = (ctx: Ctx): Who | undefined => {
     return undefined;
   }
   const email = EMAIL_RE.test(loginKey) ? loginKey : null;
-  const owner = listener.ownerLogin;
+  const owner = ctx.shared.config.auth.policy.personal ? undefined : listener.ownerLogin;
   const isOwner = owner !== undefined && owner !== "" && loginKey === owner.trim().toLowerCase();
   const policy = ctx.shared.config.auth.policy;
   let roles: {
@@ -292,6 +293,9 @@ export const passiveTailscaleIdentity = (ctx: Ctx): Who | undefined => {
 export const hasBearer = (ctx: Ctx): boolean =>
   /^Bearer\s+\S/i.test(ctx.header("Authorization") ?? "");
 
+export const maintenanceAccess = (ctx: Ctx, who: Who): boolean =>
+  !ctx.shared.config.auth.policy.personal || (who["apiKeyId"] === "bootstrap" && hasBearer(ctx));
+
 /**
  * The passive Tailscale reader behind the read bridge: the shell page on the control origin reads
  * `/api/a/*` and `/api/events*` with no session. It holds only for a same-origin call that came
@@ -313,7 +317,8 @@ export const tailscaleIdentity = (
 ): Effect.Effect<Who | undefined, StoreError> =>
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
-    const owner = ctx.listener.ownerLogin ?? "";
+    const policy = config.auth.policy;
+    const owner = policy.personal ? "" : (ctx.listener.ownerLogin ?? "");
     const email = login.trim().toLowerCase();
     if (!TAILSCALE_LOGIN_RE.test(email)) {
       yield* auditEvent(ctx, "auth.denied", { email }, "principal", email, {
@@ -324,7 +329,6 @@ export const tailscaleIdentity = (
     }
     const isOwner = owner !== "" && email === owner.trim().toLowerCase();
     const verified = EMAIL_RE.test(email);
-    const policy = config.auth.policy;
     let roles = policy.resolve({
       email: verified ? email : null,
       emailVerified: verified,
@@ -338,6 +342,8 @@ export const tailscaleIdentity = (
       });
       return undefined;
     }
+    if (policy.personal?.bindings.some((row) => row.account_id === tailscaleAccountId(email)))
+      return undefined;
     const account = yield* store.identityAccount(login, name, owner);
     // The passive Tailscale login writes a principal row on a GET: the READ_ONLY fence skips it.
     if (!isOwner && !(yield* ctx.shared.writeFence.isReadOnly)) {
@@ -385,6 +391,12 @@ const webIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
 
 /** The Bearer key's identity, or the signed-in browser's, or `undefined`. */
 export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
+  if (ctx.mcpAccess !== undefined) {
+    return scopeAllows(String(ctx.mcpAccess["apiKeyScope"]), ctx.method, ctx.routePath)
+      ? withRoles(ctx, ctx.mcpAccess)
+      : Effect.fail(new PermissionDenied({ message: "Insufficient OAuth scope." }));
+  }
+  if (ctx.headerAll("Authorization").length > 1) return Effect.succeed(undefined);
   const match = /^Bearer\s+(\S+)$/i.exec(ctx.header("Authorization") ?? "");
   if (match === null) {
     return webIdentity(ctx);
@@ -405,7 +417,9 @@ export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError
                   message: "This API key's scope does not allow that request.",
                 }),
               )
-            : Effect.succeed(identity),
+            : ctx.shared.config.auth.policy.personal === undefined
+              ? Effect.succeed(identity)
+              : withRoles(ctx, identity),
       ),
     ),
   );
@@ -431,6 +445,7 @@ const turnIdentity = (ctx: Ctx, token: string): Effect.Effect<Doc | undefined, S
           apiKeyScope: "turn",
           draftId: claims.draftId,
           threadId: claims.threadId,
+          turnGrant: claims.grantId,
         },
   );
 };
@@ -455,8 +470,72 @@ export const withRoles = (
       emailVerified: false,
       groups: [],
     };
+    const binding = policy.personal?.bindings.find((row) => row.account_id === accountId);
+    const issuer = str(identity["issuer"]);
+    const subject = str(identity["subject"]);
     const principal =
-      accountId !== "anonymous" ? yield* store.accountPrincipal(String(accountId)) : undefined;
+      policy.personal && issuer && subject
+        ? yield* store.principal(issuer, subject)
+        : binding
+          ? yield* store.principal(binding.issuer, binding.subject)
+          : accountId !== "anonymous"
+            ? yield* store.accountPrincipal(String(accountId))
+            : undefined;
+    if (policy.personal) {
+      if (
+        (binding || accountId === "local") &&
+        (identity["apiKeyId"] === "tailscale" || identity["authMethod"] === "tailscale")
+      )
+        return undefined;
+      if (identity["apiKeyScope"] === "worker" && accountId !== "local") return undefined;
+      if (issuer !== undefined && (!principal || principal["accountId"] !== accountId))
+        return undefined;
+      if (binding && issuer === undefined && !principal?.["emailVerified"]) {
+        return {
+          ...identity,
+          ...roles,
+          instanceRole: accountId === "local" ? "admin" : null,
+          workspaces: { [binding.workspace]: "editor" },
+          defaultWorkspace: binding.workspace,
+          policyMatched: true,
+        };
+      }
+      if (principal && principal["issuer"] !== "tailscale") {
+        const client = ctx.shared.oidc;
+        if (
+          !client ||
+          principal["issuer"] !== client.issuer ||
+          principal["accountId"] !== accountId
+        )
+          return undefined;
+        const facts = {
+          issuer: client.issuer,
+          subject: String(principal["subject"]),
+          email: str(principal["email"]),
+          emailVerified: principal["emailVerified"] === true,
+          groups: asStringArray(principal["groups"]),
+        };
+        const access = yield* policy.subjectAccess(facts, principal["grantId"] !== undefined);
+        if (
+          access === undefined ||
+          access.accountId !== accountId ||
+          access.grantId !== principal["grantId"] ||
+          (identity["apiKeyId"] === "turn" && identity["turnGrant"] !== access.grantId)
+        )
+          return undefined;
+        if (
+          identity["apiKeyId"] === "oauth" &&
+          (access.delegatedGrant === undefined ||
+            access.delegatedGrant !== principal["delegatedGrant"] ||
+            access.instanceRole !== null ||
+            typeof principal["grantSince"] !== "number" ||
+            Number(identity["issuedAt"]) < principal["grantSince"])
+        )
+          return undefined;
+        return { ...identity, ...facts, ...access, policyMatched: true };
+      }
+      if (accountId !== "local" && !principal) return undefined;
+    }
     let tsLogin: string | undefined;
     const login = str(identity["login"]);
     if (identity["apiKeyId"] === "tailscale" && login !== undefined) {
@@ -551,7 +630,12 @@ export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
       ) {
         return undefined;
       }
-      value = { ...value, sessionHash: record["sessionHash"] };
+      value = {
+        ...value,
+        sessionHash: record["sessionHash"],
+        issuer: record["issuer"],
+        subject: record["subject"],
+      };
     }
     const method =
       keyId === "bootstrap" || keyId === "tailscale" || keyId === "oidc" ? keyId : "api_key";
@@ -632,6 +716,9 @@ export const viewIdentity = (
       }
       const identity = yield* withRoles(ctx, {
         ...account,
+        issuer: record["issuer"],
+        subject: record["subject"],
+        authMethod: record["authMethod"],
         apiKeyId: "view",
         csrf: "",
         sessionHash: record["sessionHash"],
@@ -656,7 +743,7 @@ export const draftViewer = (
     if (viewed.identity !== undefined) {
       return viewed;
     }
-    if (ctx.header("Authorization")) {
+    if (ctx.mcpAccess || ctx.header("Authorization")) {
       // A Bearer key always wins over the passive header.
       const api = yield* withRoles(ctx, yield* apiIdentity(ctx));
       return api === undefined
@@ -678,6 +765,27 @@ export interface Gate {
   readonly source: string;
 }
 
+export const authorizedDraft = (ctx: Ctx, checked: Doc) =>
+  Effect.gen(function* () {
+    const {
+      store,
+      config: { auth },
+    } = ctx.shared;
+    if (!auth.policy.personal) return checked;
+    const draft = yield* store.resolveDraft(String(checked["draftId"]));
+    if (
+      !draft ||
+      draft["draftId"] !== checked["draftId"] ||
+      (draft["accountId"] ?? "local") !== (checked["accountId"] ?? "local") ||
+      (draft["disabledAt"] ?? null) !== (checked["disabledAt"] ?? null) ||
+      (draft["expiresAt"] ?? null) !== (checked["expiresAt"] ?? null) ||
+      draftWorkspace(draft, auth) !== draftWorkspace(checked, auth) ||
+      effectiveVisibility(draft, auth) !== effectiveVisibility(checked, auth)
+    )
+      return undefined;
+    return draft;
+  });
+
 /**
  * Check read access to a draft. A refusal ends the route with `Early`: a signed-out browser goes to
  * sign-in, a signed-out API call gets 401, and a signed-in reader without access gets 404.
@@ -692,7 +800,8 @@ export const gateDraft = (
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
     const auth = config.auth;
-    const draft = known ?? (yield* store.resolveDraft(ref));
+    const draft =
+      known ?? (yield* store.resolveDraft(ref, auth.policy.personal ? "access" : "full"));
     const expires = typeof draft?.["expiresAt"] === "string" ? Date.parse(draft["expiresAt"]) : NaN;
     if (
       draft === undefined ||
@@ -701,21 +810,28 @@ export const gateDraft = (
     ) {
       return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
     }
+    const allowed = (identity: Who | undefined, source: string) =>
+      Effect.gen(function* () {
+        const full = known ?? (yield* authorizedDraft(ctx, draft));
+        if (!full)
+          return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
+        return { draft: full, identity, source };
+      });
     const isPublic = draftRole(null, draft, [], auth) !== null;
     if (isPublic && !api) {
-      return { draft, identity: undefined, source: "" };
+      return yield* allowed(undefined, "");
     }
     // Only a page read (api=false) may use the passive Tailscale header.
     const { identity, source } = yield* draftViewer(ctx, draft, !api);
     if (isPublic) {
-      return { draft, identity, source };
+      return yield* allowed(identity, source);
     }
     const grants: ReadonlyArray<Grant> =
-      identity === undefined
+      identity === undefined || auth.policy.privateWorkspace(draftWorkspace(draft, auth))
         ? []
         : (yield* store.listGrants(String(draft["draftId"]))).map(asGrant);
     if (draftRole(asIdentity(identity), draft, grants, auth) !== null) {
-      return { draft, identity, source };
+      return yield* allowed(identity, source);
     }
     if (identity === undefined) {
       return yield* stop(

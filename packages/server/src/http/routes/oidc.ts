@@ -197,12 +197,26 @@ const oidcCallback = (
       stripped !== undefined && stripped !== "" && EMAIL_RE.test(stripped)
         ? stripped.toLowerCase()
         : null;
-    const verified = email !== null && merged["email_verified"] === true;
-    const subject = String(claims["sub"]);
     const policy = config.auth.policy;
-    const resolved = policy.resolve({ email, emailVerified: verified, groups });
-    const linked = verified && email !== null && config.auth.linkEmails.has(email);
+    const source = policy.personal ? ("email" in claims ? claims : info) : merged;
+    const verified = email !== null && source["email_verified"] === true;
+    const subject = String(claims["sub"]);
+    const linked =
+      !policy.personal && verified && email !== null && config.auth.linkEmails.has(email);
+    const known = linked ? undefined : yield* store.principal(client.issuer, subject);
+    const facts = { issuer: client.issuer, subject, email, emailVerified: verified, groups };
+    const access =
+      policy.personal === undefined
+        ? undefined
+        : yield* policy.subjectAccess(facts, known?.["grantId"] !== undefined);
+    const resolved = policy.personal === undefined ? policy.resolve(facts) : (access ?? null);
+    if (access !== undefined && known !== undefined && known["accountId"] !== access.accountId) {
+      return yield* oidcDenied(ctx, "account_mismatch", { subject });
+    }
     if (resolved === null && !linked) {
+      if (known?.["grantId"] !== undefined) {
+        yield* store.revokePrincipalSessions(client.issuer, { subject, revokeDelegation: true });
+      }
       return yield* oidcDenied(ctx, "no_matching_rule", { email, subject });
     }
     const roles = resolved ?? {
@@ -214,7 +228,6 @@ const oidcCallback = (
     const display = cleanText(named) ?? subject;
     // Principal first: a row for this (issuer, subject) names its account, linked by hand or by an
     // earlier login. Never retain implicit "local" owner access when linkEmails no longer matches.
-    const known = linked ? undefined : yield* store.principal(client.issuer, subject);
     const rawKnownAccountId =
       typeof known?.["accountId"] === "string" ? known["accountId"] : undefined;
     const revokedLocalLink = !linked && rawKnownAccountId === "local";
@@ -222,7 +235,7 @@ const oidcCallback = (
     const account = linked
       ? yield* store.account("local")
       : yield* store.ensureAccount(
-          knownAccountId ?? Oidc.oidcAccountId(client.issuer, subject),
+          access?.accountId ?? knownAccountId ?? Oidc.oidcAccountId(client.issuer, subject),
           display,
         );
     if (account === undefined) {
@@ -240,7 +253,12 @@ const oidcCallback = (
       instanceRole: linked ? "admin" : roles.instanceRole,
       workspaces: roles.workspaces,
       defaultWorkspace: roles.defaultWorkspace,
+      grantId: access?.grantId,
+      delegatedGrant: access?.delegatedGrant,
     });
+    if (principal?.["accountId"] !== account["accountId"]) {
+      return yield* oidcDenied(ctx, "account_mismatch", { subject });
+    }
     const idpSession = textClaim(claims["sid"]) ?? null;
     return yield* startSession(ctx, { ...account, apiKeyId: "oidc" }, "oidc", flow["next"], {
       extraCookies: clearOidcCookies(ctx),
@@ -274,6 +292,7 @@ const oidcBackchannelLogout = (
     const count = yield* ctx.shared.store.revokePrincipalSessions(client.issuer, {
       subject,
       idpSessionId: idpSession,
+      revokeDelegation: ctx.shared.config.auth.policy.personal !== undefined,
     });
     yield* auditEvent(ctx, "auth.logout", null, "principal", subject, {
       detail: { method: "backchannel", sessions: count },

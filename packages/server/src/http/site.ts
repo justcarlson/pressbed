@@ -19,7 +19,7 @@ import { blobKey } from "../store/blob-store.ts";
 import type { ByteRange } from "../store/blob-store.ts";
 import { draftKind } from "../store/drafts.ts";
 import type { StoreError } from "../store/errors.ts";
-import { draftRole } from "../store/rbac.ts";
+import { draftRole, draftWorkspace } from "../store/rbac.ts";
 import { DEFAULT_SITE_ENTRY, siteTypeOf } from "../store/sites.ts";
 import { asString, truthy } from "../store/util.ts";
 import type { Doc } from "../store/util.ts";
@@ -127,7 +127,8 @@ export const siteLinkOf = (
 > =>
   Effect.gen(function* () {
     const base = ctx.shared.config.siteBaseUrl;
-    if (base === undefined) {
+    const auth = ctx.shared.config.auth;
+    if (base === undefined || auth.policy.privateWorkspace(draftWorkspace(draft, auth))) {
       return undefined;
     }
     const now = nowSeconds();
@@ -335,7 +336,11 @@ const serveToken = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     if (!(yield* live(draft)) || draft === undefined || latestVersion(draft) !== grant.version) {
       return plain(404, "Not found.");
     }
-    if (!siteServable(yield* artifactRowOf(ctx, grant.draftId), grant.rev)) {
+    const auth = ctx.shared.config.auth;
+    if (
+      auth.policy.privateWorkspace(draftWorkspace(draft, auth)) ||
+      !siteServable(yield* artifactRowOf(ctx, grant.draftId), grant.rev)
+    ) {
       return plain(404, "Not found.");
     }
     const entry = asString(draft["entry"]) ?? DEFAULT_SITE_ENTRY;

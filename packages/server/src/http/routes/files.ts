@@ -142,6 +142,7 @@ const commitFileRoute = (
     );
     const text = (key: string): string | null => asString(payload[key]) ?? null;
     const commit = yield* store.commitFile({
+      isolated: ctx.shared.config.auth.policy.personal !== undefined,
       accountId,
       sha256,
       filename: text("filename"),
@@ -230,6 +231,7 @@ const commitSiteRoute = (
     );
     const text = (key: string): string | null => asString(payload[key]) ?? null;
     const commit = yield* store.commitSite({
+      isolated: ctx.shared.config.auth.policy.personal !== undefined,
       accountId,
       entries,
       entry: text("entry"),
@@ -387,10 +389,11 @@ export const fileApi = (
     const { store } = ctx.shared;
     const accountId = String(who["accountId"]);
     const limits = limitsOf(ctx);
+    const isolated = ctx.shared.config.auth.policy.personal !== undefined;
     if (method === "POST" && path === "/api/blobs/check") {
       yield* requirePublish(ctx, who);
       const specs = yield* checkBody(yield* readLargeJsonBody(ctx));
-      const result = yield* store.checkBlobs(specs);
+      const result = yield* store.checkBlobs(specs, isolated ? accountId : undefined);
       return json(200, { ok: true, present: result.present, missing: result.missing });
     }
     const blob = BLOB_RE.exec(path);
@@ -403,6 +406,7 @@ export const fileApi = (
         blob[1] ?? "",
         yield* streamOf(ctx),
         bodyMime(ctx),
+        isolated ? accountId : undefined,
       );
       return json(200, { ok: true, sha256: stored.sha256, sizeBytes: stored.sizeBytes });
     }
@@ -434,7 +438,7 @@ export const fileApi = (
       }
       if (method === "POST" && session[2] === "complete") {
         yield* requirePublish(ctx, who);
-        const stored = yield* store.completeUpload(limits, accountId, id);
+        const stored = yield* store.completeUpload(limits, accountId, id, isolated);
         return json(200, { ok: true, sha256: stored.sha256, sizeBytes: stored.sizeBytes });
       }
       return undefined;

@@ -1,5 +1,6 @@
 /** Streamable HTTP with one JSON-RPC message per request. */
 import { InvalidInput } from "@pressbed/capability";
+import { Brand } from "@pressbed/core";
 import type { McpToolSpec } from "@pressbed/capability";
 import { Effect, Option, Predicate, Result, Schema } from "effect";
 import {
@@ -19,7 +20,7 @@ import { decodeUtf8, readLargeBody } from "../body.ts";
 import { empty, stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { failJson, json, unauthorized } from "../reply.ts";
-import { MAX_REQUEST_BYTES, parseJson } from "../security.ts";
+import { constantTimeEqual, MAX_REQUEST_BYTES, parseJson } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, str, withRoles } from "../session.ts";
 import { hostEnv } from "./artifacts.ts";
 import {
@@ -295,13 +296,45 @@ const handle = (
   return Effect.succeed(rpcError(200, id, -32601, `Method not found: ${message.method}`));
 };
 
+const delegatedIdentity = Effect.fn("mcp.delegatedIdentity")(function* (ctx: Ctx, token: string) {
+  const { config, store, oidc } = ctx.shared;
+  const resource = config.auth.policy.personal?.mcp_resource;
+  if (
+    !resource ||
+    !oidc ||
+    !config.auth.modes.includes("oidc") ||
+    constantTimeEqual(token, ctx.shared.token) ||
+    token.startsWith(Brand.API_KEY_PREFIX) ||
+    token.startsWith(Brand.LEGACY_API_KEY_PREFIX) ||
+    /\.[a-f0-9]{64}$/u.test(token)
+  )
+    return undefined;
+  const access = yield* oidc
+    .introspect(token, resource)
+    .pipe(Effect.orElseSucceed(() => undefined));
+  if (access === undefined) return undefined;
+  const principal = yield* store.principal(oidc.issuer, access.subject);
+  if (!principal || principal["delegatedGrant"] === undefined) return undefined;
+  const account = yield* store.account(String(principal["accountId"]));
+  if (!account) return undefined;
+  return yield* withRoles(ctx, {
+    ...account,
+    apiKeyId: "oauth",
+    apiKeyScope: access.scope,
+    issuer: oidc.issuer,
+    subject: access.subject,
+    issuedAt: access.issuedAt,
+  });
+});
+
 /** The Bearer key's scope and identity. A request without a valid key ends with 401. */
 const keyScope = (ctx: Ctx): Effect.Effect<Principal, Early | StoreError> =>
   Effect.gen(function* () {
-    if (!/^Bearer\s+\S+$/iu.test(ctx.header("Authorization") ?? "")) {
+    const token = /^Bearer\s+(\S+)$/iu.exec(ctx.header("Authorization") ?? "")?.[1];
+    if (!token || ctx.headerAll("Authorization").length !== 1) {
       return yield* stop(unauthorized());
     }
-    const identity = yield* apiIdentity(ctx);
+    const identity = (yield* apiIdentity(ctx)) ?? (yield* delegatedIdentity(ctx, token));
     if (identity === undefined) {
       return yield* stop(unauthorized());
     }
@@ -336,7 +369,13 @@ export const mcpRequest = (
   ctx: Ctx,
   dispatch: Dispatch,
 ): Effect.Effect<Reply, Early | StoreError> =>
-  Effect.flatMap(keyScope(ctx), (principal) => mcpServe(ctx, dispatch, principal));
+  Effect.flatMap(keyScope(ctx), (principal) =>
+    mcpServe(
+      principal.identity["apiKeyId"] === "oauth" ? { ...ctx, mcpAccess: principal.identity } : ctx,
+      dispatch,
+      principal,
+    ),
+  );
 
 /**
  * Serve one `/mcp` message for a principal that is already known. A turn token is verified where

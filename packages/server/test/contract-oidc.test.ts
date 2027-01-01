@@ -14,7 +14,15 @@ import { join } from "node:path";
 import { Store } from "../src/store/store.ts";
 import { BASE, storeLayer, tempDir } from "./support/harness.ts";
 import { FakeIdp, CLIENT_ID, CLIENT_SECRET } from "../../core/test/support/fake-idp.ts";
-import { api, csrfOf, send, startServer, TOKEN } from "./support/blackbox.ts";
+import {
+  api,
+  csrfOf,
+  openEventStream,
+  send,
+  startServer,
+  TOKEN,
+  until,
+} from "./support/blackbox.ts";
 import type { Req, Res, Running } from "./support/blackbox.ts";
 
 const HTML_DOC =
@@ -554,6 +562,58 @@ const delegated = (idp: FakeIdp, sub: string) => ({
 });
 
 describe("personal workspaces", { timeout: 30_000 }, () => {
+  it.effect(
+    "checks each live subscriber after withdrawal while the issuer still accepts the bearer",
+    () =>
+      withPersonal((server, idp, save) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const writer = yield* credentials(server, idp, OPERATOR);
+            const member = yield* credentials(server, idp, SECOND);
+            const made = yield* api(server, "/api/a", {
+              token: writer.token,
+              json: { title: "Shared", visibility: "private" },
+            });
+            assert.strictEqual(made.status, 200);
+            const id = String(made.body["artifact"].id);
+            const granted = yield* api(server, `/api/drafts/${id}/sharing/grants`, {
+              token: writer.token,
+              json: { type: "email", value: BASE_CLAIMS.email, role: "viewer" },
+            });
+            assert.strictEqual(granted.status, 200);
+            const path = `/api/events?a=${id}`;
+            const joined = yield* openEventStream(server, path, { token: member.token });
+            const owner = yield* openEventStream(server, path, { token: writer.token });
+            assert.deepStrictEqual([joined.status, owner.status], [200, 200]);
+            const write = (name: string) =>
+              api(server, `/api/a/${id}/d/notes/${name}`, {
+                token: writer.token,
+                method: "PUT",
+                json: { name },
+              });
+            assert.strictEqual((yield* write("before")).status, 200);
+            assert.isTrue(
+              yield* until(
+                () =>
+                  joined.text().includes("notes/before") && owner.text().includes("notes/before"),
+              ),
+            );
+            idp.accessTokens.set("delegation", delegated(idp, SECOND.sub));
+            const delegatedRead = () => mcp(server, "delegation", "list_drafts");
+            assert.strictEqual((yield* delegatedRead()).status, 200);
+            save([]);
+            assert.strictEqual((yield* write("after")).status, 200);
+            assert.strictEqual((yield* delegatedRead()).status, 401);
+            assert.isTrue(
+              yield* until(() => owner.text().includes("notes/after") && joined.ended()),
+            );
+            assert.include(joined.text(), "event: revoked");
+            assert.notInclude(joined.text(), "notes/after");
+            assert.isFalse(owner.ended());
+          }),
+        ),
+      ),
+  );
   it.effect("keeps a trusted proxy login separate from OIDC subjects with the same email", () =>
     withPersonal((server, idp) =>
       Effect.gen(function* () {

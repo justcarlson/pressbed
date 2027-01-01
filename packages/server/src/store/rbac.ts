@@ -1,5 +1,5 @@
-import { Clock, Effect, Schema } from "effect";
-import { promises as fs, readFileSync } from "node:fs";
+import { Clock, Effect, FileSystem, Option, Schema } from "effect";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import {
   EMAIL_RE,
@@ -105,6 +105,7 @@ export class RBACPolicy {
   readonly defaultWorkspace: string;
   readonly rules: ReadonlyArray<NormalizedRbacRule>;
   readonly personal: RbacPolicy["personal_workspaces"];
+  private readonly files: FileSystem.FileSystem | undefined;
 
   constructor(
     data: {
@@ -113,7 +114,9 @@ export class RBACPolicy {
       readonly personal_workspaces?: RbacPolicy["personal_workspaces"];
       readonly rules?: ReadonlyArray<Parameters<typeof normalizeRule>[0]> | undefined;
     } | null,
+    files?: FileSystem.FileSystem,
   ) {
+    this.files = files;
     this.configured = data !== null;
     this.personal = data?.personal_workspaces;
     this.legacyWorkspace = data?.legacy_workspace ?? "owner";
@@ -130,19 +133,18 @@ export class RBACPolicy {
 
   readGrants() {
     const file = this.personal?.grants_file;
-    return file === undefined
-      ? Effect.succeed([])
-      : Effect.tryPromise({
-          try: (signal) => fs.readFile(file, { encoding: "utf8", signal }),
-          catch: () => new PolicyLoadError({ message: "Cannot read the grants file." }),
-        }).pipe(
-          Effect.flatMap((text) =>
-            decodeGrants(text).pipe(
-              Effect.mapError(() => new PolicyLoadError({ message: "Invalid grants file." })),
-            ),
-          ),
-          Effect.map(({ grants }) => grants),
-        );
+    if (file === undefined) return Effect.succeed([]);
+    const unreadable = () => new PolicyLoadError({ message: "Cannot read the grants file." });
+    if (!this.files) return Effect.fail(unreadable());
+    return this.files.readFileString(file).pipe(
+      Effect.mapError(unreadable),
+      Effect.flatMap((text) =>
+        decodeGrants(text).pipe(
+          Effect.mapError(() => new PolicyLoadError({ message: "Invalid grants file." })),
+        ),
+      ),
+      Effect.map(({ grants }) => grants),
+    );
   }
 
   subjectAccess(
@@ -262,7 +264,12 @@ export class RBACPolicy {
           Effect.mapError(() => new PolicyLoadError({ message: "invalid RBAC policy file." })),
         ),
       ),
-      Effect.map((data) => new RBACPolicy(data)),
+      Effect.flatMap((data) =>
+        Effect.map(
+          Effect.serviceOption(FileSystem.FileSystem),
+          (files) => new RBACPolicy(data, Option.getOrUndefined(files)),
+        ),
+      ),
     );
   }
 

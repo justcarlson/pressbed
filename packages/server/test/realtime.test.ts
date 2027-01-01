@@ -6,8 +6,7 @@
 /* oxlint-disable typescript/no-explicit-any -- frames and replies are read loosely in a test */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Fiber, Schema } from "effect";
-import type { Scope } from "effect";
-import { IncomingMessage, request as httpRequest, ServerResponse } from "node:http";
+import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,9 +21,10 @@ import {
   Server,
   serverLayer,
   startServer,
-  StartError,
+  openEventStream as open,
+  until,
 } from "./support/blackbox.ts";
-import type { Running } from "./support/blackbox.ts";
+import type { Running, Stream } from "./support/blackbox.ts";
 
 const SITE_ARGS = [
   "--site-host",
@@ -69,88 +69,6 @@ const framesOf = (text: string): ReadonlyArray<Frame> =>
         raw: block,
       };
     });
-
-interface Stream {
-  readonly status: number;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly text: () => string;
-  readonly ended: () => boolean;
-  readonly close: () => void;
-}
-
-interface OpenOptions {
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly proxy?: boolean;
-  readonly token?: string | null;
-}
-
-/** Open an event stream; it closes with the scope. */
-const open = (
-  server: Running,
-  path: string,
-  options: OpenOptions = {},
-): Effect.Effect<Stream, StartError, Scope.Scope> =>
-  Effect.acquireRelease(
-    Effect.callback<Stream, StartError>((resume) => {
-      const token = options.token === undefined ? "contract-token-0123456789" : options.token;
-      const headers: Record<string, string> = {
-        Accept: "text/event-stream",
-        ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
-        ...options.headers,
-      };
-      const outgoing = httpRequest(
-        {
-          host: "127.0.0.1",
-          port: options.proxy === true ? server.proxyPort : server.port,
-          path,
-          headers,
-        },
-        (incoming) => {
-          let text = "";
-          let done = false;
-          incoming.setEncoding("utf8");
-          incoming.on("data", (chunk: string) => {
-            text += chunk;
-          });
-          incoming.on("end", () => {
-            done = true;
-          });
-          incoming.on("close", () => {
-            done = true;
-          });
-          const flat: Record<string, string> = {};
-          for (const [name, value] of Object.entries(incoming.headers)) {
-            flat[name] = Array.isArray(value) ? value.join(", ") : (value ?? "");
-          }
-          resume(
-            Effect.succeed({
-              status: incoming.statusCode ?? 0,
-              headers: flat,
-              text: () => text,
-              ended: () => done,
-              close: () => outgoing.destroy(),
-            }),
-          );
-        },
-      );
-      outgoing.on("error", () => resume(Effect.fail(new StartError({ message: "stream failed" }))));
-      outgoing.end();
-    }),
-    (stream) => Effect.sync(stream.close),
-  );
-
-/** Poll a condition on real time; true when it held before the deadline. */
-const until = (check: () => boolean, millis = 8000): Effect.Effect<boolean> =>
-  Effect.promise(async () => {
-    const end = Date.now() + millis;
-    while (Date.now() < end) {
-      if (check()) {
-        return true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    return check();
-  });
 
 const pause = (millis: number): Effect.Effect<void> =>
   Effect.promise(() => new Promise((resolve) => setTimeout(resolve, millis)));

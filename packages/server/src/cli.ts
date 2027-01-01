@@ -135,6 +135,7 @@ export const main = (argv: ReadonlyArray<string>): Effect.Effect<number> =>
       ? argv.length === 3 && argv[1] === "--rbac-policy-file" && argv[2]?.trim()
         ? RBACPolicy.load(argv[2]).pipe(
             Effect.flatMap((policy) => policy.readGrants()),
+            Effect.provide(NodeServices.layer),
             Effect.as(0),
             Effect.catchTag("PolicyLoadError", (error) => Effect.as(writeError(error.message), 1)),
           )

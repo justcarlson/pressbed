@@ -25,10 +25,11 @@ import { MONTHLY_DEPLOY_BUDGET, canExternalShare } from "../src/http/public-shar
 import type { CreateOutcome, PublicShareShape } from "../src/http/public-share-contract.ts";
 import { managementApi } from "../src/http/routes/api.ts";
 import { contentLimits } from "../src/http/routes/files.ts";
+import { handleUpload } from "../src/http/routes/uploads.ts";
 import { mayExternalShare } from "../src/http/routes/public-shares.ts";
 import { sharingPayload } from "../src/http/routes/sharing.ts";
 import { DASHBOARD_DRAFT_RE, DASHBOARD_PUBLIC_SHARE_RE } from "../src/http/security.ts";
-import { AuthConfig } from "../src/store/rbac.ts";
+import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
 import type { Identity } from "../src/store/rbac.ts";
 import { MissLimiter, RateLimiter } from "../src/store/limiters.ts";
 import { Store } from "../src/store/store.ts";
@@ -380,6 +381,85 @@ describe("public share: RBAC", () => {
         false,
       );
     }),
+  );
+});
+
+describe("public share: private upload targets", () => {
+  it.live("answers a foreign draft exactly like a missing one", () =>
+    withWorld(({ shared, store }) =>
+      Effect.gen(function* () {
+        const account = "cd".repeat(16);
+        yield* store.ensureAccount(account, "Desk");
+        const token = String((yield* store.createKey(account, "desk key"))["token"]);
+        const binding = (subject: string, workspace: string, account_id: string) => ({
+          issuer: "https://id.example.com",
+          subject,
+          workspace,
+          account_id,
+        });
+        const policy = new RBACPolicy({
+          personal_workspaces: {
+            bindings: [binding("creator", "owner", "local"), binding("desk", "desk", account)],
+          },
+        });
+        const personal: Shared = {
+          ...shared,
+          config: {
+            ...shared.config,
+            uploadIpLimit: 100,
+            uploadKeyLimit: 100,
+            auth: new AuthConfig({ policy }),
+          },
+          // Every draft holds an internet link.
+          publicShare: {
+            ...shared.publicShare!,
+            listForDraft: () => Effect.succeed([{} as never]),
+          },
+        };
+        const seed = (accountId: string, workspace: string) =>
+          Effect.map(
+            store.upsert({
+              html: page("Seed", "<p>Seed</p>"),
+              baseUrl: BASE,
+              accountId,
+              workspace,
+              visibility: "private",
+            }),
+            (row) => String(row["draftId"]),
+          );
+        const upload = (draftId: string, extra: Doc) =>
+          handleUpload(
+            makeCtx(personal, {
+              method: "POST",
+              path: "/api/uploads",
+              token,
+              body: { html: page("Next", "<p>Next</p>"), draftId, ...extra },
+            }),
+          ).pipe(
+            Effect.catchTag("Early", (early) => Effect.succeed(early.reply)),
+            Effect.catchTag("NotFoundError", () => Effect.succeed(refused(404, "NotFoundError"))),
+            Effect.map((reply) => [reply.status, decode(reply)] as const),
+          );
+        const foreign = [yield* seed("local", "owner"), yield* seed("local", "team")];
+        const variants: ReadonlyArray<Doc> = [
+          {},
+          { workspace: "desk" },
+          { visibility: "link" },
+          { visibility: "workspace" },
+          { grants: [{ type: "email", value: "a@example.com", role: "viewer" }] },
+        ];
+        for (const extra of variants) {
+          const missing = yield* upload("0".repeat(foreign[0]!.length), extra);
+          for (const id of foreign) {
+            assert.deepStrictEqual(yield* upload(id, extra), missing, JSON.stringify(extra));
+          }
+        }
+        // The owner of the target draft still gets the reason.
+        const [status, body] = yield* upload(yield* seed(account, "team"), { workspace: "desk" });
+        assert.strictEqual(status, 422);
+        assert.strictEqual(body["error"], "Revoke internet links before moving this draft.");
+      }),
+    ),
   );
 });
 

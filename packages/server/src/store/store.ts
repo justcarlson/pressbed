@@ -229,7 +229,7 @@ const buildStore = (
     // Drafts: read.
     // Python `resolve_draft`: a live draft only. Internal helpers use `drafts.resolveDraft`, which
     // also returns a deleted draft (`_resolve_ref`).
-    resolveDraft: (ref: string, read: "access" | "full" = "full") =>
+    resolveDraft: (ref: string, read: "access" | "full" | { readonly owner: string } = "full") =>
       Effect.map(drafts.resolveDraft(db, ref, false, read), (draft) =>
         draft === undefined || truthy(draft["deletedAt"]) ? undefined : draft,
       ),

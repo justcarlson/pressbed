@@ -132,6 +132,17 @@ describe("check-bindings", () => {
             misplacedDrafts: 0,
           },
         });
+        // An unset workspace falls back like the server: the owner's binding, then the legacy one.
+        const seed = new DatabaseSync(file);
+        seed.exec(
+          "INSERT INTO drafts(draft_id,account_id,workspace,doc) VALUES" +
+            "('own','local',NULL,'{}'),('null','anonymous',NULL,'{}'),('empty','anonymous','','{}')",
+        );
+        const fallback = yield* report(binding.subject);
+        assert.strictEqual(fallback.code, 1);
+        assert.strictEqual(fallback.values["misplacedDrafts"], 2);
+        seed.exec("DELETE FROM drafts");
+        seed.close();
         yield* link("alias", "local");
         yield* link("other", "acct-bob");
         const db = new DatabaseSync(file);

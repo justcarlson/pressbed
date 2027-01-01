@@ -516,6 +516,12 @@ const withPersonal = <A, E>(
               },
               { match: { group: "editors" }, workspaces: { team: "editor" } },
               { match: { tailscale_login: BASE_CLAIMS.email }, workspaces: { team: "editor" } },
+              { match: { group: "operators" }, workspaces: { ops: "editor" } },
+              { match: { email: "alias@example.test" }, workspaces: { aliased: "editor" } },
+              {
+                match: { group: "members", email: "alias@example.test" },
+                workspaces: { aliased: "editor" },
+              },
             ],
           });
         },
@@ -792,8 +798,59 @@ describe("personal workspaces", { timeout: 30_000 }, () => {
           idp.accessTokens.set("client-access", access);
           save([]);
           assert.strictEqual((yield* read()).status, 401);
+          // Renewed consent revives no token issued before it.
+          save([SECOND.sub], "second");
+          assert.strictEqual((yield* read()).status, 401);
+          yield* login(server, idp, SECOND);
+          assert.strictEqual((yield* read()).status, 401);
+          yield* Effect.promise(() => new Promise((done) => setTimeout(done, 1100)));
+          idp.accessTokens.set("renewed", delegated(idp, SECOND.sub));
+          assert.strictEqual((yield* mcp(server, "renewed", "list_drafts")).status, 200);
+          assert.strictEqual((yield* read()).status, 401);
         }),
       ),
+  );
+
+  it.effect("keeps group collaboration after enrollment and inherits nothing else", () =>
+    withPersonal((server, idp) =>
+      Effect.gen(function* () {
+        const editor = yield* credentials(server, idp, { sub: "another", groups: ["editors"] });
+        const team = draftOf(
+          yield* api(server, "/api/uploads", {
+            token: editor.token,
+            json: { html: HTML_DOC, workspace: "team", visibility: "workspace" },
+          }),
+        );
+        // Shared first, then enrolled by joining the personal group.
+        const before = yield* credentials(server, idp, { ...SECOND, groups: ["editors"] });
+        assert.strictEqual((yield* send(server, `/d/${team}/`, before.browser)).status, 200);
+        const joined = yield* credentials(server, idp, {
+          ...SECOND,
+          email: "alias@example.test",
+          groups: ["members", "editors"],
+        });
+        const me = (yield* api(server, "/api/me", { token: joined.token })).body;
+        const own = String(me["defaultWorkspace"]);
+        assert.match(own, /^personal-[a-f0-9]{32}$/u);
+        assert.deepStrictEqual(me["publishWorkspaces"], [own, "team"]);
+        assert.isNull(me["instanceRole"]);
+        assert.strictEqual((yield* send(server, `/d/${team}/`, joined.browser)).status, 200);
+        const publish = (workspace: string) =>
+          api(server, "/api/uploads", {
+            token: joined.token,
+            json: { html: HTML_DOC, workspace },
+          });
+        assert.strictEqual((yield* publish("team")).status, 201);
+        for (const denied of ["ops", "aliased", "owner", "notebook"]) {
+          assert.strictEqual((yield* publish(denied)).status, 403, denied);
+        }
+        // An operator group shares nothing with an enrolled member.
+        const operator = yield* credentials(server, idp, PERSONAL);
+        const theirs = (yield* api(server, "/api/me", { token: operator.token })).body;
+        assert.deepStrictEqual(theirs["publishWorkspaces"], [theirs["defaultWorkspace"]]);
+        assert.strictEqual((yield* send(server, `/d/${team}/`, operator.browser)).status, 404);
+      }),
+    ),
   );
 
   it.effect(

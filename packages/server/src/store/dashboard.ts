@@ -14,7 +14,13 @@ import { decodeDraft, publicDraft, versionCountOf } from "./drafts.ts";
 import { withCards } from "./cards.ts";
 import { StorageError } from "./errors.ts";
 import type { AuthConfig } from "./rbac.ts";
-import { draftWorkspace, effectiveVisibility } from "./rbac.ts";
+import {
+  cappedVisibility,
+  draftWorkspace,
+  draftWorkspaceSql,
+  effectiveVisibility,
+  privateDraftSql,
+} from "./rbac.ts";
 import type { Doc } from "./util.ts";
 import {
   asArray,
@@ -542,20 +548,19 @@ const poolSql = (accountId: string, view: string, scope: ArchiveScope): Sql => {
 };
 
 /**
- * The stored `visibility` values whose effective visibility is one of `wanted`. The effective value
- * is the stored one (or the default) capped by the server maximum, so it is found by asking
- * `effectiveVisibility` for each stored value instead of repeating its rules here.
+ * The drafts whose effective visibility is one of `wanted`. A personal workspace is always private.
+ * Elsewhere the effective value is the stored one (or the default) capped by the server maximum, so
+ * it is found by asking `cappedVisibility` for each stored value instead of repeating its rules here.
  */
 const visibilitySql = (auth: AuthConfig, wanted: ReadonlyArray<string>): Sql => {
-  const names = VISIBILITIES.filter((name) =>
-    wanted.includes(effectiveVisibility({ visibility: name }, auth)),
-  );
-  return anyOf([
+  const secret = privateDraftSql(auth.policy);
+  const names = VISIBILITIES.filter((name) => wanted.includes(cappedVisibility(name, auth)));
+  const stored = anyOf([
     ...(names.length > 0 ? [clause(`d.visibility IN (${marks(names.length)})`, ...names)] : []),
-    ...(wanted.includes(effectiveVisibility({}, auth))
+    ...(wanted.includes(cappedVisibility(undefined, auth))
       ? [clause("(d.visibility IS NULL OR d.visibility = '')")]
       : []),
-    ...(wanted.includes(effectiveVisibility({ visibility: "\u0000" }, auth))
+    ...(wanted.includes(cappedVisibility("\u0000", auth))
       ? [
           clause(
             "(d.visibility IS NOT NULL AND d.visibility <> ''" +
@@ -564,6 +569,25 @@ const visibilitySql = (auth: AuthConfig, wanted: ReadonlyArray<string>): Sql => 
           ),
         ]
       : []),
+  ]);
+  return anyOf([
+    ...(wanted.includes("private") ? [secret] : []),
+    allOf([clause(`NOT ${secret.where}`, ...secret.params), stored]),
+  ]);
+};
+
+/** Shared: a grant or an open visibility. A personal workspace ignores both. */
+const sharedSql = (auth: AuthConfig): Sql => {
+  const secret = privateDraftSql(auth.policy);
+  return allOf([
+    clause(`NOT ${secret.where}`, ...secret.params),
+    anyOf([
+      clause("EXISTS (SELECT 1 FROM draft_grants g WHERE g.draft_id = d.draft_id)"),
+      visibilitySql(
+        auth,
+        VISIBILITIES.filter((name) => name !== "private"),
+      ),
+    ]),
   ]);
 };
 
@@ -577,20 +601,21 @@ const FLAG_SQL = new Map<string, string>([
 
 const VERSION_OPS = new Set([">", ">=", "<", "<="]);
 
+const workspaceSql = (auth: AuthConfig, wanted: ReadonlyArray<string>): Sql => {
+  const workspace = draftWorkspaceSql(auth.policy);
+  return clause(
+    `lower(${workspace.where}) IN (${marks(wanted.length)})`,
+    ...workspace.params,
+    ...wanted,
+  );
+};
+
 /** The search filters as SQL: `matchesQuery`, for rows that live in the database. */
 const filterSql = (parsed: ParsedQuery, auth: AuthConfig, nowMs: number): ReadonlyArray<Sql> => {
   const nowJulian = nowMs / MS_PER_DAY + JULIAN_UNIX_EPOCH;
   return [
     ...[...parsed.is].map((flag) =>
-      flag === "shared"
-        ? anyOf([
-            clause("EXISTS (SELECT 1 FROM draft_grants g WHERE g.draft_id = d.draft_id)"),
-            visibilitySql(
-              auth,
-              VISIBILITIES.filter((name) => name !== "private"),
-            ),
-          ])
-        : clause(FLAG_SQL.get(flag) ?? "1"),
+      flag === "shared" ? sharedSql(auth) : clause(FLAG_SQL.get(flag) ?? "1"),
     ),
     ...parsed.versions.map(([op, number]) =>
       clause(`d.version_count ${VERSION_OPS.has(op) ? op : "="} ?`, number),
@@ -612,15 +637,7 @@ const filterSql = (parsed: ParsedQuery, auth: AuthConfig, nowMs: number): Readon
     ),
     ...parsed.repoFacets.map((facet) => clause("lower(COALESCE(d.repo_label, '')) = ?", facet)),
     ...(parsed.vis.length > 0 ? [visibilitySql(auth, parsed.vis)] : []),
-    ...(parsed.ws.length > 0
-      ? [
-          clause(
-            `lower(COALESCE(NULLIF(d.workspace, ''), ?)) IN (${marks(parsed.ws.length)})`,
-            auth.policy.legacyWorkspace,
-            ...parsed.ws,
-          ),
-        ]
-      : []),
+    ...(parsed.ws.length > 0 ? [workspaceSql(auth, parsed.ws)] : []),
     ...(parsed.after === null
       ? []
       : [clause("COALESCE(substr(d.updated_at, 1, 10), '') >= ?", parsed.after)]),

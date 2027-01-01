@@ -30,6 +30,13 @@ Use [personal policies](../examples/personal-workspaces.example.json) with verif
 Disable anonymous uploads and unset `PRESSBED_OIDC_LINK_EMAILS`.
 Revoke internet links before binding existing accounts by issuer and subject.
 Only the owner reads personal drafts. Use shared workspaces for collaboration and the bootstrap bearer for maintenance.
+Enrolled members keep workspaces from rules that match a group alone.
+Email rules, login rules and groups with an instance role add nothing.
+An unbound member without a current grant gets no access, even to shared workspaces.
+
+Personal policies ignore `--owner-login`, even when the proxy email matches the owner's.
+That login becomes a separate account with rule-based roles and cannot read `local` drafts.
+Before you switch, bind the owner's OIDC subject to `local` or keep the owner API key.
 
 Automatic creation requires a group and [grant](../examples/personal-grants.example.json).
 Replace grants atomically before expiry (Unix seconds). Remove withdrawn grants. Use fresh IDs and new keys after renewed consent.

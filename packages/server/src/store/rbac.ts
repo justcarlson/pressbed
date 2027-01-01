@@ -197,6 +197,7 @@ export class RBACPolicy {
     }
     if (!claims.emailVerified) return Effect.succeed(undefined);
     const workspace = "personal-" + accountId;
+    const collaboration = this.collaboration(groups);
     return Effect.map(grantId, (id) =>
       id === undefined
         ? undefined
@@ -205,10 +206,25 @@ export class RBACPolicy {
             grantId: id,
             delegatedGrant: shared?.instanceRole ? undefined : id,
             instanceRole: null,
-            workspaces: { [workspace]: "editor" },
+            workspaces: { ...collaboration, [workspace]: "editor" },
             defaultWorkspace: workspace,
           },
     );
+  }
+
+  /**
+   * The workspaces an enrolled member keeps: those of rules matched by group alone. A group that any
+   * rule gives an instance role is an operator group and shares nothing.
+   */
+  private collaboration(groups: ReadonlyArray<string>) {
+    const operators = new Set(
+      this.rules.flatMap((rule) => (rule.instanceRole === null ? [] : [rule.group])),
+    );
+    // With no email or login claim, a rule that names either one cannot match.
+    return this.resolve(
+      { email: null, emailVerified: false, groups },
+      this.rules.filter((rule) => rule.group !== null && !operators.has(rule.group)),
+    )?.workspaces;
   }
 
   /** The policy of a data folder that has no `rbac-policy.json`. */
@@ -274,12 +290,12 @@ export class RBACPolicy {
   }
 
   /** Roles for the claims, or `null` when no rule matches. */
-  resolve(claims: ResolveClaims): ResolvedRoles | null {
+  resolve(claims: ResolveClaims, rules = this.rules): ResolvedRoles | null {
     const email = claims.emailVerified ? (claims.email ?? "").trim().toLowerCase() : "";
     const emailKey = EMAIL_RE.test(email) ? email : null;
     const loginKey = claims.tailscaleLogin ? claims.tailscaleLogin.trim().toLowerCase() : null;
     const groupKeys = new Set(claims.groups.map(normalizePrincipalValue));
-    const matched = this.rules.filter(
+    const matched = rules.filter(
       (rule) =>
         (rule.group === null || groupKeys.has(rule.group)) &&
         (rule.email === null || rule.email === emailKey) &&
@@ -381,18 +397,49 @@ export interface Grant {
   readonly displayName?: string | null;
 }
 
-/** The draft visibility, capped by the server maximum. */
-export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string => {
-  if (auth.policy.privateWorkspace(draftWorkspace(draft, auth))) return "private";
-  const raw = asString(draft["visibility"]) || auth.defaultVisibility;
+/** A stored visibility outside a personal workspace: defaulted, then capped by the server maximum. */
+export const cappedVisibility = (stored: unknown, auth: AuthConfig): string => {
+  const raw = asString(stored) || auth.defaultVisibility;
   const value = Object.hasOwn(VISIBILITY_RANK, raw) ? raw : "private";
   return visibilityRank(value) <= visibilityRank(auth.maxVisibility) ? value : auth.maxVisibility;
 };
+
+/** The draft visibility: private in a personal workspace, else the capped stored value. */
+export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string =>
+  auth.policy.privateWorkspace(draftWorkspace(draft, auth))
+    ? "private"
+    : cappedVisibility(draft["visibility"], auth);
 
 export const draftWorkspace = (draft: Doc, auth: AuthConfig): string =>
   asString(draft["workspace"]) ||
   auth.policy.personal?.bindings.find((row) => row.account_id === ownerOf(draft))?.workspace ||
   auth.policy.legacyWorkspace;
+
+/** `draftWorkspace` as SQL over the `drafts` table named `d`. */
+export const draftWorkspaceSql = (policy: RBACPolicy) => {
+  const bindings = policy.personal?.bindings ?? [];
+  const fallback =
+    bindings.length === 0
+      ? "?"
+      : `CASE coalesce(d.account_id, 'local') ${bindings.map(() => "WHEN ? THEN ?").join(" ")} ELSE ? END`;
+  return {
+    where: `coalesce(nullif(d.workspace, ''), ${fallback})`,
+    params: [...bindings.flatMap((row) => [row.account_id, row.workspace]), policy.legacyWorkspace],
+  };
+};
+
+/** `privateWorkspace(draftWorkspace(d))` as SQL. */
+export const privateDraftSql = (policy: RBACPolicy) => {
+  if (policy.personal === undefined) return { where: "0", params: [] };
+  const workspace = draftWorkspaceSql(policy);
+  const bound = policy.personal.bindings.map((row) => row.workspace);
+  return {
+    where:
+      `(substr(${workspace.where}, 1, 9) = 'personal-'` +
+      ` OR ${workspace.where} IN (${bound.map(() => "?").join(", ")}))`,
+    params: [...workspace.params, ...workspace.params, ...bound],
+  };
+};
 
 const bestRole = (...roles: ReadonlyArray<string | null | undefined>): string | null =>
   roles.reduce<string | null>(

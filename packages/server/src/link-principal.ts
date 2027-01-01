@@ -23,7 +23,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { isoFromMillis } from "./store/util.ts";
-import { RBACPolicy } from "./store/rbac.ts";
+import { RBACPolicy, draftWorkspaceSql } from "./store/rbac.ts";
 
 export interface LinkPrincipalArgs {
   readonly dataDir: string | undefined;
@@ -299,7 +299,8 @@ const processOutput: LinkPrincipalOutput = {
   },
 };
 
-const BINDING_COUNTS = `
+/** One binding plan as the first parameter, then those of `draftWorkspaceSql`. */
+const bindingCounts = (draftWorkspace: string) => `
   WITH plan AS (
     SELECT value->>'issuer' AS issuer, value->>'subject' AS subject,
       value->>'account_id' AS account_id, value->>'workspace' AS workspace
@@ -323,7 +324,7 @@ const BINDING_COUNTS = `
       (SELECT 1 FROM known k WHERE k.account_id = p.account_id)) AS orphanPrincipals,
     (SELECT count(*) FROM drafts d WHERE d.deleted_at IS NULL AND NOT EXISTS
       (SELECT 1 FROM known k WHERE k.account_id = coalesce(d.account_id, 'local'))) AS orphanDrafts,
-    (SELECT count(*) FROM drafts d JOIN plan b USING (workspace)
+    (SELECT count(*) FROM drafts d JOIN plan b ON b.workspace = ${draftWorkspace}
       WHERE d.deleted_at IS NULL AND coalesce(d.account_id, 'local') <> b.account_id) AS misplacedDrafts
 `;
 
@@ -344,7 +345,8 @@ export const runCheckBindings = (
         output.write("stderr", "usage: check-bindings --rbac-policy-file PATH --data-dir DIR\n");
         return 2;
       }
-      const { personal } = yield* RBACPolicy.load(path);
+      const policy = yield* RBACPolicy.load(path);
+      const { personal } = policy;
       const file = yield* Brand.resolveDbPath(resolve(dir));
       const fs = yield* FileSystem.FileSystem;
       if (!personal?.bindings.length || !(yield* fs.exists(file))) {
@@ -352,8 +354,11 @@ export const runCheckBindings = (
         return 1;
       }
       const db = yield* openDatabase(file, true);
+      const workspace = draftWorkspaceSql(policy);
       const counts = yield* sqlite(() =>
-        db.prepare(BINDING_COUNTS).get(JSON.stringify(personal.bindings)),
+        db
+          .prepare(bindingCounts(workspace.where))
+          .get(JSON.stringify(personal.bindings), ...workspace.params),
       );
       const ok =
         counts !== undefined &&

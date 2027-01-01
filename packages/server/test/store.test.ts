@@ -1138,7 +1138,6 @@ describe("blob account leases", () => {
           assert.strictEqual(accountLease(dir, owner, hash), String(t1 + LEASE_SECONDS));
           assert.strictEqual(blobLease(dir, hash), t1 + LEASE_SECONDS);
 
-          // Earlier clock readings keep the longer expiry on both check and re-record.
           yield* TestClock.setTime((t0 + 900) * 1000);
           assert.deepStrictEqual(
             yield* store.checkBlobs([{ sha256: hash, sizeBytes: bytes.length }], owner),
@@ -1175,7 +1174,6 @@ describe("blob account leases", () => {
           assert.isDefined(ownerCommit.draft);
           assert.deepStrictEqual(ownerCommit.missing, []);
 
-          // Missing object bytes on disk do not extend either lease.
           const goneBytes = new TextEncoder().encode("removed on disk");
           const goneHash = sha256Bytes(goneBytes);
           yield* store.putBlob(limits, goneHash, stream(goneBytes), "text/plain", owner);

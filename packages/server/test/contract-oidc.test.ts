@@ -7,7 +7,7 @@
  * draft, email grants, the session viewer gate, sign-out and back-channel logout.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -739,7 +739,7 @@ describe("personal workspaces", { timeout: 30_000 }, () => {
       }),
     ),
   );
-  it.effect(
+  it.live(
     "introspects delegated MCP tokens on every call and limits their resource, subject, time and scope",
     () =>
       withPersonal((server, idp, save) =>
@@ -802,9 +802,17 @@ describe("personal workspaces", { timeout: 30_000 }, () => {
           assert.strictEqual((yield* read()).status, 401);
           yield* login(server, idp, SECOND);
           assert.strictEqual((yield* read()).status, 401);
-          yield* Effect.promise(() => new Promise((done) => setTimeout(done, 1100)));
-          idp.accessTokens.set("renewed", delegated(idp, SECOND.sub));
-          assert.strictEqual((yield* mcp(server, "renewed", "list_drafts")).status, 200);
+          const renewed = yield* Effect.gen(function* () {
+            idp.accessTokens.set("renewed", delegated(idp, SECOND.sub));
+            const res = yield* mcp(server, "renewed", "list_drafts");
+            return res.status === 200 ? res : yield* Effect.fail(res.status);
+          }).pipe(
+            Effect.retry({
+              schedule: Schedule.max([Schedule.spaced("25 millis"), Schedule.during("5 seconds")]),
+              while: (status) => status === 401,
+            }),
+          );
+          assert.strictEqual(renewed.status, 200);
           assert.strictEqual((yield* read()).status, 401);
         }),
       ),

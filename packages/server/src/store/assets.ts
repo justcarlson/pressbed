@@ -93,6 +93,23 @@ interface BlobRow {
 
 const leaseKey = (accountId: string, hash: string) => `blob-lease:${accountId}:${hash}`;
 
+const leaseBlob = (
+  db: Db,
+  accountId: string | undefined,
+  sha256: string,
+  expiresAt: number,
+): Effect.Effect<void, StorageError> =>
+  accountId === undefined
+    ? Effect.void
+    : Effect.asVoid(
+        db.run(
+          "INSERT INTO meta_extra (key, value) VALUES (?, ?)" +
+            " ON CONFLICT (key) DO UPDATE SET" +
+            " value = CAST(MAX(CAST(meta_extra.value AS INTEGER), CAST(excluded.value AS INTEGER)) AS TEXT)",
+          [leaseKey(accountId, sha256), String(expiresAt)],
+        ),
+      );
+
 export const availableBlob = (db: Db, hash: string, accountId?: string) =>
   accountId === undefined
     ? db.get<BlobRow>("SELECT size_bytes, mime_type FROM content_blobs WHERE sha256 = ?", [hash])
@@ -130,10 +147,12 @@ export const checkBlobs = (
           Number(row.size_bytes) === spec.sizeBytes &&
           stored.size === spec.sizeBytes
         ) {
+          const until = now + LEASE_SECONDS;
           yield* ctx.db.run(
             "UPDATE content_blobs SET leased_until = MAX(leased_until, ?) WHERE sha256 = ?",
-            [now + LEASE_SECONDS, spec.sha256],
+            [until, spec.sha256],
           );
+          yield* leaseBlob(ctx.db, accountId, spec.sha256, until);
           present.push(spec.sha256);
         } else {
           missing.push(spec.sha256);
@@ -217,12 +236,7 @@ export const registerBlob = (
           [now + lease, blob.mimeType, blob.sha256],
         );
       }
-      if (accountId !== undefined) {
-        yield* ctx.db.run("INSERT OR REPLACE INTO meta_extra (key,value) VALUES (?,?)", [
-          leaseKey(accountId, blob.sha256),
-          String(now + LEASE_SECONDS),
-        ]);
-      }
+      yield* leaseBlob(ctx.db, accountId, blob.sha256, now + LEASE_SECONDS);
       return { sha256: blob.sha256, sizeBytes: blob.size };
     }),
   );

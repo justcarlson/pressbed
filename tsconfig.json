@@ -30,5 +30,5 @@
       }
     ]
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "scripts/check-guidance.ts", "scripts/check-mcp-gateway.ts", "scripts/command-examples.ts"]
+  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "scripts/check-guidance.ts", "scripts/check-mcp-gateway.ts", "scripts/command-examples.ts", "scripts/check-ui-colors.ts"]
 }

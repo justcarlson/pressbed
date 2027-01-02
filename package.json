@@ -19,9 +19,9 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "format": "oxfmt packages scripts/check-guidance.ts scripts/check-mcp-gateway.ts scripts/command-examples.ts scripts/run-ci.mjs",
-    "format:check": "oxfmt --check packages scripts/check-guidance.ts scripts/check-mcp-gateway.ts scripts/command-examples.ts scripts/run-ci.mjs",
-    "lint": "oxlint -c .oxlintrc.jsonc packages scripts/check-guidance.ts scripts/check-mcp-gateway.ts scripts/command-examples.ts scripts/run-ci.mjs --deny-warnings",
+    "format": "oxfmt packages scripts/check-guidance.ts scripts/check-mcp-gateway.ts scripts/command-examples.ts scripts/check-ui-colors.ts scripts/run-ci.mjs",
+    "format:check": "oxfmt --check packages scripts/check-guidance.ts scripts/check-mcp-gateway.ts scripts/command-examples.ts scripts/check-ui-colors.ts scripts/run-ci.mjs",
+    "lint": "oxlint -c .oxlintrc.jsonc packages scripts/check-guidance.ts scripts/check-mcp-gateway.ts scripts/command-examples.ts scripts/check-ui-colors.ts scripts/run-ci.mjs --deny-warnings && node scripts/check-ui-colors.ts",
     "knip": "knip --include files,exports,types --no-progress",
     "typecheck": "tsc --noEmit",
     "build:cli": "node packages/cli/build.ts",

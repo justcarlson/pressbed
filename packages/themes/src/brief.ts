@@ -503,7 +503,8 @@ export const briefToBody = (content: string): Effect.Effect<BriefBody, BriefErro
     if (Predicate.isNotUndefined(note)) out.push(`<p class="fine">${inline(note)}</p>`);
     out.push("</header>");
 
-    const intro = markdownToBody(preamble.join("\n"), true);
+    const usedIds = new Set(sections.map((section) => section.id));
+    const intro = markdownToBody(preamble.join("\n"), true, 0, usedIds);
     if (intro !== "") out.push(intro);
 
     if (sections.length >= 2) out.push(runOfShow(sections, topics, length, longForm));
@@ -537,7 +538,7 @@ export const briefToBody = (content: string): Effect.Effect<BriefBody, BriefErro
       out.push(
         `<section class="seg" id="${section.id}"${styleAttribute(section.color)}>` +
           `<div class="seg-head">${head.join("")}</div>` +
-          markdownToBody(section.lines.join("\n"), true) +
+          markdownToBody(section.lines.join("\n"), true, 0, usedIds) +
           "</section>",
       );
     }

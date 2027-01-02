@@ -45,8 +45,8 @@
           "documentType": "document",
           "selection": "warm-editorial"
         },
-        "htmlBytes": 12648,
-        "htmlSha256": "a53eb09c1c0f6634ceb9a0a5058c5d0cbfa18f3cf932a247118894a18946883a"
+        "htmlBytes": 12694,
+        "htmlSha256": "2ff761d30f04e39b275dacb86792c24eacf6f9bd8341b02b534f35d153265537"
       },
       "id": "headings.warm-editorial.serif-sans",
       "input": {
@@ -102,8 +102,8 @@
           "documentType": "document",
           "selection": "flexoki-light"
         },
-        "htmlBytes": 12691,
-        "htmlSha256": "2dd07d443e8a26045b6d3378777e33268e39e8e046050bfed236f1e688c2a73d"
+        "htmlBytes": 12737,
+        "htmlSha256": "d01dfd4e719afa2b968c9ac004151a2378ac4196d274f1b775c3b0d66f76c731"
       },
       "id": "headings.flexoki-light.all-sans",
       "input": {
@@ -159,8 +159,8 @@
           "documentType": "document",
           "selection": "tokyo-night"
         },
-        "htmlBytes": 12755,
-        "htmlSha256": "9bf832f396deae84f2d85b4e35c41abcaa0370196b3d60f5043e71108f76f100"
+        "htmlBytes": 12801,
+        "htmlSha256": "8136a1f1c5548554602b7f1118dc760a321d3cb0a3ff2af6c07dcb31ef7ebb27"
       },
       "id": "headings.tokyo-night.default",
       "input": {
@@ -1242,8 +1242,8 @@
           "documentType": "document",
           "selection": "warm-editorial"
         },
-        "htmlBytes": 12540,
-        "htmlSha256": "8f3a9d2eb9cce62944c83d82251305be79c1afd18214b7c5cfdacc100c766ede"
+        "htmlBytes": 12573,
+        "htmlSha256": "6b6f10ac9b3f61522326c2c23d3419e3a9c285287130798ea9a1f68093dfab1f"
       },
       "id": "at-topic-in-markdown.warm-editorial.serif-sans",
       "input": {
@@ -1299,8 +1299,8 @@
           "documentType": "document",
           "selection": "flexoki-light"
         },
-        "htmlBytes": 12583,
-        "htmlSha256": "8e9b364d4cfcc79bc255c6467c64cd80baca5b9e667fc329adac023dc9337250"
+        "htmlBytes": 12616,
+        "htmlSha256": "bcab2607fa036b1e7e916e9c7f1420204db80af547a364962d85815b7ba18979"
       },
       "id": "at-topic-in-markdown.flexoki-light.all-sans",
       "input": {
@@ -1356,8 +1356,8 @@
           "documentType": "document",
           "selection": "tokyo-night"
         },
-        "htmlBytes": 12647,
-        "htmlSha256": "733e8360796b107f515eccf0df833a04594832b32cee0bb444d57ad860f2354e"
+        "htmlBytes": 12680,
+        "htmlSha256": "9a7802235dd5ee795c9a461d50ad7216a75d128a7cf6c938d2605e51a7be5707"
       },
       "id": "at-topic-in-markdown.tokyo-night.default",
       "input": {

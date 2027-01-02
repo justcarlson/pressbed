@@ -155,13 +155,12 @@ const chromeMode = (
     return (ROLE_RANK[role] ?? 0) >= (ROLE_RANK["editor"] ?? 0) ? "manage" : "view";
   });
 
-/** The top bar markup for this request, or `undefined` for the stored bytes. */
-export const draftChrome = (
+export const draftChromeInput = (
   ctx: Ctx,
   draft: Doc,
   identity: Who | undefined,
   options: { readonly title: string; readonly version: number; readonly versioned: boolean },
-): Effect.Effect<string | undefined, StoreError> =>
+): Effect.Effect<HtmlRewriters.ChromeBarInput | undefined, StoreError> =>
   Effect.gen(function* () {
     if (chromeBypassed(ctx)) {
       return undefined;
@@ -180,7 +179,7 @@ export const draftChrome = (
     const shareUrl = options.versioned
       ? `${base}/d/${String(draft["draftId"])}/v/${options.version}/share`
       : `${base}/d/${ref}/share`;
-    return HtmlRewriters.chromeBarHtml({
+    return {
       base,
       manage: mode === "manage",
       draftId: String(draft["draftId"]),
@@ -188,7 +187,7 @@ export const draftChrome = (
       version: options.version,
       returnPath: relativeTarget(ctx),
       shareUrl,
-    });
+    };
   });
 
 /** Record a `draft.view` event for a reader. */
@@ -316,15 +315,16 @@ export const serveViewer = (
         version === draft["latestVersionNumber"]
           ? String(draft["title"])
           : titleFromHtml(doc, str(record?.["filename"]));
-      const chrome = route.rawAlias
+      const bypassed = route.rawAlias || chromeBypassed(ctx);
+      const chromeBar = bypassed
         ? undefined
-        : yield* draftChrome(ctx, draft, identity, {
+        : yield* draftChromeInput(ctx, draft, identity, {
             title,
             version,
             versioned: route.version !== undefined,
           });
       const shareCard =
-        !route.rawAlias && route.pagePath === "" && !chromeBypassed(ctx)
+        !bypassed && route.pagePath === ""
           ? buildShareCard(ctx, draft, {
               title,
               version,
@@ -340,7 +340,8 @@ export const serveViewer = (
         allowInlineScripts: allowScripts,
         cookies: credentials.cookies,
         viewToken: credentials.viewToken,
-        chrome,
+        chromeBar,
+        toc: !bypassed,
         shareCard,
         contentSha256: page.contentSha256,
       });
@@ -404,11 +405,14 @@ export const servePreview = (
       }
       const multiPage = isMultiPage(record);
       const credentials = viewCredentials(ctx, identity, source, draftId, multiPage);
-      const chrome = yield* draftChrome(ctx, draft, identity, {
-        title,
-        version,
-        versioned: match.version !== undefined,
-      });
+      const bypassed = chromeBypassed(ctx);
+      const chromeBar = bypassed
+        ? undefined
+        : yield* draftChromeInput(ctx, draft, identity, {
+            title,
+            version,
+            versioned: match.version !== undefined,
+          });
       const shareCard = buildShareCard(ctx, draft, {
         title,
         version,
@@ -423,7 +427,8 @@ export const servePreview = (
         allowInlineScripts: allowScripts,
         cookies: credentials.cookies,
         viewToken: credentials.viewToken,
-        chrome,
+        chromeBar,
+        toc: !bypassed,
         shareCard,
         contentSha256: page.contentSha256,
       });

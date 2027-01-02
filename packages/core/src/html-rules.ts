@@ -470,13 +470,33 @@ export const formatBytes = (size: number): string => {
     : `${fmtFixed(size / scale, 1).replace(/\.?0+$/u, "")} ${unit}`;
 };
 
+const CSP_NONCE_RE = /^[A-Za-z0-9+/_=-]{8,128}$/u;
+
+export interface DraftCspOptions {
+  readonly scriptNonce?: string | undefined;
+}
+
 /** Python `draft_content_security_policy`. */
-export const draftContentSecurityPolicy = (allowInlineScripts: boolean = false): string => {
-  const inline = allowInlineScripts ? "'unsafe-inline'" : "'none'";
+export const draftContentSecurityPolicy = (
+  allowInlineScripts: boolean = false,
+  options?: DraftCspOptions,
+): string => {
+  const nonce =
+    !allowInlineScripts &&
+    options?.scriptNonce !== undefined &&
+    CSP_NONCE_RE.test(options.scriptNonce)
+      ? options.scriptNonce
+      : undefined;
+  const scriptSrc = allowInlineScripts
+    ? "'unsafe-inline'"
+    : nonce !== undefined
+      ? `'nonce-${nonce}'`
+      : "'none'";
+  const scriptSrcAttr = allowInlineScripts ? "'unsafe-inline'" : "'none'";
   const directives = [
     "default-src 'none'",
-    `script-src ${inline}`,
-    `script-src-attr ${inline}`,
+    `script-src ${scriptSrc}`,
+    `script-src-attr ${scriptSrcAttr}`,
     "style-src 'unsafe-inline' https:",
     "img-src https: data:",
     "media-src https: data:",

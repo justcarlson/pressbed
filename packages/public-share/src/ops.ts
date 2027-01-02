@@ -18,6 +18,8 @@
  */
 import { Cause, Effect, Exit, Option, Predicate, Schema } from "effect";
 import type { HttpClient } from "effect/http";
+import { injectDocumentChromeAndToc } from "@pressbed/core/html-rewriters";
+import { validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { configPath } from "./config.ts";
 import type { LoadedConfig } from "./config.ts";
 import { encryptEnvelope, generateDocKey, generateShareId } from "./crypto.ts";
@@ -263,7 +265,15 @@ export const sealDocument = (input: PublishE2eeInput, now: Date) =>
       allowedFindings: input.allowedFindings,
       rules: input.rules,
     });
-    const neutral = neutralizeLinks(input.doc);
+    const pagesWithToc: Record<string, string> = {};
+    for (const [path, html] of Object.entries(input.doc.pages)) {
+      const hasScripts = validateHtmlDetailed(html).hasScripts;
+      pagesWithToc[path] = injectDocumentChromeAndToc(html, {
+        toc: true,
+        includeScript: hasScripts,
+      }).html;
+    }
+    const neutral = neutralizeLinks({ ...input.doc, pages: pagesWithToc });
     const shareId = generateShareId();
     const key = generateDocKey();
     const envelope = yield* encryptEnvelope({

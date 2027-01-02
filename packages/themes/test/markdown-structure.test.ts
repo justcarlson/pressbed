@@ -82,3 +82,31 @@ it("renders disabled, labelled task checkboxes and leaves link syntax alone", ()
   );
   assert.strictEqual(root.querySelector("li a")?.textContent, "x");
 });
+
+it("adds deterministic, collision-free slug ids to headings", () => {
+  const root = parse(
+    [
+      "# Main Title",
+      "## Café & Plan",
+      "### Details (`v2`)",
+      "## Details",
+      "### Details",
+      "> ## Details",
+      "## !!!",
+    ].join("\n\n"),
+  );
+  const headings = Array.from(root.querySelectorAll("h1, h2, h3"), (el) => [
+    el.tagName.toLowerCase(),
+    el.id,
+    el.textContent,
+  ]);
+  assert.deepStrictEqual(headings, [
+    ["h1", "main-title", "Main Title"],
+    ["h2", "cafe-plan", "Café & Plan"],
+    ["h3", "details-v2", "Details (v2)"],
+    ["h2", "details", "Details"],
+    ["h3", "details-2", "Details"],
+    ["h2", "details-3", "Details"],
+    ["h2", "section", "!!!"],
+  ]);
+});

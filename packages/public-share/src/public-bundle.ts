@@ -6,6 +6,7 @@
  * check the hashes and the Ed25519 signature against `/.well-known/pressbed-pubkey.json`.
  */
 import { Effect, Schema } from "effect";
+import { injectDocumentChromeAndToc } from "@pressbed/core/html-rewriters";
 import { previewPngV3 } from "@pressbed/core/preview-png-v3";
 import { injectShareCard } from "@pressbed/core/share-card";
 import { validateHtmlDetailed } from "@pressbed/core/html-validator";
@@ -82,16 +83,21 @@ export const buildPublicBundle = (input: PublicBundleInput) =>
         path === "index.html"
           ? input.doc.title
           : (validateHtmlDetailed(html).title ?? input.doc.title);
+      const isScripted = sandboxed && prepared.scriptedPages.has(path);
+      const withToc = injectDocumentChromeAndToc(html, {
+        toc: true,
+        includeScript: isScripted,
+      }).html;
       const rendered = sandboxed
-        ? prepared.scriptedPages.has(path)
+        ? isScripted
           ? buildPublicSandboxWrapper({
               title,
-              html,
+              html: withToc,
               navs: prepared.allowedNavs[path] ?? [],
               config: input.config,
             })
-          : injectStaticPublicMetaCsp(html)
-        : html;
+          : injectStaticPublicMetaCsp(withToc)
+        : withToc;
       files[path] = injectShareCard(rendered, {
         title,
         url: `${base}${cleanUrlOf(path)}`,

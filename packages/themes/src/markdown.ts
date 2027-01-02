@@ -529,6 +529,30 @@ const renderClaims = (
 
 const CALLOUT = pyRegex("^\\[!([A-Za-z]+)\\][ \\t]*(.*)$", "s");
 
+const slugifyHeading = (text: string): string => {
+  const base = text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/^-+|-+$/gu, "")
+    .slice(0, 64)
+    .replace(/-+$/gu, "");
+  return base === "" ? "section" : base;
+};
+
+const allocateHeadingId = (text: string, used: Set<string>): string => {
+  const base = slugifyHeading(text);
+  let candidate = base;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  used.add(candidate);
+  return candidate;
+};
+
 /**
  * Render a safe block-level subset of GitHub and CommonMark Markdown.
  * The brief layout adds callouts and verdict tables.
@@ -537,6 +561,7 @@ export const markdownToBody = (
   markdown: string,
   brief: boolean = false,
   quoteDepth: number = 0,
+  usedIds: Set<string> = new Set(),
 ): string => {
   const rawLines = splitLinesKeepEnds(markdown);
   const lines = rawLines.map(lineText);
@@ -620,7 +645,9 @@ export const markdownToBody = (
     const head = heading(line);
     if (Option.isSome(head)) {
       const [level, content] = head.value;
-      out.push(`<h${level}>${inline(content)}</h${level}>`);
+      const rendered = inline(content);
+      const id = allocateHeadingId(plainText(rendered), usedIds);
+      out.push(`<h${level} id="${htmlEscape(id)}">${rendered}</h${level}>`);
       index += 1;
       continue;
     }
@@ -647,7 +674,7 @@ export const markdownToBody = (
       const kind = callout?.[1]?.toLowerCase();
       if (Predicate.isNotUndefined(kind) && Object.hasOwn(CALLOUT_TITLES, kind)) {
         const title = pyStrip(callout?.[2] ?? "") || (CALLOUT_TITLES[kind] ?? "");
-        const quoteBody = markdownToBody(quoted.slice(1).join("\n"), true, quoteDepth + 1);
+        const quoteBody = markdownToBody(quoted.slice(1).join("\n"), true, quoteDepth + 1, usedIds);
         out.push(
           `<aside class="callout callout-${kind}">` +
             `<p class="callout-title">${inline(title)}</p>\n${quoteBody}\n</aside>`,
@@ -655,7 +682,7 @@ export const markdownToBody = (
         continue;
       }
       out.push(
-        `<blockquote>\n${markdownToBody(quoted.join("\n"), brief, quoteDepth + 1)}\n</blockquote>`,
+        `<blockquote>\n${markdownToBody(quoted.join("\n"), brief, quoteDepth + 1, usedIds)}\n</blockquote>`,
       );
       continue;
     }

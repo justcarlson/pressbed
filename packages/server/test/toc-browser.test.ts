@@ -570,6 +570,66 @@ const verifyLateWideVizAndEmptyId = async (
   assert.isAbove(at1720.railLeft, at1720.vizRight + 10);
 };
 
+const verifyPrototypeKeyedHeadings = async (
+  ctx: BrowserContext,
+  base: string,
+  ownerCookie: string,
+  draftId: string,
+): Promise<void> => {
+  const [cookieName, cookieValue] = ownerCookie.split("=");
+  await ctx.addCookies([{ name: cookieName ?? "", value: cookieValue ?? "", url: base }]);
+  const page = await ctx.newPage();
+  await page.goto(`${base}/d/${draftId}`, { waitUntil: "networkidle" });
+  await page.waitForFunction(
+    () => document.querySelector("tailplan-bar")?.getAttribute("data-toc-js") === "true",
+  );
+
+  const headingTags = await page.evaluate(() => ({
+    constructor: document.getElementById("constructor")?.tagName ?? null,
+    tostring: document.getElementById("tostring")?.tagName ?? null,
+    toString: document.getElementById("toString")?.tagName ?? null,
+    proto: document.getElementById("__proto__")?.tagName ?? null,
+  }));
+  assert.deepStrictEqual(headingTags, {
+    constructor: "H2",
+    tostring: "H2",
+    toString: "H2",
+    proto: "H2",
+  });
+
+  const expectedSections = [
+    { id: "constructor", label: "Constructor" },
+    { id: "tostring", label: "toString" },
+    { id: "toString", label: "Explicit toString" },
+    { id: "__proto__", label: "Proto" },
+  ] as const;
+
+  for (const section of expectedSections) {
+    await page.evaluate((id) => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "instant", block: "start" });
+    }, section.id);
+    await page.waitForFunction(
+      ({ wantedId, wantedLabel }) => {
+        const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+        const active = sr?.querySelector('.toc-link[aria-current="location"]');
+        const label = sr?.querySelector("[data-toc-label]")?.textContent?.trim();
+        return active?.getAttribute("data-toc-id") === wantedId && label === wantedLabel;
+      },
+      { wantedId: section.id, wantedLabel: section.label },
+    );
+    const state = await page.evaluate(() => {
+      const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+      const active = sr?.querySelector('.toc-link[aria-current="location"]');
+      return {
+        activeId: active?.getAttribute("data-toc-id") ?? null,
+        label: sr?.querySelector("[data-toc-label]")?.textContent?.trim() ?? null,
+      };
+    });
+    assert.strictEqual(state.activeId, section.id);
+    assert.strictEqual(state.label, section.label);
+  }
+};
+
 const verifyPublicStaticShare = async (
   ctx: BrowserContext,
   staticPublicHtml: string,
@@ -768,6 +828,41 @@ describe("adaptive persistent TOC server and browser verification", () => {
             ownerCookie,
             { mdId, reportId, specId, longVizId },
             staticPublicHtml,
+          );
+        }),
+      60_000,
+    );
+
+    it.effect(
+      "retains prototype-keyed heading IDs in scrollspy targets and updates trigger label",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const ownerCookie = yield* signInOwner(server);
+          const protoHtml =
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+            "<title>Prototype Keyed Headings</title>" +
+            "<style>body{margin:0}main{max-width:720px;margin:0 auto;padding:24px}" +
+            ".intro{min-height:240px}section{min-height:900px}</style>" +
+            "</head><body><main><h1>Prototype Keyed Headings</h1>" +
+            '<div class="intro"><p>Opening notes.</p></div>' +
+            "<section><h2>Constructor</h2><p>Constructor details.</p></section>" +
+            "<section><h2>toString</h2><p>Lowercased slug details.</p></section>" +
+            '<section><h2 id="toString">Explicit toString</h2><p>Explicit toString details.</p></section>' +
+            '<section><h2 id="__proto__">Proto</h2><p>Proto details.</p></section>' +
+            "</main></body></html>";
+          const draftId = String(
+            (yield* upload(server, { html: protoHtml, visibility: "link" })).body["draftId"],
+          );
+          const base = `http://127.0.0.1:${server.port}`;
+
+          yield* withBrowser((browser) =>
+            withContext(
+              browser,
+              { viewport: { width: 1280, height: 800 }, colorScheme: "light" },
+              (ctx) => verifyPrototypeKeyedHeadings(ctx, base, ownerCookie, draftId),
+            ),
           );
         }),
       60_000,

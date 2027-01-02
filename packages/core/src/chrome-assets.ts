@@ -172,17 +172,17 @@ function init(){
   var links=sr.querySelectorAll(".toc-link[data-toc-id]");
   if(!links.length)return;
 
-  var seen={};
+  var seen=new Set();
   var targets=[];
-  var textById={};
+  var textById=new Map();
   for(var j=0;j<links.length;j++){
     var id=links[j].getAttribute("data-toc-id");
-    if(!id||seen[id])continue;
-    seen[id]=1;
+    if(!id||seen.has(id))continue;
+    seen.add(id);
     var el=document.getElementById(id);
     if(el){
       targets.push({id:id,el:el});
-      textById[id]=(links[j].textContent||"").trim();
+      textById.set(id,(links[j].textContent||"").trim());
     }
   }
   if(!targets.length)return;
@@ -200,7 +200,7 @@ function init(){
   }
 
   function syncTriggerLabel(id){
-    var label=textById[id]||"Contents";
+    var label=textById.get(id)||"Contents";
     var showSection=(window.scrollY||document.documentElement.scrollTop||0)>40;
     if(triggerLabel)triggerLabel.textContent=showSection?label:"Contents";
     if(triggerBtn)triggerBtn.setAttribute("title",showSection?("Contents: "+label):"Contents");

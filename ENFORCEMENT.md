@@ -16,6 +16,7 @@ Run `pnpm run check:guidance` to validate the map and examples.
 | AGENTS.md#Model lifecycles with tagged unions | judgment | - |
 | AGENTS.md#Keep packaging and ops declarative | judgment | - |
 | AGENTS.md#Run tests through Vitest | hook + prose | package.json .github/workflows/ci.yml scripts/oxlint-plugin-executor/rules/no-vitest-import.js |
+| AGENTS.md#Keep UI themeable and proven | hook + prose | scripts/check-ui-colors.ts |
 | packages/AGENTS.md#Use Effect TypeScript | judgment | - |
 | packages/AGENTS.md#For UI work | hook + prose | tsconfig.json scripts/oxlint-plugin-executor/rules/no-vitest-import.js |
 | packages/AGENTS.md#Register new settings | hook + prose | packages/server/test/env-contract.test.ts scripts/oxlint-plugin-executor/rules/known-pressbed-env.js scripts/check-guidance.ts |

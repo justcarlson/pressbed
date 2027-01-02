@@ -27,6 +27,7 @@ import {
   type ConfirmedQuery,
   Model,
   Msg,
+  UploadStatus,
   Refresh,
   UndoAction,
   type UndoEntry,
@@ -2059,7 +2060,11 @@ export const ManagementApp = Html.component({
           uploadOpen: open,
           ...(open
             ? {}
-            : { uploads: $.model.uploads.filter((entry) => entry.state === "uploading") }),
+            : {
+                uploads: $.model.uploads.filter((entry) =>
+                  UploadStatus.guards.Uploading(entry.status),
+                ),
+              }),
         }),
       PickedFiles: ($, { files }) => {
         if (files.length === 0) return $.model;
@@ -2069,8 +2074,7 @@ export const ManagementApp = Html.component({
             id: `up:${$.model.uploadSeq + index + 1}`,
             name: file.name,
             size: file.size,
-            state: "uploading" as const,
-            message: "",
+            status: UploadStatus.cases.Uploading.make({}),
           },
         }));
         return $.evolve({
@@ -2084,18 +2088,19 @@ export const ManagementApp = Html.component({
       },
       RejectedFiles: ($, { message }) => $.evolve({ notice: message }),
       UploadedFile: ($, { id, ok, message }) => {
+        const status = ok
+          ? UploadStatus.cases.Done.make({ ref: message })
+          : UploadStatus.cases.Failed.make({ reason: message });
         const uploads = $.model.uploads.map((entry) =>
-          entry.id === id
-            ? { ...entry, state: ok ? ("done" as const) : ("failed" as const), message }
-            : entry,
+          entry.id === id ? { ...entry, status } : entry,
         );
-        const finished = uploads.every((entry) => entry.state !== "uploading");
+        const finished = !uploads.some((entry) => UploadStatus.guards.Uploading(entry.status));
         const next = $.evolve({ uploads });
         // Every file answered: show the new rows, and let the pipeline indicator start.
         if (
           !finished ||
           !Page.is("Dashboard")($.props.page) ||
-          !uploads.some((e) => e.state === "done")
+          !uploads.some((entry) => UploadStatus.guards.Done(entry.status))
         ) {
           return next;
         }

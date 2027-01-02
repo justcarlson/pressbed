@@ -2,6 +2,7 @@
  * The management app's views: plain functions of `h`, the page chrome and the model. The app wires
  * them to messages in `app.ts`; the static pages reuse the same pieces without a model.
  */
+import { Match } from "effect";
 import type { Html } from "effect/ui/html";
 import { Combobox, FileDrop } from "effect/ui/kit";
 import {
@@ -23,7 +24,7 @@ import {
   PbPopover,
 } from "../design-system/index.ts";
 import { stateItems } from "./detail.ts";
-import { type Model, Msg } from "./messages.ts";
+import { type Model, Msg, UploadStatus } from "./messages.ts";
 import {
   type ActivateData,
   cardHref,
@@ -868,9 +869,7 @@ const draftCard = (h: H, model: Model, now: number, prefix: string, draft: Draft
 
 /** The dashboard's upload modal: a drop zone, then one line per file with its state. */
 const uploadDialog = (h: H, model: Model) => {
-  const busy = model.uploads.some(
-    (entry) => entry.state === "queued" || entry.state === "uploading",
-  );
+  const busy = model.uploads.some((entry) => UploadStatus.guards.Uploading(entry.status));
   return PbDialog(h, {
     key: "upload",
     open: model.uploadOpen,
@@ -906,27 +905,22 @@ const uploadDialog = (h: H, model: Model) => {
             .class("pb-upload-list")
             .attr("aria-label", "Uploads")
             .children(
-              model.uploads.map((entry) =>
-                h.li
+              model.uploads.map((entry) => {
+                const shown = Match.valueTags(entry.status, {
+                  Uploading: () => ({ state: "uploading", label: "Uploading" }),
+                  Done: () => ({ state: "done", label: "Done" }),
+                  Failed: ({ reason }) => ({ state: "failed", label: reason || "Failed" }),
+                });
+                return h.li
                   .key(entry.id)
                   .class("pb-upload-row")
-                  .attrs({ "data-state": entry.state })
+                  .attrs({ "data-state": shown.state })
                   .children(
                     h.span.class("pb-upload-name").attr("title", entry.name).children(entry.name),
                     h.span.class("pb-upload-size pb-tabular").children(humanSize(entry.size)),
-                    h.span
-                      .class("pb-upload-state")
-                      .children(
-                        entry.state === "queued"
-                          ? "Queued"
-                          : entry.state === "uploading"
-                            ? "Uploading"
-                            : entry.state === "done"
-                              ? "Done"
-                              : entry.message || "Failed",
-                      ),
-                  ),
-              ),
+                    h.span.class("pb-upload-state").children(shown.label),
+                  );
+              }),
             ),
     ],
     footer: [

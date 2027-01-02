@@ -20,14 +20,18 @@ import {
   ViewName,
 } from "./model.ts";
 
+export const UploadStatus = Schema.TaggedUnion({
+  Uploading: {},
+  Done: { ref: Schema.String },
+  Failed: { reason: Schema.String },
+});
+
 /** One file in the upload dialog. The `File` itself stays in a Command, never in the Model. */
 export const UploadEntry = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   size: Schema.Number,
-  state: Schema.Literals(["queued", "uploading", "done", "failed"]),
-  /** Why an upload failed, or the `<ref>` of a finished one. */
-  message: Schema.String,
+  status: UploadStatus,
 });
 export type UploadEntry = typeof UploadEntry.Type;
 

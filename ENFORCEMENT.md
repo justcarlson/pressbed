@@ -13,6 +13,9 @@ Run `pnpm run check:guidance` to validate the map and examples.
 | AGENTS.md#Get explicit user approval | hook + prose | packages/public-share/src/cli.ts .github/workflows/release.yml |
 | AGENTS.md#Ship operational changes upstream | judgment | - |
 | AGENTS.md#Run | hook + prose | package.json .github/workflows/ci.yml |
+| AGENTS.md#Model lifecycles with tagged unions | judgment | - |
+| AGENTS.md#Keep packaging and ops declarative | judgment | - |
+| AGENTS.md#Run tests through Vitest | hook + prose | package.json .github/workflows/ci.yml scripts/oxlint-plugin-executor/rules/no-vitest-import.js |
 | packages/AGENTS.md#Use Effect TypeScript | judgment | - |
 | packages/AGENTS.md#For UI work | hook + prose | tsconfig.json scripts/oxlint-plugin-executor/rules/no-vitest-import.js |
 | packages/AGENTS.md#Register new settings | hook + prose | packages/server/test/env-contract.test.ts scripts/oxlint-plugin-executor/rules/known-pressbed-env.js scripts/check-guidance.ts |

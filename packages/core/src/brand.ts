@@ -30,10 +30,13 @@ export const THEME_META_NAME = "pressbed-theme";
 export const LEGACY_THEME_META_NAME = "tailplan-theme";
 export const CHROME_META_NAME = "pressbed-chrome";
 export const LEGACY_CHROME_META_NAME = "tailplan-chrome";
+export const TOC_META_NAME = "pressbed-toc";
+export const LEGACY_TOC_META_NAME = "tailplan-toc";
 
 export const UI_META_NAMES = [UI_META_NAME, LEGACY_UI_META_NAME] as const;
 export const THEME_META_NAMES = [THEME_META_NAME, LEGACY_THEME_META_NAME] as const;
 export const CHROME_META_NAMES = [CHROME_META_NAME, LEGACY_CHROME_META_NAME] as const;
+export const TOC_META_NAMES = [TOC_META_NAME, LEGACY_TOC_META_NAME] as const;
 
 // --- Files, cookies, clients -------------------------------------------------------------------
 

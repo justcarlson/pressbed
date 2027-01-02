@@ -151,8 +151,8 @@
   @media (min-width: 1024px) and (min-height: 481px) and (hover: hover) {
     :where(nav[data-part="toc"], [data-slot="toc"]) {
       position: sticky;
-      top: var(--rail-offset, 2rem);
-      max-block-size: calc(100svh - var(--rail-offset, 2rem) - var(--safe-bottom));
+      top: var(--rail-offset, 4.75rem);
+      max-block-size: calc(100svh - var(--rail-offset, 4.75rem) - var(--safe-bottom));
       overflow-y: auto;
       padding-inline: 0.25rem;
     }

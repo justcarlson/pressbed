@@ -15,6 +15,7 @@ const SINGLE_TAB_BROWSER_TESTS = [
   "packages/cli/test/ui-publish-browser.test.ts",
   "packages/cli/test/worker.test.ts",
   "packages/server/test/artifact-viewer.test.ts",
+  "packages/server/test/toc-browser.test.ts",
   "packages/server/test/e2e-canvi/artifact-api-and-cli.test.ts",
   "packages/server/test/e2e-canvi/editors-design-slides-wb.test.ts",
   "packages/server/test/e2e-canvi/editors-doc-sheet.test.ts",

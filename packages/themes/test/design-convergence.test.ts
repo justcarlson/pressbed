@@ -32,7 +32,7 @@ describe("Markdown & Brief design convergence", () => {
       assert.strictEqual(frozen["id"], "studio");
       assert.include(doc, "@layer tp.pack{");
       assert.include(doc, "@layer tp.layouts{");
-      assert.include(doc, "<h1>Studio comparison</h1>");
+      assert.include(doc, '<h1 id="studio-comparison">Studio comparison</h1>');
       assert.notInclude(doc, "pack: studio");
       assert.include(doc, 'content="#1f2428"');
     }),

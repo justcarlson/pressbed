@@ -3,7 +3,7 @@
  * header and in the same order.
  */
 import { Brand, HtmlRewriters, HtmlValidator, ShareCard } from "@pressbed/core";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { SAFE_QUERY_RE } from "./security.ts";
 import type { Effect } from "effect";
 import { bytes, empty, stop } from "./context.ts";
@@ -274,25 +274,42 @@ export interface DocumentOptions {
   readonly cookies?: ReadonlyArray<string>;
   readonly viewToken?: string | undefined;
   readonly chrome?: string | undefined;
+  readonly chromeBar?: HtmlRewriters.ChromeBarInput | undefined;
+  readonly toc?: boolean | undefined;
   readonly shareCard?: ShareCard.ShareCard | undefined;
   /** The stored SHA-256 of `body`, already checked on read. Absent: hash the body. */
   readonly contentSha256?: string | undefined;
 }
 
-/** `send_document`: a stored draft page with share-card tags, view tokens and the optional top bar. */
+/** `send_document`: a stored draft page with share-card tags, view tokens and the optional top bar / TOC. */
 export const document = (body: string, options: DocumentOptions): Reply => {
-  // Use the stored hash of the bytes before metadata, view-token, or top-bar injection.
+  // Use the stored hash of the bytes before metadata, view-token, or top-bar/TOC injection.
   const contentSha256 = options.contentSha256 ?? sha256Text(body);
   let served = options.shareCard ? ShareCard.injectShareCard(body, options.shareCard) : body;
-  // Add view tokens before the top bar, so no bar link gets a `tv` token.
+  // Add view tokens before the top bar / TOC, so no chrome link gets a `tv` token.
   served = options.viewToken ? HtmlRewriters.addViewTokens(served, options.viewToken) : served;
-  let chrome = options.chrome;
-  if (chrome) {
-    const withBar = HtmlRewriters.injectChromeBar(served, chrome);
-    if (withBar === undefined) {
-      chrome = undefined;
-    } else {
+  const allowInlineScripts = options.allowInlineScripts === true;
+  let chromeHeader: string | undefined;
+  let cspScriptNonce: string | undefined;
+
+  if (options.chromeBar !== undefined || options.toc === true) {
+    const nonce = allowInlineScripts ? undefined : randomBytes(16).toString("base64url");
+    const injected = HtmlRewriters.injectDocumentChromeAndToc(served, {
+      bar: options.chromeBar,
+      toc: options.toc === true,
+      includeScript: true,
+      scriptNonce: nonce,
+    });
+    served = injected.html;
+    chromeHeader = injected.chromeApplied ? "bar" : undefined;
+    if (injected.scriptInjected && !allowInlineScripts && nonce !== undefined) {
+      cspScriptNonce = nonce;
+    }
+  } else if (options.chrome) {
+    const withBar = HtmlRewriters.injectChromeBar(served, options.chrome);
+    if (withBar !== undefined) {
       served = withBar;
+      chromeHeader = "bar";
     }
   }
   const raw = bytes(served);
@@ -307,11 +324,14 @@ export const document = (body: string, options: DocumentOptions): Reply => {
       ["X-Frame-Options", "DENY"],
       ...Brand.draftResponseHeaders(options.draftId ?? "", options.version ?? 1, {
         contentSha256,
-        ...(chrome ? { chrome: "bar" } : {}),
+        ...(chromeHeader ? { chrome: chromeHeader } : {}),
       }),
       [
         "Content-Security-Policy",
-        HtmlValidator.draftContentSecurityPolicy(options.allowInlineScripts === true),
+        HtmlValidator.draftContentSecurityPolicy(
+          allowInlineScripts,
+          cspScriptNonce !== undefined ? { scriptNonce: cspScriptNonce } : undefined,
+        ),
       ],
       ...(options.cookies ?? []).map((value): Header => ["Set-Cookie", value]),
       ["Content-Length", String(raw.length)],

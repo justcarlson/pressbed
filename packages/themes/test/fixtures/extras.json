@@ -659,8 +659,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "456eaf3bb889547ec9041e58cb19d7de4367a827357600f9c9f0cfe156e115b6",
-        "htmlBytes": 20667,
+        "htmlSha256": "603422bc7b125d7a45ad4fca77403083fa2ab43cce9514a7595431119af1b6f6",
+        "htmlBytes": 20713,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -789,8 +789,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "456eaf3bb889547ec9041e58cb19d7de4367a827357600f9c9f0cfe156e115b6",
-        "htmlBytes": 20667,
+        "htmlSha256": "603422bc7b125d7a45ad4fca77403083fa2ab43cce9514a7595431119af1b6f6",
+        "htmlBytes": 20713,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -919,8 +919,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "b76cd7e3c4779307826fa841b6c2b4b02ef65d5c7c590d1aa628f5125c5541c5",
-        "htmlBytes": 19387,
+        "htmlSha256": "a50f9257883553d5745de560708565e794f2d4ffb99437e3acbebf74d927b133",
+        "htmlBytes": 19433,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1027,8 +1027,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c5f6919a9a59b2ee0031f92643682a55637d295c2c6fbf85bb83f929f81bb87d",
-        "htmlBytes": 19385,
+        "htmlSha256": "98e7b40c5660478fad82884226bf45857d3f330c9c5cc223310075d5ec7b964f",
+        "htmlBytes": 19431,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1135,8 +1135,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c4833d4be162077c38f46569412da6927d59b798ef190f9e627d160916a0d933",
-        "htmlBytes": 14005,
+        "htmlSha256": "51f0ea5ecf8ac595a2c74f5bc97911910c8998a504f7a6718423be17cbd0350f",
+        "htmlBytes": 14051,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1261,8 +1261,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c4833d4be162077c38f46569412da6927d59b798ef190f9e627d160916a0d933",
-        "htmlBytes": 14005,
+        "htmlSha256": "51f0ea5ecf8ac595a2c74f5bc97911910c8998a504f7a6718423be17cbd0350f",
+        "htmlBytes": 14051,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1387,8 +1387,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "23cf942f0eff7329523939a4545b2517446fc1520e20290036a10ed92301375c",
-        "htmlBytes": 12725,
+        "htmlSha256": "6203e6ffb7fc0f305d2bd300c789cc024ee02fe59bb6e54e843bd241a94ed07e",
+        "htmlBytes": 12771,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1491,8 +1491,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "e58dccd7f3bab1c2b7ba2e0f909dccd0a4f975cfbb6daa2ef57460b1154bbe3c",
-        "htmlBytes": 12723,
+        "htmlSha256": "2eaaf4dd394acc6077fe596d386f3609c295a589202791067f3819fdac77a39e",
+        "htmlBytes": 12769,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1595,8 +1595,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c6fac80b07a6963f7ceacd5dd9ed12aa64aff675adc93ae2e5629062d42bf16b",
-        "htmlBytes": 12743,
+        "htmlSha256": "af8d6a6ae1705fb21677b3218ef95e66c9d56a01b4eeb4351f69e347617c7ee8",
+        "htmlBytes": 12789,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1699,8 +1699,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c6fac80b07a6963f7ceacd5dd9ed12aa64aff675adc93ae2e5629062d42bf16b",
-        "htmlBytes": 12743,
+        "htmlSha256": "af8d6a6ae1705fb21677b3218ef95e66c9d56a01b4eeb4351f69e347617c7ee8",
+        "htmlBytes": 12789,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1803,8 +1803,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c6fac80b07a6963f7ceacd5dd9ed12aa64aff675adc93ae2e5629062d42bf16b",
-        "htmlBytes": 12743,
+        "htmlSha256": "af8d6a6ae1705fb21677b3218ef95e66c9d56a01b4eeb4351f69e347617c7ee8",
+        "htmlBytes": 12789,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1907,8 +1907,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "271e66f2979598423dc8663f26980e3d534e5e764fdc517edbe3a80432abe325",
-        "htmlBytes": 12741,
+        "htmlSha256": "e2612d10b303e28e04a56ff2443b528b57b9a8f767a48ba128cc79ebfbb988b6",
+        "htmlBytes": 12787,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -2011,8 +2011,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "36ecf32f4ea67156c618372a277317fa406b81970ef591defc8c2f51ca633baa",
-        "htmlBytes": 12714,
+        "htmlSha256": "545ae35c37e089322e419a00c0c211b14656109b7867f096c5fa23fdbb66f8a5",
+        "htmlBytes": 12760,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2115,8 +2115,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "1e932fdf18e755c3d64adb7d76c9e88762a3ff51b4f27e2c9b515b20450da3af",
-        "htmlBytes": 13996,
+        "htmlSha256": "cf76822c4a1b7f38c1c5e0a7594a4f6e4e414e469a2cb42a3ac4798535ca986a",
+        "htmlBytes": 14042,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2241,8 +2241,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "22f9492f6200206bbcae8441b2ec37f2a168a9452e0d0bf7f377bcf2bb186a4f",
-        "htmlBytes": 12716,
+        "htmlSha256": "8706b9c6bb7bdb86c5ece156768a0aaa36f4ec789da618f556fb7b8c8d979cca",
+        "htmlBytes": 12762,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2345,8 +2345,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "36ecf32f4ea67156c618372a277317fa406b81970ef591defc8c2f51ca633baa",
-        "htmlBytes": 12714,
+        "htmlSha256": "545ae35c37e089322e419a00c0c211b14656109b7867f096c5fa23fdbb66f8a5",
+        "htmlBytes": 12760,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2449,8 +2449,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "59fb6e5efacfc3c54aa27981fdd8ea3aa9944e02df63f32fa44b9d1e8cd3c737",
-        "htmlBytes": 13995,
+        "htmlSha256": "3f910c882235f0fa1e848e463a26855ddd17a445a8b6783b1410d45a05d67d08",
+        "htmlBytes": 14041,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2575,8 +2575,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "59fb6e5efacfc3c54aa27981fdd8ea3aa9944e02df63f32fa44b9d1e8cd3c737",
-        "htmlBytes": 13995,
+        "htmlSha256": "3f910c882235f0fa1e848e463a26855ddd17a445a8b6783b1410d45a05d67d08",
+        "htmlBytes": 14041,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2701,8 +2701,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "cd5f97fcc2af4331aca47e07ab44603ddd2d20b5540d80d9f01457c4b97e1239",
-        "htmlBytes": 12715,
+        "htmlSha256": "46034a5d28e5c2d63d76ebfdf2b46ee2646ebffdd2e1e2f14f2208e6fd244061",
+        "htmlBytes": 12761,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2805,8 +2805,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "6a62533df6f84d5082acec7f769db62eaf72d8478b52d69a6ab0405c0170407f",
-        "htmlBytes": 12713,
+        "htmlSha256": "ef4c03acd238de239fb9c758e3e10c01491f92a43da235a8b0d01e0b151f2f01",
+        "htmlBytes": 12759,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2909,8 +2909,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "bfc9d8f3a2f9a9bd0d0f7111e59559ebfaf60db0d1455dceebd5de716b7aa9e3",
-        "htmlBytes": 12733,
+        "htmlSha256": "35b6134cc820e8aeea651a9513816dd88da582310c358d45496cd2fc8cedf32c",
+        "htmlBytes": 12779,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3013,8 +3013,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "bfc9d8f3a2f9a9bd0d0f7111e59559ebfaf60db0d1455dceebd5de716b7aa9e3",
-        "htmlBytes": 12733,
+        "htmlSha256": "35b6134cc820e8aeea651a9513816dd88da582310c358d45496cd2fc8cedf32c",
+        "htmlBytes": 12779,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3117,8 +3117,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "bfc9d8f3a2f9a9bd0d0f7111e59559ebfaf60db0d1455dceebd5de716b7aa9e3",
-        "htmlBytes": 12733,
+        "htmlSha256": "35b6134cc820e8aeea651a9513816dd88da582310c358d45496cd2fc8cedf32c",
+        "htmlBytes": 12779,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3221,8 +3221,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c5fd4a4158b66ae6ac237dc6dda02dd89277a1b7a1561ccfa7eaba0c9af58e27",
-        "htmlBytes": 12731,
+        "htmlSha256": "5b6e1d577a2cdaf825b18571773268b8d1f51efd962fd77c011a4b23938fa956",
+        "htmlBytes": 12777,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3325,8 +3325,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "32b3c57c6c5ee348f41928ca050060da8f4ab259b75c63760fb1ccdf1e4cb53f",
-        "htmlBytes": 13909,
+        "htmlSha256": "305115ed6dd1df8fe4e6a66996b2303bde47ff35b50aa402b910a48695028118",
+        "htmlBytes": 13955,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3451,8 +3451,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "32b3c57c6c5ee348f41928ca050060da8f4ab259b75c63760fb1ccdf1e4cb53f",
-        "htmlBytes": 13909,
+        "htmlSha256": "305115ed6dd1df8fe4e6a66996b2303bde47ff35b50aa402b910a48695028118",
+        "htmlBytes": 13955,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3577,8 +3577,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ee99688ed453d6ee6ae3e45fe95d113f0bf897d6277eaebf99aaed0c162942ed",
-        "htmlBytes": 12629,
+        "htmlSha256": "20664498795e6d3cc0b1ee76f85b8ab1f29d6746ce11d4f4215a522b2c64a075",
+        "htmlBytes": 12675,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3681,8 +3681,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "082b6b3759f68b723dfce8930ec3888976b8673d0744c0c128c1c7e590b9f126",
-        "htmlBytes": 12627,
+        "htmlSha256": "3798aeaa735105033c442d9bc5d98e9dcd7bead40bc7c065950d64f333de4ebb",
+        "htmlBytes": 12673,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3785,8 +3785,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "848beafe5ea78e0ec2cb1b9990befe1946b766ed28cc5f10d08a018709309ab6",
-        "htmlBytes": 13999,
+        "htmlSha256": "90900a4d400a7a78851db6846bc989e906be2a067bd815241f6cc1ab84a73297",
+        "htmlBytes": 14045,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -3911,8 +3911,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "848beafe5ea78e0ec2cb1b9990befe1946b766ed28cc5f10d08a018709309ab6",
-        "htmlBytes": 13999,
+        "htmlSha256": "90900a4d400a7a78851db6846bc989e906be2a067bd815241f6cc1ab84a73297",
+        "htmlBytes": 14045,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -4037,8 +4037,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "bb451bd6620dd85c7d15c3ba74d185c15b4eec9dd3a0c88d1566989ab73edfd5",
-        "htmlBytes": 12719,
+        "htmlSha256": "ffaf5f91e7092292b00cb11312c4d8f4b3576a6caed00e1de0133b96193df521",
+        "htmlBytes": 12765,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -4141,8 +4141,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ccf338803ca9bdf554054258c90c28ddaf2a3df0fdf7acc80ad37852290d0db9",
-        "htmlBytes": 12717,
+        "htmlSha256": "a39862acbe7752d74d228d3c07cdfa166f3d5a990f220f7e764f11d4ffda032e",
+        "htmlBytes": 12763,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -4245,8 +4245,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "1a9b5423c9f42cf46af16be394fcc8b1151fd9a3102a5b4e3c576b83f0a59009",
-        "htmlBytes": 12737,
+        "htmlSha256": "a802f3ecfe7f579e39faae92df16c29f5b0f74f99a231532b2c8ad1bdd1239f7",
+        "htmlBytes": 12783,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4349,8 +4349,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "1a9b5423c9f42cf46af16be394fcc8b1151fd9a3102a5b4e3c576b83f0a59009",
-        "htmlBytes": 12737,
+        "htmlSha256": "a802f3ecfe7f579e39faae92df16c29f5b0f74f99a231532b2c8ad1bdd1239f7",
+        "htmlBytes": 12783,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4453,8 +4453,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "1a9b5423c9f42cf46af16be394fcc8b1151fd9a3102a5b4e3c576b83f0a59009",
-        "htmlBytes": 12737,
+        "htmlSha256": "a802f3ecfe7f579e39faae92df16c29f5b0f74f99a231532b2c8ad1bdd1239f7",
+        "htmlBytes": 12783,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4557,8 +4557,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5a4b804a569b10134110f9eb9a906fbf4349c47abcaf2a43f37aaefa75008435",
-        "htmlBytes": 12735,
+        "htmlSha256": "6886248561a88a1e7adb1e3407cd07123356daec7009bdd907d206640af6f7e5",
+        "htmlBytes": 12781,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4661,8 +4661,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "3a2a70fd419617e082a9b273000d5c2ff33226ba6a3f1a80a17cbe070853c08f",
-        "htmlBytes": 12702,
+        "htmlSha256": "713fc03c88274f3c314be86b5c962c0ae50b6a6c58b430e79388c46bbff519d4",
+        "htmlBytes": 12748,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -4765,8 +4765,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "bb81967eacf01e92fb6ddfd6065a9e27207936ac94192a33404afb51fe5a4894",
-        "htmlBytes": 13984,
+        "htmlSha256": "a48dee8fc92d95d93c873be12c6d215598df87adcca09f8fb4d1a49b4f306081",
+        "htmlBytes": 14030,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -4891,8 +4891,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4f6722be3cc86788b4ebf9db74df85ea160c33b9b2d012ab97a6ddf874206417",
-        "htmlBytes": 12704,
+        "htmlSha256": "c8441fb80e1ae2f73870a7bde656c36a379569519d57cf38ae123bff6cb2b413",
+        "htmlBytes": 12750,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -4995,8 +4995,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "3a2a70fd419617e082a9b273000d5c2ff33226ba6a3f1a80a17cbe070853c08f",
-        "htmlBytes": 12702,
+        "htmlSha256": "713fc03c88274f3c314be86b5c962c0ae50b6a6c58b430e79388c46bbff519d4",
+        "htmlBytes": 12748,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -5099,8 +5099,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "6cd597ba247bc7a360e22a267b2dd7db12d72e44d8493639b3687b5ecfb4df34",
-        "htmlBytes": 14105,
+        "htmlSha256": "fb7b02a4eb6979d47b4843c4bda0f0d3449dfebabfe1d51e40ea3ced4cbcb3dd",
+        "htmlBytes": 14151,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5233,8 +5233,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "6cd597ba247bc7a360e22a267b2dd7db12d72e44d8493639b3687b5ecfb4df34",
-        "htmlBytes": 14105,
+        "htmlSha256": "fb7b02a4eb6979d47b4843c4bda0f0d3449dfebabfe1d51e40ea3ced4cbcb3dd",
+        "htmlBytes": 14151,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5367,8 +5367,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "0979ffde2b53d8a73cb468bff02d36bb51a8e49a03fd5890e02b148bf2fee049",
-        "htmlBytes": 12825,
+        "htmlSha256": "32126809cfef49eed75da4b138f0103aa38972ae274da3b42ae96c925eb29ca2",
+        "htmlBytes": 12871,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5479,8 +5479,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5823b08200b622062e18ecd2ff8a4b7818ec0ab98606f6217c65ca2ecc09ffa2",
-        "htmlBytes": 12823,
+        "htmlSha256": "df0aa77bc2916f97b87178f6fa35f278215a3fb612c337a2a2e46584b3ff964f",
+        "htmlBytes": 12869,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5591,8 +5591,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "eb306cdf568859097fe67134fb0b8265938bff414b4027103d94f986c22c34af",
-        "htmlBytes": 13962,
+        "htmlSha256": "85af3ff589845e31fcdea33abd05b608eb29ca09ee95de0a0fd7ee6e38e4e175",
+        "htmlBytes": 14008,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -5717,8 +5717,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "eb306cdf568859097fe67134fb0b8265938bff414b4027103d94f986c22c34af",
-        "htmlBytes": 13962,
+        "htmlSha256": "85af3ff589845e31fcdea33abd05b608eb29ca09ee95de0a0fd7ee6e38e4e175",
+        "htmlBytes": 14008,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -5843,8 +5843,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "a482620785669426aded2c99dfaf5344a7444eee425af1e804c7ba5962b5de3a",
-        "htmlBytes": 12722,
+        "htmlSha256": "e76d7af6b059f5d545f7417bc1b990425054b68cc27008c4bd7bd41afb31b164",
+        "htmlBytes": 12768,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -5947,8 +5947,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "183bf07b468e94d320b1cb3d150414617ce364b29c464aa496769f1613d70dfc",
-        "htmlBytes": 12720,
+        "htmlSha256": "086751c96a99a44f364f06dca76ff003995838797a136928cd45d1a0b7f61fcd",
+        "htmlBytes": 12766,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -6051,8 +6051,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4a0e6ebe1816d4d21cac7254c98a9dcb36e6fcc4d504c43560e9760c654595dd",
-        "htmlBytes": 12740,
+        "htmlSha256": "d9f89d9a9533e5b24194ba02aa34557da89e8e5d8a5eb020a52199a114619a46",
+        "htmlBytes": 12786,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6155,8 +6155,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4a0e6ebe1816d4d21cac7254c98a9dcb36e6fcc4d504c43560e9760c654595dd",
-        "htmlBytes": 12740,
+        "htmlSha256": "d9f89d9a9533e5b24194ba02aa34557da89e8e5d8a5eb020a52199a114619a46",
+        "htmlBytes": 12786,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6259,8 +6259,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4a0e6ebe1816d4d21cac7254c98a9dcb36e6fcc4d504c43560e9760c654595dd",
-        "htmlBytes": 12740,
+        "htmlSha256": "d9f89d9a9533e5b24194ba02aa34557da89e8e5d8a5eb020a52199a114619a46",
+        "htmlBytes": 12786,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6363,8 +6363,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "21431666c3a4fcc60debe92c08f4030f70efe19d95ab27db012e969c61e4abd5",
-        "htmlBytes": 12738,
+        "htmlSha256": "c103bfb0547864d83a7eceb48578456bebf19a9ab6e932382350038f711197c8",
+        "htmlBytes": 12784,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6467,8 +6467,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "9bf832f396deae84f2d85b4e35c41abcaa0370196b3d60f5043e71108f76f100",
-        "htmlBytes": 12755,
+        "htmlSha256": "8136a1f1c5548554602b7f1118dc760a321d3cb0a3ff2af6c07dcb31ef7ebb27",
+        "htmlBytes": 12801,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6571,8 +6571,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5462258c361f373a50b0e765f5abfbec0730cc610234ce17ba9bb7f2cfac1493",
-        "htmlBytes": 14037,
+        "htmlSha256": "a1d6c52eda00bfee3eb3543d062a7d965541cdfc4abc9cf8a56968af4eaeadc5",
+        "htmlBytes": 14083,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6697,8 +6697,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "19833524a494fa12fe20a383a95d06e035790a587aed59edc796865d4ede0435",
-        "htmlBytes": 12757,
+        "htmlSha256": "9f429ee938193bb93b535942e73b3ac52ed840a49e12050589f449f55e67abd7",
+        "htmlBytes": 12803,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6801,8 +6801,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "9bf832f396deae84f2d85b4e35c41abcaa0370196b3d60f5043e71108f76f100",
-        "htmlBytes": 12755,
+        "htmlSha256": "8136a1f1c5548554602b7f1118dc760a321d3cb0a3ff2af6c07dcb31ef7ebb27",
+        "htmlBytes": 12801,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6905,8 +6905,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "a53eb09c1c0f6634ceb9a0a5058c5d0cbfa18f3cf932a247118894a18946883a",
-        "htmlBytes": 12648,
+        "htmlSha256": "2ff761d30f04e39b275dacb86792c24eacf6f9bd8341b02b534f35d153265537",
+        "htmlBytes": 12694,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7009,8 +7009,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "8e340f6b3e7f5f8b66c562073ab0c583efc42f67cf4ec0f2ad2530df957a7033",
-        "htmlBytes": 13928,
+        "htmlSha256": "2153f059474205c6bb8e6e7fa5248bf433a464887676bd56c84de0f92ee4af4f",
+        "htmlBytes": 13974,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7135,8 +7135,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "a53eb09c1c0f6634ceb9a0a5058c5d0cbfa18f3cf932a247118894a18946883a",
-        "htmlBytes": 12648,
+        "htmlSha256": "2ff761d30f04e39b275dacb86792c24eacf6f9bd8341b02b534f35d153265537",
+        "htmlBytes": 12694,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7239,8 +7239,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "42663ddbdbb69f7fdb1a777bbd6283946d7caee248b1ead5249b3bce6cd112d7",
-        "htmlBytes": 12646,
+        "htmlSha256": "c98b038506a3227323c73e251917dfba96cc82e0b21365fa0453a0a6cc8442f9",
+        "htmlBytes": 12692,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7343,8 +7343,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "3772f3800ee37b77a747b08c0511c84a898a12ea5fa97e04053dcfd87c01ee2b",
-        "htmlBytes": 11353,
+        "htmlSha256": "c53ae730cf86a8ee30d6906899b0ff8e2146f110b12902fdfd2ccabebea40b27",
+        "htmlBytes": 11399,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7473,8 +7473,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "3772f3800ee37b77a747b08c0511c84a898a12ea5fa97e04053dcfd87c01ee2b",
-        "htmlBytes": 11353,
+        "htmlSha256": "c53ae730cf86a8ee30d6906899b0ff8e2146f110b12902fdfd2ccabebea40b27",
+        "htmlBytes": 11399,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7603,8 +7603,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "eeaf103f5e907f97e17667f9d832c965330c9e3398972a843cfac905d81ee9de",
-        "htmlBytes": 10073,
+        "htmlSha256": "a4e9ad53d1de8d104f6c3ffeca01466007fd6ce51604c59d4b3ffb8cc2e8d44d",
+        "htmlBytes": 10119,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7711,8 +7711,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "9463db7a55607cfd306cb5abcccf15f760a2272d1ea8316fd8a8566c4c07f22f",
-        "htmlBytes": 10071,
+        "htmlSha256": "f431b38fb9942aa7bdd890ada361b50d2828d821be9aae30a73603c79f693b12",
+        "htmlBytes": 10117,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7819,8 +7819,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "1ff90a013613837b5228c927ce6f22327563d9f0642b7ac460840072f6fc9ea8",
-        "htmlBytes": 11377,
+        "htmlSha256": "27184ac71749bcb3f48425abe0d7a223be88e9dc54bece45e085e98dcb5656e8",
+        "htmlBytes": 11423,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -7945,8 +7945,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "1ff90a013613837b5228c927ce6f22327563d9f0642b7ac460840072f6fc9ea8",
-        "htmlBytes": 11377,
+        "htmlSha256": "27184ac71749bcb3f48425abe0d7a223be88e9dc54bece45e085e98dcb5656e8",
+        "htmlBytes": 11423,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -8071,8 +8071,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "8f7100405fceda66e4349f8bde0d3094a19f1b396ebb073a3f6914ec8f69c951",
-        "htmlBytes": 10097,
+        "htmlSha256": "1f3137a55d2778a7f4173bd1732597ca1d21e9568816e7e04669be35143d2e40",
+        "htmlBytes": 10143,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -8175,8 +8175,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "8df139d8ca3b07d5451ab9167625def4ef3d476b724da5429c37f045a8efd25d",
-        "htmlBytes": 10095,
+        "htmlSha256": "d046185e8165236d8283902aca4ecb32ec33a7723920ad1f0afcd595aebc0eb2",
+        "htmlBytes": 10141,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -8279,8 +8279,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "3c7f2cea2e4df12d2c21a29b1db29bae2354dae19c8459a37b676855a64bb563",
-        "htmlBytes": 10147,
+        "htmlSha256": "ba02b126e65b3ab747f8c627b90a29ff239ccc19fc9f0c5e117687d43adc94ee",
+        "htmlBytes": 10193,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8383,8 +8383,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "3c7f2cea2e4df12d2c21a29b1db29bae2354dae19c8459a37b676855a64bb563",
-        "htmlBytes": 10147,
+        "htmlSha256": "ba02b126e65b3ab747f8c627b90a29ff239ccc19fc9f0c5e117687d43adc94ee",
+        "htmlBytes": 10193,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8487,8 +8487,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "3c7f2cea2e4df12d2c21a29b1db29bae2354dae19c8459a37b676855a64bb563",
-        "htmlBytes": 10147,
+        "htmlSha256": "ba02b126e65b3ab747f8c627b90a29ff239ccc19fc9f0c5e117687d43adc94ee",
+        "htmlBytes": 10193,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8591,8 +8591,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "3c03bde4fed7c8b15c1165935eb30a8cbf1d3b9f0828116a7c3beee43e5631d1",
-        "htmlBytes": 10113,
+        "htmlSha256": "0e1a1668833be4562091d49c088d5773d2603c0254319bc184fa4f2b65a2672f",
+        "htmlBytes": 10159,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8695,8 +8695,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "74803ddff04ee68c0443ed1a2a3f3c018114a7e36a4aeb414e6d6a7f28006987",
-        "htmlBytes": 10118,
+        "htmlSha256": "688a1b396a5664a5aa5b739ab012bbc5abb37af14e1f25c92ad68110f967c4eb",
+        "htmlBytes": 10164,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -8799,8 +8799,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "a62048082b9e8dc0dffbd15214b6038447e2604313f8551538ad7fa58d8c9134",
-        "htmlBytes": 11368,
+        "htmlSha256": "dae4659691f2146f99eef2cd67029b8963b8d11b2624cb54b4eeac1fc761e452",
+        "htmlBytes": 11414,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -8925,8 +8925,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7dc3770b8a5b8ca9bb84dc7ae4d3cf84b063adffbaca5914c58b601ec3e4bf84",
-        "htmlBytes": 10088,
+        "htmlSha256": "c78ed8d3bf5a41e36ea7fa2173a551c9acfbe056f9bb09e7a228211b4ab32599",
+        "htmlBytes": 10134,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -9029,8 +9029,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "74803ddff04ee68c0443ed1a2a3f3c018114a7e36a4aeb414e6d6a7f28006987",
-        "htmlBytes": 10118,
+        "htmlSha256": "688a1b396a5664a5aa5b739ab012bbc5abb37af14e1f25c92ad68110f967c4eb",
+        "htmlBytes": 10164,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -9133,8 +9133,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "eb074a5b1d587c078e722912f8dc4715ee7578b70117dfba1392852bb8171626",
-        "htmlBytes": 11367,
+        "htmlSha256": "231819e8559d935b8ba38555dc768f9b89fe5fc5ce0fc9fde583e744d32e0b4b",
+        "htmlBytes": 11413,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9259,8 +9259,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "eb074a5b1d587c078e722912f8dc4715ee7578b70117dfba1392852bb8171626",
-        "htmlBytes": 11367,
+        "htmlSha256": "231819e8559d935b8ba38555dc768f9b89fe5fc5ce0fc9fde583e744d32e0b4b",
+        "htmlBytes": 11413,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9385,8 +9385,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "cb6f29573fd95d914fca89013f63dbe353b3bfae7f2d0d4a80b7dc8b0552018f",
-        "htmlBytes": 10087,
+        "htmlSha256": "8544977104550febd53a6916308c5b4c8a551c5ad16c8eb70cf5b5dd6cf4340b",
+        "htmlBytes": 10133,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9489,8 +9489,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "a02f1c0827ab14d3bceb7a7062253832e9455f1f32a0710a671fa4333f0b5148",
-        "htmlBytes": 10085,
+        "htmlSha256": "0e5fc353064ee428d4f6e2aa1ef08a840db8b9f561760ae25d0a429a23c8e9b8",
+        "htmlBytes": 10131,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9593,8 +9593,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "2154b5bfd066c467af8d623feabe550445ddfc7ecbcb6121bbf7090f2b15df8e",
-        "htmlBytes": 10137,
+        "htmlSha256": "0047574bf9d52d0cb39741ed0477033738e787123bde96f6a2e5afe97120ad15",
+        "htmlBytes": 10183,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9697,8 +9697,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "2154b5bfd066c467af8d623feabe550445ddfc7ecbcb6121bbf7090f2b15df8e",
-        "htmlBytes": 10137,
+        "htmlSha256": "0047574bf9d52d0cb39741ed0477033738e787123bde96f6a2e5afe97120ad15",
+        "htmlBytes": 10183,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9801,8 +9801,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "2154b5bfd066c467af8d623feabe550445ddfc7ecbcb6121bbf7090f2b15df8e",
-        "htmlBytes": 10137,
+        "htmlSha256": "0047574bf9d52d0cb39741ed0477033738e787123bde96f6a2e5afe97120ad15",
+        "htmlBytes": 10183,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9905,8 +9905,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "c7128ed3ef3f0b3a0e9a5c8e441d42da935eef2d817915e81c9a625f274e530e",
-        "htmlBytes": 10103,
+        "htmlSha256": "3ded388cef2c144783d05c568965bd6b56534dc2dad64872feb9363c889a92b3",
+        "htmlBytes": 10149,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -10009,8 +10009,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "11c2b09af134fc872e6ec7065f262347d53aec18445c5e8bc9aac33e3c14bfd9",
-        "htmlBytes": 11281,
+        "htmlSha256": "4b995cb70eb0d79eeeb89802ae025c22319cd6486ddcdaa01812cba95ba9c9b4",
+        "htmlBytes": 11327,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10135,8 +10135,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "11c2b09af134fc872e6ec7065f262347d53aec18445c5e8bc9aac33e3c14bfd9",
-        "htmlBytes": 11281,
+        "htmlSha256": "4b995cb70eb0d79eeeb89802ae025c22319cd6486ddcdaa01812cba95ba9c9b4",
+        "htmlBytes": 11327,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10261,8 +10261,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "72eba8674bc0b6607a91295205bf6eb344960a6d4a57a76d6e489ea7671c10b6",
-        "htmlBytes": 10001,
+        "htmlSha256": "a607a015a800358493f1630429e6d55fec082c3c0b1ba34f1589caa94f3be2da",
+        "htmlBytes": 10047,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10365,8 +10365,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "16add06e8effc25cd74ce79b3cca59ccbd7ee6d3f69203b7f680928c2827a2c4",
-        "htmlBytes": 9999,
+        "htmlSha256": "ff51ac6764100dfc129273cdba43c3bb4637edb529eef5c955c90621d7c767b3",
+        "htmlBytes": 10045,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10469,8 +10469,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "e0373f79376ca07bb41fdfffa2792f2a11f200d82ce4151663c38c853144cd9e",
-        "htmlBytes": 11371,
+        "htmlSha256": "4f5912192623ccdcc9c5824fa4a310005415564fd5266ad750ce846eb5c9f989",
+        "htmlBytes": 11417,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10595,8 +10595,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "e0373f79376ca07bb41fdfffa2792f2a11f200d82ce4151663c38c853144cd9e",
-        "htmlBytes": 11371,
+        "htmlSha256": "4f5912192623ccdcc9c5824fa4a310005415564fd5266ad750ce846eb5c9f989",
+        "htmlBytes": 11417,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10721,8 +10721,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "ea1447f0ef2732da339b16e6188a1a4641fa00f099d6a259b74dd65596192de6",
-        "htmlBytes": 10091,
+        "htmlSha256": "681567e0790306a420d209c47fefc9e8979ed4d8d381f508af20fd411c2fdcf2",
+        "htmlBytes": 10137,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10825,8 +10825,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "1587c5c530060e397e96e5b16438f705cdceae4eaa27418303418c90744f76aa",
-        "htmlBytes": 10089,
+        "htmlSha256": "a54f68957fa2c138d0c674198ea159a2c2953cad1c92f585f8f888e2538d19f6",
+        "htmlBytes": 10135,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10929,8 +10929,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "edc06761eb38eec217b60be107f0d84db99d797845b29a68611e82c4371df480",
-        "htmlBytes": 10141,
+        "htmlSha256": "bcfd61e5725b8aba19eda14138d335d059f05fdb55cad00a27d0afb54a606101",
+        "htmlBytes": 10187,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11033,8 +11033,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "edc06761eb38eec217b60be107f0d84db99d797845b29a68611e82c4371df480",
-        "htmlBytes": 10141,
+        "htmlSha256": "bcfd61e5725b8aba19eda14138d335d059f05fdb55cad00a27d0afb54a606101",
+        "htmlBytes": 10187,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11137,8 +11137,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "edc06761eb38eec217b60be107f0d84db99d797845b29a68611e82c4371df480",
-        "htmlBytes": 10141,
+        "htmlSha256": "bcfd61e5725b8aba19eda14138d335d059f05fdb55cad00a27d0afb54a606101",
+        "htmlBytes": 10187,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11241,8 +11241,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "b5a11bf2276dcc4ab46cf30cb50901b72e7b420439047cf25eea1efd8836043a",
-        "htmlBytes": 10107,
+        "htmlSha256": "190f6f31cdbffa8f04e6a06717f083ffc5cfaa825c7cc22680d10eb85d229fb8",
+        "htmlBytes": 10153,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11345,8 +11345,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "653ea9564be1cbb736b8843e2009ec7d63855d79a3a597caa243ab50ca443a3a",
-        "htmlBytes": 10106,
+        "htmlSha256": "1c5a0a14d637da83fe845a6d919c16012b7a1a7650d40f44984f29ad7640e418",
+        "htmlBytes": 10152,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11449,8 +11449,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "68cb101d640b3921738863c4f24aa02d48387445c251ee7feb47c5db0d84bdb2",
-        "htmlBytes": 11356,
+        "htmlSha256": "e2981af6782a79111fbe71e1b530349f6c1ed0e024ddacbd4ededdf12bbed930",
+        "htmlBytes": 11402,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11575,8 +11575,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "6f915eb5231ecba7ec38eb70fea966906a407bf7432c163f3a2b88ca6d056b71",
-        "htmlBytes": 10076,
+        "htmlSha256": "9382d757bf084384296c589631b0ec448de38ad24cd204c5cb86641b15e3695e",
+        "htmlBytes": 10122,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11679,8 +11679,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "653ea9564be1cbb736b8843e2009ec7d63855d79a3a597caa243ab50ca443a3a",
-        "htmlBytes": 10106,
+        "htmlSha256": "1c5a0a14d637da83fe845a6d919c16012b7a1a7650d40f44984f29ad7640e418",
+        "htmlBytes": 10152,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11783,8 +11783,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "52f1e5a625242b2933bacea11d7f51c69e88d350818696008a57349d0420bb77",
-        "htmlBytes": 11477,
+        "htmlSha256": "68c3de09ad31766744eac833082142d4c11b479978d737fcf554d7fc3c8b0385",
+        "htmlBytes": 11523,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -11917,8 +11917,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "52f1e5a625242b2933bacea11d7f51c69e88d350818696008a57349d0420bb77",
-        "htmlBytes": 11477,
+        "htmlSha256": "68c3de09ad31766744eac833082142d4c11b479978d737fcf554d7fc3c8b0385",
+        "htmlBytes": 11523,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -12051,8 +12051,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "c93dc8aca4e8f70dc2870246b3f4c9943a4df9938e29a8d75ca9a48d9d1b2620",
-        "htmlBytes": 10197,
+        "htmlSha256": "605a06f81020739beea0f1fea422e0cc8cadf2bebdeec7dffe355120d40e03a9",
+        "htmlBytes": 10243,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -12163,8 +12163,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "fcf2b1ee8b8a7be174abab614af8a0100e34234eb207b33a392d149bcf2d5275",
-        "htmlBytes": 10195,
+        "htmlSha256": "1cb091882740f46761bb2c9ff52ec620c7efb5e28ddf351e8129aec7749ea639",
+        "htmlBytes": 10241,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -12275,8 +12275,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "630130223331b6fa8ae1c6a8c3fe475927b5ea9de3a51dd255e234a8575fd8c6",
-        "htmlBytes": 11334,
+        "htmlSha256": "47d9b24088353b700d8571d26de80d57f97576de4c76119e982f45bec8edee3d",
+        "htmlBytes": 11380,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12401,8 +12401,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "630130223331b6fa8ae1c6a8c3fe475927b5ea9de3a51dd255e234a8575fd8c6",
-        "htmlBytes": 11334,
+        "htmlSha256": "47d9b24088353b700d8571d26de80d57f97576de4c76119e982f45bec8edee3d",
+        "htmlBytes": 11380,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12527,8 +12527,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "4f294ffca6e1cc1cdba6bf3b1f6930c05a3fa35714b02adbaac626d22291d183",
-        "htmlBytes": 10094,
+        "htmlSha256": "4647f7dd1c4504492d81d1472561dea23629c48294ec6ea43cdf052850bf9415",
+        "htmlBytes": 10140,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12631,8 +12631,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "9e11cddfa2a46679ff17deef26bdbe5ce802c850157c7d5e3f95f6e52d729ad7",
-        "htmlBytes": 10092,
+        "htmlSha256": "0a727dc2b521860faace9dcf67a7b1c4387f0394300e3f47379055a468b96f05",
+        "htmlBytes": 10138,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12735,8 +12735,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7084aebfa0768479d7079320f610d4db6aac9ff6a57384943d5a4cc56ff95dd7",
-        "htmlBytes": 10144,
+        "htmlSha256": "f165f82572e35d92ac0d285155226660d4bb4e4a6104b38601610c010807fcf7",
+        "htmlBytes": 10190,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -12839,8 +12839,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7084aebfa0768479d7079320f610d4db6aac9ff6a57384943d5a4cc56ff95dd7",
-        "htmlBytes": 10144,
+        "htmlSha256": "f165f82572e35d92ac0d285155226660d4bb4e4a6104b38601610c010807fcf7",
+        "htmlBytes": 10190,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -12943,8 +12943,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7084aebfa0768479d7079320f610d4db6aac9ff6a57384943d5a4cc56ff95dd7",
-        "htmlBytes": 10144,
+        "htmlSha256": "f165f82572e35d92ac0d285155226660d4bb4e4a6104b38601610c010807fcf7",
+        "htmlBytes": 10190,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -13047,8 +13047,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "24b9abdac3899201ad40de1195e0e580b6cebc8387e33765d55a0f889d188ad6",
-        "htmlBytes": 10110,
+        "htmlSha256": "bdd6fc2953c2760378d3e3e2bc80cb73edf8b8715d03382ad321e0550ed82b3f",
+        "htmlBytes": 10156,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -13151,8 +13151,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7d4c6bcff3d67e29955175b112c62df6ad88aeff75ce1c82025b43996ccc5a02",
-        "htmlBytes": 10159,
+        "htmlSha256": "b4529f74bbe3c090d67ed6af76ca4caba98c7d03f2fbbf0b1a97c5d616ddbec5",
+        "htmlBytes": 10205,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13255,8 +13255,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7d5d03ce812c2c5d2a16bdf11a5d9ba2848ac8ffa62c77179c6de7fc765d6dce",
-        "htmlBytes": 11409,
+        "htmlSha256": "649b1942b52414a06f51918e5816c9f098f069ef5df8d03f86e8d0ee2f815a92",
+        "htmlBytes": 11455,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13381,8 +13381,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "21c34b1dd611daf818ec330376a7437e8465da83de2a60324e4ee79f85c747b3",
-        "htmlBytes": 10129,
+        "htmlSha256": "9db87e0ea6ffde95db1030fc94482b99adf8cf2927497056189af47cee44d769",
+        "htmlBytes": 10175,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13485,8 +13485,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7d4c6bcff3d67e29955175b112c62df6ad88aeff75ce1c82025b43996ccc5a02",
-        "htmlBytes": 10159,
+        "htmlSha256": "b4529f74bbe3c090d67ed6af76ca4caba98c7d03f2fbbf0b1a97c5d616ddbec5",
+        "htmlBytes": 10205,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13589,8 +13589,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "f46ce6a6cc9827cfcd72bc49fd5e51d0c0bf665583e56ca3adf61cf3054ea7d0",
-        "htmlBytes": 10051,
+        "htmlSha256": "460ffafbd21dea51ef608a46b6f5fde31abb9fc42177507a9f2b6f2bbcd4cf51",
+        "htmlBytes": 10097,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -13693,8 +13693,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5af8efda7f76602fd3ba033097fa441af26fb82880f0988c3573a464245036c0",
-        "htmlBytes": 11300,
+        "htmlSha256": "c1f8850ec2465624c8b25f3843bfe0ac86862cb0e29b9bce68b9d075bdf72db2",
+        "htmlBytes": 11346,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -13819,8 +13819,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "f46ce6a6cc9827cfcd72bc49fd5e51d0c0bf665583e56ca3adf61cf3054ea7d0",
-        "htmlBytes": 10051,
+        "htmlSha256": "460ffafbd21dea51ef608a46b6f5fde31abb9fc42177507a9f2b6f2bbcd4cf51",
+        "htmlBytes": 10097,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -13923,8 +13923,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "fbea34b8285b680cfb9ec05264e3d1faed87b444d1b4b3c9e7790d6e6cbb0315",
-        "htmlBytes": 10018,
+        "htmlSha256": "e248f35cbc278f22e45cf256b30397e05ff9b02473aa8230143779b620606991",
+        "htmlBytes": 10064,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,

@@ -74,12 +74,13 @@ import {
   pySplit,
   sortedCodePoints,
 } from "./html-rules.ts";
+import type { DraftCspOptions } from "./html-rules.ts";
 import { IssueList, formatIssue } from "./html-issues.ts";
 import type { Issue, IssueLevel } from "./html-issues.ts";
 import { parse5Reading } from "./html-parse5.ts";
 
 export { IssueList, formatIssue };
-export type { Issue, IssueLevel };
+export type { DraftCspOptions, Issue, IssueLevel };
 export { draftContentSecurityPolicy, MAX_DEPTH, MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD };
 
 const isForeignBreakout = (tagLower: string, attrs: Attrs): boolean =>

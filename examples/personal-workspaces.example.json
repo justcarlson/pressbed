@@ -1,0 +1,25 @@
+{
+  "personal_workspaces": {
+    "bindings": [
+      {
+        "issuer": "https://id.example.com",
+        "subject": "creator",
+        "account_id": "local",
+        "workspace": "owner"
+      }
+    ],
+    "group": "members",
+    "grants_file": "/run/pressbed/grants.json",
+    "mcp_resource": "https://docs.example.com/mcp"
+  },
+  "rules": [
+    {
+      "match": {
+        "group": "editors"
+      },
+      "workspaces": {
+        "team": "editor"
+      }
+    }
+  ]
+}

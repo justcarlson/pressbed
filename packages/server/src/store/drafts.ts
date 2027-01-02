@@ -319,6 +319,7 @@ export const resolveDraft = (
   db: Db,
   ref: string,
   includeTrashed = false,
+  read: "full" | "access" | { readonly owner: string } = "full",
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
     const lowered = ref.toLowerCase();
@@ -328,14 +329,30 @@ export const resolveDraft = (
     const slugWhere = includeTrashed
       ? "deleted_at IS NULL AND slug = ?"
       : `${LIVE_SQL} AND slug = ?`;
+    const fields =
+      read === "access"
+        ? "json_object('draftId', draft_id, 'accountId', account_id, 'workspace', workspace," +
+          " 'visibility', visibility, 'disabledAt', disabled_at, 'deletedAt', deleted_at," +
+          " 'expiresAt', json_extract(doc, '$.expiresAt'))"
+        : read === "full"
+          ? "doc"
+          : "CASE WHEN coalesce(account_id, 'local') = ? THEN doc END";
     const row = yield* db.get<DraftRow>(
-      "SELECT draft_id, doc FROM drafts" +
+      `SELECT draft_id, ${fields} AS doc FROM drafts` +
         ` WHERE (draft_id = ?${visible}) OR (draft_id = ?${visible}) OR (${slugWhere})` +
         ` ORDER BY CASE WHEN draft_id = ? THEN 0 WHEN draft_id = ? THEN 1` +
         ` WHEN ${LIVE_SQL} AND slug = ? THEN 2 ELSE 3 END, rowid LIMIT 1`,
-      [ref, lowered, lowered, ref, lowered, lowered],
+      [
+        ...(typeof read === "object" ? [read.owner] : []),
+        ref,
+        lowered,
+        lowered,
+        ref,
+        lowered,
+        lowered,
+      ],
     );
-    return row === undefined ? undefined : yield* decodeDraft(row.doc);
+    return row === undefined || row.doc === null ? undefined : yield* decodeDraft(row.doc);
   });
 
 /** The live draft that owns this slug, or `undefined` (`_find_by_slug`). */
@@ -358,7 +375,7 @@ export const ownedDraft = (
   accountId: string,
 ): Effect.Effect<Doc, StorageError | NotFoundError> =>
   Effect.gen(function* () {
-    const draft = yield* resolveDraft(db, ref);
+    const draft = yield* resolveDraft(db, ref, false, { owner: accountId });
     if (draft === undefined || truthy(draft["deletedAt"]) || accountOf(draft) !== accountId) {
       return yield* notFound();
     }

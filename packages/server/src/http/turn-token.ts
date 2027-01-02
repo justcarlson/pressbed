@@ -23,6 +23,7 @@ export const TURN_HARD_CAP_SECONDS = 86_400;
 const TURN_KIND = "turn";
 
 export interface TurnClaims {
+  readonly grantId?: string | undefined;
   readonly accountId: string;
   readonly draftId: string;
   readonly threadId: string;
@@ -38,6 +39,7 @@ export interface MintedTurnToken {
 }
 
 export interface MintInput {
+  readonly grantId?: string | undefined;
   readonly accountId: string;
   readonly draftId: string;
   readonly threadId: string;
@@ -81,6 +83,7 @@ export const mintTurnToken = (key: string, input: MintInput, now: number): Minte
   const token = signedValue(
     {
       t: TURN_KIND,
+      grantId: input.grantId,
       accountId: input.accountId,
       draftId: input.draftId,
       threadId: input.threadId,
@@ -118,6 +121,13 @@ export const readTurnToken = (token: string, key: string, now: number): TurnClai
     return undefined;
   }
   return now < exp && now < cap && exp <= cap
-    ? { accountId, draftId, threadId, exp, cap }
+    ? {
+        accountId,
+        draftId,
+        threadId,
+        exp,
+        cap,
+        ...(typeof claims["grantId"] === "string" ? { grantId: claims["grantId"] } : {}),
+      }
     : undefined;
 };

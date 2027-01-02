@@ -382,6 +382,9 @@ const liveIdentity = (ctx: Ctx, lease: FrameLease): Effect.Effect<Who | undefine
     }
     const identity = yield* withRoles(ctx, {
       ...account,
+      issuer: record["issuer"],
+      subject: record["subject"],
+      authMethod: record["authMethod"],
       apiKeyId: "view",
       csrf: "",
       sessionHash: record["sessionHash"],

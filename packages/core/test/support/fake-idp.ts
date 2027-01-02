@@ -50,6 +50,7 @@ export class FakeIdp {
     groups: ["staff"],
   };
   userinfo: Json | null = null;
+  readonly accessTokens = new Map<string, Json>();
   mode = "normal";
   readonly requests: Array<string> = [];
   readonly tokenRequests: Array<{ form: Record<string, string>; authorization: string | null }> =
@@ -273,6 +274,7 @@ export class FakeIdp {
       token_endpoint: `${base}/token`,
       jwks_uri: `${base}/jwks`,
       userinfo_endpoint: `${base}/userinfo`,
+      introspection_endpoint: `${base}/introspect`,
     };
     if (this.mode === "redirect") {
       res.writeHead(302, { Location: `${base}/elsewhere`, "Content-Length": 0 });
@@ -292,16 +294,29 @@ export class FakeIdp {
   }
 
   private post(req: IncomingMessage, res: ServerResponse, parsed: URL, body: string): void {
-    if (parsed.pathname !== "/token") {
+    if (parsed.pathname !== "/token" && parsed.pathname !== "/introspect") {
       this.send(res, 404, { error: "not_found" });
       return;
     }
     const form = Object.fromEntries(new URLSearchParams(body));
     const authorization = req.headers.authorization ?? null;
     this.tokenRequests.push({ form, authorization });
-    const expected = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString("base64");
-    if (authorization !== `Basic ${expected}`) {
+    const basic = /^Basic ([A-Za-z0-9+/]+=*)$/u.exec(authorization ?? "")?.[1] ?? "";
+    const pair = Buffer.from(basic, "base64").toString().split(":");
+    if (
+      pair.length !== 2 ||
+      decodeURIComponent(pair[0] ?? "") !== CLIENT_ID ||
+      decodeURIComponent(pair[1] ?? "") !== CLIENT_SECRET
+    ) {
       this.send(res, 401, { error: "invalid_client" });
+      return;
+    }
+    if (parsed.pathname === "/introspect") {
+      const access =
+        form["token_type_hint"] === "access_token"
+          ? this.accessTokens.get(form["token"] ?? "")
+          : undefined;
+      this.send(res, 200, access ?? { active: false });
       return;
     }
     const grant = this.codes.get(form["code"] ?? "");

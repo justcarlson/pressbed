@@ -10,6 +10,7 @@ import { Effect, Match } from "effect";
 import { draftKind } from "../../store/drafts.ts";
 import type { StoreError } from "../../store/errors.ts";
 import type { Identity } from "../../store/rbac.ts";
+import { draftWorkspace } from "../../store/rbac.ts";
 import { asString, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
@@ -158,6 +159,9 @@ export const createPublicShare = (
     const found = yield* target(ctx, who, ref);
     if (isReply(found)) return found;
     const { service, draft, draftId } = found;
+    const auth = ctx.shared.config.auth;
+    if (auth.policy.privateWorkspace(draftWorkspace(draft, auth)))
+      return jsonError(403, "Personal workspaces are private.");
     const accountId = String(who["accountId"] ?? "");
     yield* rateAllowed(
       ctx,

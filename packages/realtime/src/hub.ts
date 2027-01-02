@@ -279,7 +279,11 @@ export const makeHub = <E>(
       Effect.gen(function* announceHere() {
         const event = hereEvent(artifact, yield* now);
         for (const { subscriber } of entries) {
-          if (subscriber.artifact === artifact && subscriber.login !== undefined) {
+          if (
+            subscriber.artifact === artifact &&
+            subscriber.login !== undefined &&
+            (!subscriber.recheck || (yield* subscriber.recheck))
+          ) {
             subscriber.send(event);
           }
         }

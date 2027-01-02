@@ -1,16 +1,13 @@
 # MCP endpoint
 
-Connect a Streamable HTTP client to `POST /mcp` on Node or Cloudflare.
-Send one JSON-RPC message per request. The server sends one JSON reply.
-Notifications get HTTP 202 with no body.
-
-Use `initialize` to request `2025-11-25` or `2025-06-18`.
-The server selects `2025-11-25` for other revisions.
-Send the selected revision in the `MCP-Protocol-Version` header on later requests.
+Node and Cloudflare accept Streamable HTTP at `POST /mcp`.
+Send one JSON-RPC message per request. Notifications get an empty 202.
+Negotiate `2025-11-25` (default) or `2025-06-18` with `initialize`.
+Send the selected `MCP-Protocol-Version` on later requests.
 
 ## Client setup
 
-Use a client that expands environment variables in headers. Keep the key outside the config file.
+Use environment expansion.
 
 ```json
 {
@@ -26,21 +23,22 @@ Use a client that expands environment variables in headers. Keep the key outside
 
 ## Keys and scopes
 
-Start with `pressbed keys create --scope ro reader`.
-Use a separate `rw` key for writes. Worker keys cannot use MCP.
-A turn token can call 13 tools on its assigned draft. It cannot call prompt tools or native prompt methods.
+Use `pressbed keys create --scope ro reader` or `rw` for writes.
+Worker keys cannot use MCP. Turn tokens allow 13 non-prompt tools on one draft.
 
-Check credentials on HTTP 401 and permissions on 403.
-Follow the `resource_metadata` URL in the `WWW-Authenticate` header for OAuth resource details.
-Both `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` accept GET and HEAD without a key.
-The metadata lists the OIDC issuer when configured. The server still checks the bearer key on every MCP request.
+401 indicates invalid credentials, 403 insufficient permissions.
+Follow `WWW-Authenticate` → `resource_metadata` for issuer discovery.
+GET or HEAD `/.well-known/oauth-protected-resource` or its `/mcp` suffix without a key.
+
+For [personal workspaces](auth-oidc.md#personal-workspaces-on-node), sign in after consent.
+Use confidential authorization code with PKCE S256. Request only the HTTPS `mcp_resource` audience and `pressbed:read`, adding `pressbed:write` for writes.
+Each call checks the same client's bearer by RFC 7662 (`client_secret_basic`), subject, times and grant.
+Privileged accounts cannot delegate. Revoke the token or withdraw consent to stop access.
 
 ## Tool discovery
 
-Call `tools/list` for names, input and output schemas, and hints for your key.
-A write key lists 40 tools. A read key lists 15.
-Use camelCase for inputs. Read successful results from `structuredContent` or the JSON text.
-Check `isError` even on HTTP 200.
+`tools/list` returns schemas and hints for 40 write-key tools or 15 read-key tools.
+Use camelCase inputs. Check `isError` even on 200, then read `structuredContent` or JSON text.
 
 | Task | Tools |
 | --- | --- |
@@ -87,8 +85,7 @@ Use `delete_artifact` with the prompt ID as `ref` to delete it and its versions.
 
 Native clients call `prompts/list` and pass each `nextCursor` back as `cursor`.
 Call `prompts/get` with the returned `name` and an `arguments` object of strings.
-The server fills defaults, checks required arguments and returns one user message.
-A placeholder without a variable definition requires a value.
+The server applies defaults and returns one user message. Supply values for undefined placeholders.
 
 ## Reading text
 

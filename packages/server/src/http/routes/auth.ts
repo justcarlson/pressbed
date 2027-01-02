@@ -220,7 +220,7 @@ export const signIn = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
         );
       }
     }
-    if (identity === undefined) {
+    if (identity === undefined || (auth.policy.personal && !(yield* withRoles(ctx, identity)))) {
       yield* auditEvent(ctx, "auth.denied", null, null, null, {
         outcome: "denied",
         detail: { method: "api_key" },

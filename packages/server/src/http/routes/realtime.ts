@@ -153,7 +153,11 @@ const authorizer =
   (event: RealtimeEvent, memo: Map<string, unknown>): Effect.Effect<boolean> =>
     Effect.gen(function* () {
       const env = hostEnv(ctx);
-      const actor = current();
+      const initial = current();
+      const actor = ctx.shared.config.auth.policy.personal
+        ? yield* actorOf(ctx, initial.passive)
+        : initial;
+      if (!actor || actor.principal !== initial.principal) return false;
       let snapshot: DraftSnapshot | undefined;
       if (event.type === "delete") {
         const was = decodeWas(event.was);
@@ -304,6 +308,7 @@ const events = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       hub,
       artifact: draftId,
       login: here ? first.login : undefined,
+      pingEvery: first.leaseWho["grantId"] === undefined ? undefined : "2 seconds",
       since,
       authorize: authorizer(ctx, () => actor),
       recheck: Effect.gen(function* () {
@@ -316,7 +321,7 @@ const events = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
         actor = fresh;
         return yield* standing(ctx, fresh, draftId, lease);
         // A storage hiccup is not a revocation: keep the stream and look again next time.
-      }).pipe(Effect.catch(() => Effect.succeed(true))),
+      }).pipe(Effect.catch(() => Effect.succeed(!ctx.shared.config.auth.policy.personal))),
       release,
     }).pipe(Effect.onInterrupt(() => Effect.sync(release)));
     return stream === undefined ? busy() : { status: 200, headers: EVENT_STREAM_HEADERS, stream };
@@ -369,6 +374,11 @@ const poll = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     let from = since;
     for (;;) {
       const read = yield* hub.read(from, { artifact: draftId, authorize, limit: POLL_PAGE });
+      if (
+        ctx.shared.config.auth.policy.personal &&
+        (yield* actorOf(ctx, actor.passive))?.principal !== actor.principal
+      )
+        return refused(ctx);
       if (read.failed) {
         // The log could not be read: the cursor stays where it was, so the client asks again.
         return jsonError(503, "Events are unavailable. Retry shortly.", [["Retry-After", "1"]]);

@@ -69,6 +69,7 @@ import {
   canPublish,
   canView,
   draftRole,
+  draftWorkspace,
   isOwner,
   publishWorkspaces,
   VISIBILITY_RANK,
@@ -223,6 +224,7 @@ const fromDoc = (
  * check here. The sharing routes may still store `link`; this surface never grants more.
  */
 const cappedVisibility = (draft: Doc, env: HostEnv): string => {
+  if (env.auth.policy.privateWorkspace(draftWorkspace(draft, env.auth))) return "private";
   const raw = asString(draft["visibility"]) ?? env.auth.defaultVisibility;
   const value = raw === "link" ? "authenticated" : raw;
   const allowed = interactiveVisibilities(env);
@@ -593,19 +595,25 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
                 ) {
                   id = newId();
                 }
-                const fallback =
-                  env.auth.defaultVisibility === "link" ? "workspace" : env.auth.defaultVisibility;
+                const workspace = env.auth.policy.configured
+                  ? publishWorkspaces(caller.identity, env.auth)[0]
+                  : undefined;
+                const personal =
+                  workspace !== undefined && env.auth.policy.privateWorkspace(workspace);
+                const fallback = personal
+                  ? "private"
+                  : env.auth.defaultVisibility === "link"
+                    ? "workspace"
+                    : env.auth.defaultVisibility;
                 const visibility = input.visibility ?? fallback;
-                if (!interactiveVisibilities(env).includes(visibility)) {
+                if (
+                  !interactiveVisibilities(env).includes(visibility) ||
+                  (personal && visibility !== "private")
+                ) {
                   return yield* new ArtifactLimit({
                     message: `Visibility "${visibility}" is above this server's maximum.`,
                   });
                 }
-                // Under a configured policy the artifact lands in the first workspace the caller
-                // may publish to, as an upload does.
-                const workspace = env.auth.policy.configured
-                  ? publishWorkspaces(caller.identity, env.auth)[0]
-                  : undefined;
                 const doc: Doc = {
                   ...(workspace === undefined ? {} : { workspace }),
                   draftId: id,
@@ -678,7 +686,9 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
                 }
                 if (
                   patch.visibility !== undefined &&
-                  !interactiveVisibilities(env).includes(patch.visibility)
+                  (!interactiveVisibilities(env).includes(patch.visibility) ||
+                    (env.auth.policy.privateWorkspace(draftWorkspace(draft, env.auth)) &&
+                      patch.visibility !== "private"))
                 ) {
                   return yield* new ArtifactLimit({
                     message: `Visibility "${patch.visibility}" is above this server's maximum.`,

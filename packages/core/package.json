@@ -25,6 +25,7 @@
     "@effect/platform-node": "4.2.0",
     "@pressbed/ui": "workspace:*",
     "effect": "4.2.0",
+    "oauth4webapi": "^3.8.9",
     "parse5": "8.1.1"
   },
   "devDependencies": {

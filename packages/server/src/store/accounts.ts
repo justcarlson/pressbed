@@ -121,6 +121,9 @@ const writeAccount = (db: Db, accountId: string, doc: Doc): Effect.Effect<void, 
     )
     .pipe(Effect.asVoid);
 
+export const tailscaleAccountId = (login: string): string =>
+  sha256Text(`tailscale:${pyStrip(login).toLowerCase()}`).slice(0, 32);
+
 /** Map a sign-in to an account (`identity_account`). The owner login is the local account. */
 export const identityAccount = (
   db: Db,
@@ -133,7 +136,7 @@ export const identityAccount = (
     if (ownerLogin !== "" && normalized === pyStrip(ownerLogin).toLowerCase()) {
       return { ...LOCAL_ACCOUNT };
     }
-    const accountId = sha256Text(`tailscale:${normalized}`).slice(0, 32);
+    const accountId = tailscaleAccountId(normalized);
     const wanted: Doc = { name: cleanText(name) ?? login };
     const existing = yield* db.get<{ readonly doc: string }>(ACCOUNT_SQL, [accountId]);
     if (existing === undefined || existing.doc !== docJson(wanted)) {
@@ -376,6 +379,11 @@ const principalFromRow = (row: PrincipalRow): Effect.Effect<Doc, StorageError> =
       instanceRole: row.instance_role,
       workspaces: asDoc(workspaces?.["roles"]) ?? {},
       defaultWorkspace: workspaces?.["default"] ?? null,
+      ...(workspaces?.["grantId"] === undefined ? {} : { grantId: workspaces["grantId"] }),
+      ...(workspaces?.["delegatedGrant"] === undefined
+        ? {}
+        : { delegatedGrant: workspaces["delegatedGrant"] }),
+      ...(workspaces?.["grantSince"] === undefined ? {} : { grantSince: workspaces["grantSince"] }),
       sessionEpoch: Number(row.session_epoch),
       lastLoginAt: row.last_login_at,
     };
@@ -392,6 +400,8 @@ export interface PrincipalInput {
   readonly instanceRole: string | null;
   readonly workspaces: Readonly<Record<string, string>>;
   readonly defaultWorkspace?: string | null | undefined;
+  readonly grantId?: string | undefined;
+  readonly delegatedGrant?: string | undefined;
   /**
    * Move an existing principal to `accountId`. Off by default: a login refreshes the profile but
    * keeps the account the principal is already linked to (`link-principal` relies on that).
@@ -429,36 +439,67 @@ export const upsertPrincipal = (
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
     const stamp = yield* nowIso;
-    const roles = { roles: input.workspaces, default: input.defaultWorkspace ?? null };
-    yield* db.tx(
-      db.run(
-        "INSERT INTO principals (issuer, subject, account_id, email, email_verified, display_name," +
-          " groups_json, instance_role, workspaces_json, session_epoch, last_login_at, created_at," +
-          " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)" +
-          " ON CONFLICT (issuer, subject) DO UPDATE SET" +
-          " account_id = CASE WHEN ? = 1 THEN excluded.account_id ELSE principals.account_id END," +
-          " email = excluded.email, email_verified = excluded.email_verified," +
-          " display_name = excluded.display_name, groups_json = excluded.groups_json," +
-          " instance_role = excluded.instance_role, workspaces_json = excluded.workspaces_json," +
-          " last_login_at = excluded.last_login_at, updated_at = excluded.updated_at",
-        [
-          input.issuer,
-          input.subject,
-          input.accountId,
-          input.email,
-          input.emailVerified ? 1 : 0,
-          input.displayName,
-          docJson(sortedUnique(input.groups)),
-          input.instanceRole,
-          docJson(roles),
-          stamp,
-          stamp,
-          stamp,
-          input.relinkAccount === true ? 1 : 0,
-        ],
-      ),
+    const seconds = yield* nowSeconds;
+    return yield* db.tx(
+      Effect.gen(function* () {
+        const old = yield* principal(db, input.issuer, input.subject);
+        const rotation =
+          input.grantId !== undefined && old !== undefined && old["grantId"] !== input.grantId;
+        if (rotation) {
+          yield* db.run(
+            "UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL",
+            [stamp, input.accountId],
+          );
+          yield* db.run(
+            "UPDATE api_keys SET revoked_at = ?, doc = json_set(doc, '$.revokedAt', ?) WHERE account_id = ? AND revoked_at IS NULL",
+            [stamp, stamp, input.accountId],
+          );
+          yield* db.run(
+            "UPDATE device_codes SET status = 'denied' WHERE account_id = ? AND status = 'approved'",
+            [input.accountId],
+          );
+        }
+        const roles = {
+          roles: input.workspaces,
+          default: input.defaultWorkspace ?? null,
+          grantId: input.grantId,
+          delegatedGrant: input.delegatedGrant,
+          grantSince:
+            input.delegatedGrant === undefined || old?.["delegatedGrant"] === input.delegatedGrant
+              ? old?.["grantSince"]
+              : old?.["grantSince"] === undefined
+                ? seconds
+                : seconds + 1,
+        };
+        yield* db.run(
+          "INSERT INTO principals (issuer, subject, account_id, email, email_verified, display_name," +
+            " groups_json, instance_role, workspaces_json, session_epoch, last_login_at, created_at," +
+            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)" +
+            " ON CONFLICT (issuer, subject) DO UPDATE SET" +
+            " account_id = CASE WHEN ? = 1 THEN excluded.account_id ELSE principals.account_id END," +
+            " email = excluded.email, email_verified = excluded.email_verified," +
+            " display_name = excluded.display_name, groups_json = excluded.groups_json," +
+            " instance_role = excluded.instance_role, workspaces_json = excluded.workspaces_json," +
+            " last_login_at = excluded.last_login_at, updated_at = excluded.updated_at",
+          [
+            input.issuer,
+            input.subject,
+            input.accountId,
+            input.email,
+            input.emailVerified ? 1 : 0,
+            input.displayName,
+            docJson(sortedUnique(input.groups)),
+            input.instanceRole,
+            docJson(roles),
+            stamp,
+            stamp,
+            stamp,
+            input.relinkAccount === true ? 1 : 0,
+          ],
+        );
+        return yield* principal(db, input.issuer, input.subject);
+      }),
     );
-    return yield* principal(db, input.issuer, input.subject);
   });
 
 export interface LinkPrincipalInput {
@@ -605,7 +646,7 @@ export const sessionByHash = (
     }
     const row = yield* db.get<SessionRow>(
       "SELECT s.*, p.session_epoch AS principal_epoch FROM sessions s" +
-        " LEFT JOIN principals p ON p.issuer = s.principal_issuer AND p.subject = s.principal_subject" +
+        " LEFT JOIN principals p ON p.issuer = s.principal_issuer AND p.subject = s.principal_subject AND p.account_id = s.account_id" +
         " WHERE s.session_id = ?",
       [sessionHash],
     );
@@ -655,7 +696,11 @@ export const revokeSession = (db: Db, sessionId: string): Effect.Effect<void, St
 export const revokePrincipalSessions = (
   db: Db,
   issuer: string,
-  options: { readonly subject?: string | null; readonly idpSessionId?: string | null },
+  options: {
+    readonly subject?: string | null;
+    readonly idpSessionId?: string | null;
+    readonly revokeDelegation?: boolean;
+  },
 ): Effect.Effect<number, StorageError> =>
   Effect.gen(function* () {
     const stamp = yield* nowIso;
@@ -668,6 +713,14 @@ export const revokePrincipalSessions = (
             [stamp, issuer, value],
           );
         let count = 0;
+        if (options.revokeDelegation) {
+          yield* db.run(
+            "UPDATE principals SET workspaces_json = json_remove(CASE WHEN json_extract(workspaces_json, '$.grantId') IS NULL" +
+              " THEN workspaces_json ELSE json_set(workspaces_json, '$.grantId', '') END, '$.delegatedGrant')" +
+              " WHERE issuer = ? AND (subject = ? OR subject IN (SELECT principal_subject FROM sessions WHERE principal_issuer = ? AND idp_session_id = ?))",
+            [issuer, options.subject ?? null, issuer, options.idpSessionId ?? null],
+          );
+        }
         if (options.subject !== null && options.subject !== undefined) {
           yield* db.run(
             "UPDATE principals SET session_epoch = session_epoch + 1, updated_at = ?" +

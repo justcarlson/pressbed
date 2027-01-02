@@ -278,7 +278,11 @@ export const serveViewer = (
         return viewRedirect(redirectBase, path, query);
       }
       const gate = yield* gateDraft(ctx, route.ref, false);
-      const page = yield* store.getPage(route.ref, route.version ?? null, route.pagePath);
+      const page = yield* store.getPage(
+        String(gate.draft["draftId"]),
+        route.version ?? null,
+        route.pagePath,
+      );
       if (page === undefined) {
         return notFoundReply(ctx);
       }
@@ -357,7 +361,7 @@ export const servePreview = (
       }
       const requested = match.version === undefined ? null : Number.parseInt(match.version, 10);
       const gate = yield* gateDraft(ctx, match.ref, false);
-      const page = yield* store.getPage(match.ref, requested, "");
+      const page = yield* store.getPage(String(gate.draft["draftId"]), requested, "");
       if (page === undefined || page.doc === null) {
         return notFoundReply(ctx);
       }
@@ -438,9 +442,9 @@ export const serveSource = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early |
       if (ctx.header("Authorization") && (yield* apiIdentity(ctx)) === undefined) {
         return unauthorized();
       }
-      const { identity } = yield* gateDraft(ctx, ref, true);
+      const { identity, draft } = yield* gateDraft(ctx, ref, true);
       const accountId = identity === undefined ? null : String(identity["accountId"]);
-      const source = yield* store.getSource(ref, accountId);
+      const source = yield* store.getSource(String(draft["draftId"]), accountId);
       if (source === undefined) {
         return jsonError(404, "Draft not found.");
       }

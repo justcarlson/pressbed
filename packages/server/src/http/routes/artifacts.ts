@@ -418,6 +418,7 @@ const mintTurn = (
     }
     const input = {
       accountId,
+      grantId: str(keyed["grantId"]),
       draftId,
       threadId: body.value.threadId,
       chainStart: body.value.issuedAt ?? now,

@@ -9,11 +9,12 @@ import { Effect, Layer } from "effect";
 import { request } from "node:http";
 import { MissLimiter, RateLimiter } from "./store/limiters.ts";
 import { Store } from "./store/store.ts";
+import { RBACPolicy } from "./store/rbac.ts";
 import { BOOLEAN_FLAG_NAMES, ConfigError, VALUE_FLAG_NAMES, loadConfig } from "./http/config.ts";
 import type { ServerConfig } from "./http/config.ts";
 import { PreviewCard } from "./http/preview-card.ts";
 import { ListenerError, serve } from "./http/server.ts";
-import { runLinkPrincipal } from "./link-principal.ts";
+import { runCheckBindings, runLinkPrincipal } from "./link-principal.ts";
 import { runReindexHeroes } from "./reindex-heroes.ts";
 
 /** The server version, as `TAILPLAN_VERSION` in the Python server: it is the audit `release`. */
@@ -79,6 +80,8 @@ const helpText = (): string =>
     "and the legacy TAILPLAN_<NAME>, with dashes as underscores.",
     "",
     "  healthcheck   GET http://127.0.0.1:<port>/readyz and exit 0 on a 200 reply",
+    "  check-policy --rbac-policy-file PATH   Validate the policy and its grants without starting a server",
+    "  check-bindings --rbac-policy-file PATH --data-dir DIR   Check stored identities and ownership read-only",
     "  link-principal  link a new sign-in principal to an account (see link-principal --help)",
     "  reindex-heroes  stamp card images on stored drafts (see reindex-heroes --help)",
     "",
@@ -126,23 +129,34 @@ export const run = (
  * interruption or failure. A failure prints one line to stderr and keeps its exit code.
  */
 export const main = (argv: ReadonlyArray<string>): Effect.Effect<number> =>
-  argv[0] === "healthcheck"
-    ? healthcheck()
-    : argv[0] === "link-principal"
-      ? runLinkPrincipal(argv.slice(1), RELEASE)
-      : argv[0] === "reindex-heroes"
-        ? runReindexHeroes(argv.slice(1), RELEASE)
-        : argv.includes("--help") || argv.includes("-h")
-          ? Effect.as(
-              Effect.sync(() => {
-                process.stdout.write(helpText());
-              }),
-              0,
-            )
-          : run(argv).pipe(
-              Effect.map(() => 0),
-              Effect.catchTags({
-                ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
-                ListenerError: (error) => Effect.as(writeError(error.message), 1),
-              }),
-            );
+  argv[0] === "check-bindings"
+    ? runCheckBindings(argv.slice(1))
+    : argv[0] === "check-policy"
+      ? argv.length === 3 && argv[1] === "--rbac-policy-file" && argv[2]?.trim()
+        ? RBACPolicy.load(argv[2]).pipe(
+            Effect.flatMap((policy) => policy.readGrants()),
+            Effect.provide(NodeServices.layer),
+            Effect.as(0),
+            Effect.catchTag("PolicyLoadError", (error) => Effect.as(writeError(error.message), 1)),
+          )
+        : Effect.as(writeError("usage: check-policy --rbac-policy-file PATH"), 2)
+      : argv[0] === "healthcheck"
+        ? healthcheck()
+        : argv[0] === "link-principal"
+          ? runLinkPrincipal(argv.slice(1), RELEASE)
+          : argv[0] === "reindex-heroes"
+            ? runReindexHeroes(argv.slice(1), RELEASE)
+            : argv.includes("--help") || argv.includes("-h")
+              ? Effect.as(
+                  Effect.sync(() => {
+                    process.stdout.write(helpText());
+                  }),
+                  0,
+                )
+              : run(argv).pipe(
+                  Effect.map(() => 0),
+                  Effect.catchTags({
+                    ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
+                    ListenerError: (error) => Effect.as(writeError(error.message), 1),
+                  }),
+                );

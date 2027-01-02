@@ -1,10 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parseLinkPrincipalArgs, runLinkPrincipal } from "../src/link-principal.ts";
+import {
+  parseLinkPrincipalArgs,
+  runCheckBindings,
+  runLinkPrincipal,
+} from "../src/link-principal.ts";
 import { Store } from "../src/store/store.ts";
 import { storeLayer, tempDir } from "./support/harness.ts";
 
@@ -69,6 +73,103 @@ const rows = (dataDir: string) => {
 };
 
 const LINK = ["--to-iss", NEW_ISS, "--to-sub", "new-ada", "--from-iss", OLD_ISS];
+
+describe("check-bindings", () => {
+  it.effect("reports only counts and never mutates the database", () =>
+    withFolder((dataDir) =>
+      Effect.gen(function* () {
+        const path = join(dataDir, "plan.json");
+        const file = join(dataDir, "pressbed.db");
+        const binding = {
+          issuer: NEW_ISS,
+          subject: "creator",
+          workspace: "owner",
+          account_id: "local",
+        };
+        const report = (subject: string) =>
+          Effect.gen(function* () {
+            writeFileSync(
+              path,
+              JSON.stringify({ personal_workspaces: { bindings: [{ ...binding, subject }] } }),
+            );
+            const before = readFileSync(file);
+            let result = "";
+            const code = yield* runCheckBindings(
+              ["--rbac-policy-file", path, "--data-dir", dataDir],
+              {
+                write: (_, line) => {
+                  result += line;
+                },
+              },
+            );
+            assert.isTrue(readFileSync(file).equals(before));
+            const values = decodeSummary(result);
+            assert.isTrue(
+              Object.values(values).every(
+                (value) => typeof value === "boolean" || Number.isSafeInteger(value),
+              ),
+            );
+            return { code, values };
+          });
+        const missing = yield* report(binding.subject);
+        assert.strictEqual(missing.code, 1);
+        assert.strictEqual(missing.values["missing"], 1);
+        const link = (sub: string, account: string) =>
+          cli(dataDir, "--to-iss", NEW_ISS, "--to-sub", sub, "--account-id", account);
+        yield* link(binding.subject, "local");
+        assert.deepStrictEqual(yield* report(binding.subject), {
+          code: 0,
+          values: {
+            ok: true,
+            planned: 1,
+            matched: 1,
+            missing: 0,
+            stale: 0,
+            conflicts: 0,
+            duplicates: 0,
+            orphanDrafts: 0,
+            orphanPrincipals: 0,
+            misplacedDrafts: 0,
+          },
+        });
+        const seed = new DatabaseSync(file);
+        seed.exec(
+          "INSERT INTO drafts(draft_id,account_id,workspace,doc) VALUES" +
+            "('own','local',NULL,'{}'),('null','anonymous',NULL,'{}'),('empty','anonymous','','{}')",
+        );
+        const fallback = yield* report(binding.subject);
+        assert.strictEqual(fallback.code, 1);
+        assert.strictEqual(fallback.values["misplacedDrafts"], 2);
+        seed.exec("DELETE FROM drafts");
+        seed.close();
+        yield* link("alias", "local");
+        yield* link("other", "acct-bob");
+        const db = new DatabaseSync(file);
+        db.exec(
+          "INSERT INTO drafts(draft_id,account_id,workspace,doc) VALUES('sample','absent','owner','{}')",
+        );
+        db.exec("UPDATE principals SET account_id='absent' WHERE issuer='https://old.example.com'");
+        db.close();
+        const conflict = yield* report("other");
+        assert.deepStrictEqual(conflict, {
+          code: 1,
+          values: {
+            ok: false,
+            planned: 1,
+            matched: 0,
+            missing: 0,
+            stale: 2,
+            conflicts: 1,
+            duplicates: 1,
+            orphanDrafts: 1,
+            orphanPrincipals: 1,
+            misplacedDrafts: 1,
+          },
+        });
+      }),
+    ),
+  );
+});
 
 describe("link-principal", () => {
   it.effect("adds the new principal, keeps the old row byte for byte, and is idempotent", () =>

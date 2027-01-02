@@ -117,6 +117,31 @@ describe("rbac policy", () => {
     assert.isTrue(ok(RbacPolicy, {}));
   });
 
+  it("rejects ambiguous personal bindings and shared rules that name a private workspace", () => {
+    const binding = {
+      issuer: "https://id.example.com",
+      subject: "writer",
+      workspace: "owner",
+      account_id: "local",
+    };
+    const personal = { bindings: [binding] };
+    assert.isTrue(ok(RbacPolicy, { personal_workspaces: personal }));
+    assert.isFalse(ok(RbacPolicy, { personal_workspaces: personal, rules: [rule] }));
+    const other = { ...binding, subject: "other", workspace: "notes", account_id: "ab".repeat(16) };
+    for (const invalid of [
+      { ...personal, group: "members" },
+      { ...personal, grants_file: "/run/grants.json" },
+      { ...personal, mcp_resource: "https://docs.example.com/mcp?extra" },
+      { bindings: [{ ...binding, required_groups: ["members"] }] },
+      { bindings: [binding, { ...other, subject: binding.subject }] },
+      { bindings: [binding, { ...other, workspace: binding.workspace }] },
+      { bindings: [binding, { ...other, account_id: binding.account_id }] },
+      { bindings: [{ ...binding, workspace: "personal-writer" }] },
+    ]) {
+      assert.isFalse(ok(RbacPolicy, { personal_workspaces: invalid }));
+    }
+  });
+
   it("refuses unknown fields and bad rules", () => {
     assert.isTrue(Result.isFailure(decodeRbacPolicy({ extra: 1 })));
     assert.isFalse(ok(RbacPolicy, { rules: [{ match: {} }] }));

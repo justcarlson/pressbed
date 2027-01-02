@@ -20,7 +20,7 @@ import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { json, jsonError, pageWindow, queryValues, rateLimited, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
-import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
+import { apiIdentity, asIdentity, auditEvent, maintenanceAccess, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
 import { fileApi, limitsOf } from "./files.ts";
 import { ingestApi, isIngestRoute, reindexRoute } from "./ingest.ts";
@@ -323,14 +323,14 @@ export const deviceApi = (ctx: Ctx, path: string): Effect.Effect<Reply, Early | 
     if (status === "approved") {
       const accountId = String(result["accountId"]);
       const account = (yield* store.account(accountId)) ?? { accountId };
-      yield* auditEvent(
-        ctx,
-        "key.create",
-        yield* withRoles(ctx, account),
-        "api_key",
-        String(result["keyId"]),
-        { detail: { method: "device" } },
-      );
+      const identity = yield* withRoles(ctx, account);
+      if (identity === undefined) {
+        yield* store.revokeKey(accountId, String(result["keyId"]));
+        return unauthorized();
+      }
+      yield* auditEvent(ctx, "key.create", identity, "api_key", String(result["keyId"]), {
+        detail: { method: "device" },
+      });
       return json(200, {
         ok: true,
         status: "approved",
@@ -447,7 +447,11 @@ export const managementApi = (
     }
     if (method === "GET" && path === "/api/audit") {
       const role = who["instanceRole"];
-      if (typeof role !== "string" || !(INSTANCE_ROLES as ReadonlyArray<string>).includes(role)) {
+      if (
+        typeof role !== "string" ||
+        !(INSTANCE_ROLES as ReadonlyArray<string>).includes(role) ||
+        !maintenanceAccess(ctx, who)
+      ) {
         return yield* new PermissionDenied({ message: "Admin or auditor role required." });
       }
       const query = queryValues(ctx.query);
@@ -520,8 +524,8 @@ export const managementApi = (
       }
       if (
         scope === "worker" &&
-        who["apiKeyId"] !== "bootstrap" &&
-        who["instanceRole"] !== "admin"
+        (!maintenanceAccess(ctx, who) ||
+          (who["apiKeyId"] !== "bootstrap" && who["instanceRole"] !== "admin"))
       ) {
         return yield* new PermissionDenied({ message: "Admin role required for a worker key." });
       }

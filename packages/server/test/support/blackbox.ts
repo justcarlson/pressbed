@@ -31,6 +31,7 @@ export interface Running {
 export class Server extends Context.Service<Server, Running>()("pressbed/test/Server") {}
 
 export interface StartOptions {
+  readonly dataDir?: string | undefined;
   /** Extra flags. `{dir}` in a value becomes the temp folder. */
   readonly args?: ReadonlyArray<string>;
   /** Files to write under the temp folder before the start, by relative path. */
@@ -85,7 +86,7 @@ export const startServer = (
           "--proxy-port",
           String(proxyPort),
           "--data-dir",
-          join(dir, "data"),
+          options.dataDir ?? join(dir, "data"),
           "--token-file",
           join(dir, "token"),
           "--upload-ip-limit",
@@ -257,3 +258,83 @@ export const firstCookie = (res: Res): string =>
  */
 export const csrfOf = (page: string): string =>
   /name="csrf" value="([^"]+)"/u.exec(page)?.[1] ?? /"csrf":"([^"]+)"/u.exec(page)?.[1] ?? "";
+
+export interface Stream {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly text: () => string;
+  readonly ended: () => boolean;
+  readonly close: () => void;
+}
+
+interface OpenOptions {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly proxy?: boolean;
+  readonly token?: string | null;
+}
+
+export const openEventStream = (
+  server: Running,
+  path: string,
+  options: OpenOptions = {},
+): Effect.Effect<Stream, StartError, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.callback<Stream, StartError>((resume) => {
+      const token = options.token === undefined ? TOKEN : options.token;
+      const headers: Record<string, string> = {
+        Accept: "text/event-stream",
+        ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+        ...options.headers,
+      };
+      const outgoing = httpRequest(
+        {
+          host: "127.0.0.1",
+          port: options.proxy === true ? server.proxyPort : server.port,
+          path,
+          headers,
+        },
+        (incoming) => {
+          let text = "";
+          let done = false;
+          incoming.setEncoding("utf8");
+          incoming.on("data", (chunk: string) => {
+            text += chunk;
+          });
+          incoming.on("end", () => {
+            done = true;
+          });
+          incoming.on("close", () => {
+            done = true;
+          });
+          const flat: Record<string, string> = {};
+          for (const [name, value] of Object.entries(incoming.headers)) {
+            flat[name] = Array.isArray(value) ? value.join(", ") : (value ?? "");
+          }
+          resume(
+            Effect.succeed({
+              status: incoming.statusCode ?? 0,
+              headers: flat,
+              text: () => text,
+              ended: () => done,
+              close: () => outgoing.destroy(),
+            }),
+          );
+        },
+      );
+      outgoing.on("error", () => resume(Effect.fail(new StartError({ message: "stream failed" }))));
+      outgoing.end();
+    }),
+    (stream) => Effect.sync(stream.close),
+  );
+
+export const until = (check: () => boolean, millis = 8000): Effect.Effect<boolean> =>
+  Effect.promise(async () => {
+    const end = Date.now() + millis;
+    while (Date.now() < end) {
+      if (check()) {
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return check();
+  });

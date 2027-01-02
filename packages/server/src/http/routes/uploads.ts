@@ -582,6 +582,7 @@ export const uploadSharing = (
   payload: Doc,
   roles: Doc,
   creatingNew: boolean,
+  existing?: Doc,
 ): Effect.Effect<Sharing, Early | MetadataInvalid> =>
   Effect.gen(function* () {
     const auth = ctx.shared.config.auth;
@@ -629,7 +630,7 @@ export const uploadSharing = (
       }
       // With no policy, /api/me lists the default workspace, so a named upload there works too.
       const openDefault = !auth.policy.configured && workspace === preferred;
-      if (!(openDefault || workspaceAllowed(roles as Identity, workspace))) {
+      if (!(openDefault || workspaceAllowed(roles as Identity, workspace, auth.policy))) {
         return yield* failJson(403, "You cannot publish to that workspace.");
       }
       sharing.workspace = workspace;
@@ -645,7 +646,7 @@ export const uploadSharing = (
       if (auth.policy.configured && !anonymous) {
         // Use the first workspace that /api/me and /connect show when the default is read-only.
         defaultWs = publishWorkspaces(roles as Identity, auth)[0] ?? defaultWs;
-        if (!workspaceAllowed(roles as Identity, defaultWs)) {
+        if (!workspaceAllowed(roles as Identity, defaultWs, auth.policy)) {
           return yield* failJson(403, "You cannot publish to that workspace.");
         }
       }
@@ -657,6 +658,30 @@ export const uploadSharing = (
         return yield* failJson(422, grants.error);
       }
       sharing.grants = grants.grants;
+    }
+    const target =
+      sharing.workspace ??
+      sharing.defaultWorkspace ??
+      (existing ? draftWorkspace(existing, auth) : preferred);
+    if (auth.policy.privateWorkspace(target)) {
+      if (
+        existing &&
+        ctx.shared.publicShare &&
+        !auth.policy.privateWorkspace(draftWorkspace(existing, auth)) &&
+        (yield* ctx.shared.publicShare.listForDraft(String(existing["draftId"]))).length > 0
+      ) {
+        return yield* failJson(422, "Revoke internet links before moving this draft.");
+      }
+      if (
+        (sharing.visibility !== undefined && sharing.visibility !== "private") ||
+        sharing.grants?.length
+      ) {
+        return yield* failJson(
+          422,
+          "Personal workspaces only accept private drafts without grants.",
+        );
+      }
+      sharing.visibility = "private";
     }
     return sharing;
   });
@@ -744,10 +769,13 @@ const upload = (ctx: Ctx, identity: Doc) =>
     if (draftId !== null && (!Predicate.isString(draftId) || !DRAFT_ID_RE.test(draftId))) {
       return yield* failJson(400, "draftId is invalid.");
     }
-    const roles: Doc = (yield* withRoles(ctx, identity)) ?? {};
-    const creatingNew =
-      draftId === null && (slug === undefined || (yield* store.resolveDraft(slug)) === undefined);
-    const sharing = yield* uploadSharing(ctx, identity, payload, roles, creatingNew);
+    const roles = yield* withRoles(ctx, identity);
+    if (roles === undefined) return yield* stop(unauthorized());
+    const ref = draftId ?? slug;
+    const existing =
+      ref === undefined ? undefined : yield* store.resolveDraft(ref, { owner: accountId });
+    const creatingNew = draftId === null && existing === undefined;
+    const sharing = yield* uploadSharing(ctx, identity, payload, roles, creatingNew, existing);
     const requestKey = ctx.header("Idempotency-Key") ?? null;
     if (requestKey !== null && !IDEMPOTENCY_KEY_RE.test(requestKey)) {
       return yield* failJson(400, "Idempotency-Key is invalid.");

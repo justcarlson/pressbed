@@ -1,12 +1,10 @@
 # Sign-in and roles
 
-For a single operator, create a named key for each client at `/cli/auth`.
-Keep the bootstrap token with the administrator.
+Keep the bootstrap token private. Issue client keys at `/cli/auth`.
 
 ## Small-team shortcut
 
-For known users, match verified OIDC emails.
-Mount separate client and session secrets readable only by the server (mode `0400` or `0600`).
+Use verified emails. Mount server-only secrets with mode `0400` or `0600`.
 
 ```env
 PRESSBED_OIDC_ISSUER=https://id.example.com
@@ -17,42 +15,49 @@ PRESSBED_ADMIN_EMAILS=owner@example.com
 PRESSBED_VIEWER_EMAILS=alice@example.com,bob@example.com
 ```
 
-Admins control the instance and default workspace. Viewers can read the default workspace.
-A user outside these lists gets a 403. Check the audit log for `auth.denied`.
+Admins control the instance and default workspace. Viewers read that workspace.
+Other users get 403. See `auth.denied`.
 
 ## Policy file
 
-For groups, multiple workspaces or auditors, replace both email lists with `PRESSBED_RBAC_POLICY_FILE`.
-Start with the [tested policy](../examples/rbac-policy.example.json).
-Use `tailscale_login` for a login such as `alice@github`.
-Each condition in a rule must match. Overlapping rules grant the highest matching role per workspace.
+Replace both email lists with `PRESSBED_RBAC_POLICY_FILE`.
+See the [group policy](../examples/rbac-policy.example.json). Use `tailscale_login` for logins like `alice@github`.
+All conditions must match. The highest matching role wins per workspace.
+
+## Personal workspaces on Node
+
+Use [personal policies](../examples/personal-workspaces.example.json) with verified OIDC emails.
+Disable anonymous uploads and `PRESSBED_OIDC_LINK_EMAILS`.
+Revoke internet links before binding accounts by issuer and subject.
+Only owners read personal drafts. Maintain with the bootstrap bearer.
+Enrollment keeps group-only rules, except instance-role groups. Unbound members need a current grant.
+`--owner-login` is ignored: that login cannot read `local` drafts. Bind the owner's subject to `local` first or keep the owner API key.
+
+Automatic creation requires a group and [grant](../examples/personal-grants.example.json).
+Replace grants atomically before expiry (Unix seconds). Remove withdrawn grants. Use fresh IDs and new keys after renewed consent.
+On fixed bindings, `group` and `required_groups` limit [MCP delegation](mcp.md#keys-and-scopes) only.
+
+Validate with `pressbed-server check-policy`. Existing accounts need zero `check-bindings` issues.
 
 ## Visibility and viewer modes
 
-The default `network` mode lets anyone who can reach a link draft read it.
-Use `PRESSBED_VIEWER_AUTH_MODE=session` to require sign-in even for links.
-Use `per-draft` for a mix of restricted and link drafts.
-Both modes default to workspace visibility. Set `PRESSBED_MAX_VISIBILITY` to limit what authors can grant.
-A 404 can mean the reader lacks access.
+In `network` mode anyone with a link draft URL can read it.
+Set `PRESSBED_VIEWER_AUTH_MODE` to `session` for sign-in or `per-draft` for mixed access.
+Both default to workspace visibility. Cap sharing with `PRESSBED_MAX_VISIBILITY`. Denials can return 404.
 
 ## OIDC recipes
 
-Register a confidential client with redirect URI `<base URL>/auth/oidc/callback`.
-For back-channel logout, register `<base URL>/auth/oidc/backchannel-logout`.
-Use the issuer's exact HTTPS URL. Reserve `PRESSBED_OIDC_ALLOW_PRIVATE_ISSUER` for tests.
+Register a confidential client at the exact HTTPS issuer.
+Use `<base URL>/auth/oidc/callback` and `<base URL>/auth/oidc/backchannel-logout`.
+Reserve `PRESSBED_OIDC_ALLOW_PRIVATE_ISSUER` for tests.
 
-Use the [small-team settings](#small-team-shortcut) with the following provider changes.
-
-| Provider | Issuer example | Provider setup |
-| --- | --- | --- |
-| Pocket ID | `https://id.example.com` | Allow the intended groups on the client. |
-| Authentik | `https://authentik.example.com/application/o/pressbed/` | Create an application with slug `pressbed`. Keep the default profile mapping for groups. |
-| Keycloak | `https://keycloak.example.com/realms/team` | Enable client authentication. Map group membership to `groups` without full paths. Set `PRESSBED_OIDC_SCOPES="openid profile email"` if the client lacks a groups scope. |
+- Pocket ID (`https://id.example.com`) — allow the intended groups.
+- Authentik (`https://authentik.example.com/application/o/pressbed/`) — use slug `pressbed` and default group mapping.
+- Keycloak (`https://keycloak.example.com/realms/team`) — enable client authentication. Map short group names to `groups`. Without a groups scope set `PRESSBED_OIDC_SCOPES="openid profile email"`.
 
 ## Move to a new issuer
 
-A new issuer gives each user a new subject ID. Verify the identity before linking it to an existing account.
-The old sign-in stays valid.
+Verify the new subject before linking. The old principal stays linked.
 
 ```sh
 docker compose exec pressbed pressbed-server link-principal --dry-run \
@@ -60,13 +65,11 @@ docker compose exec pressbed pressbed-server link-principal --dry-run \
   --from-iss https://old.example.com --email user@example.com
 ```
 
-Check the match, then repeat without `--dry-run`.
-Use `PRESSBED_OIDC_LINK_EMAILS` only for verified addresses you trust across issuers.
+Verify, then omit `--dry-run`. Use email linking only with trusted issuers outside personal policies.
 
 ## Connect a client
 
-Open `/connect` after signing in to get a one-time code.
-On a device without a browser, run the following command and approve the displayed code on a trusted device.
+Get a code at `/connect` or approve this login on a trusted device.
 
 ```sh
 pressbed auth login --device --base-url https://pressbed.example.com
@@ -74,6 +77,5 @@ pressbed auth login --device --base-url https://pressbed.example.com
 
 ## Sharing with people
 
-Check the audience with `pressbed share migration-plan` before changing it.
-For example, grant read access with `pressbed share migration-plan --grant-email reader@example.com --role viewer`.
-Admins and auditors can inspect `GET /api/audit`.
+Check `pressbed share migration-plan` before `pressbed share migration-plan --grant-email reader@example.com --role viewer`.
+Outside personal policies, admins and auditors can inspect `GET /api/audit`.

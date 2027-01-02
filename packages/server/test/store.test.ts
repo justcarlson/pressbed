@@ -10,6 +10,7 @@ import { resolveDbPath } from "@pressbed/core/brand";
 import { FileSystemBlobStore } from "../src/store/blob-store-fs.ts";
 import { sha256Bytes } from "../src/store/blob-store.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
+import { LEASE_SECONDS, toSeconds } from "../src/store/content.ts";
 import { HITS_FROM, HITS_SQL, nameLike } from "../src/store/dashboard.ts";
 import { neighbourSql } from "../src/store/drafts.ts";
 import { Store } from "../src/store/store.ts";
@@ -1049,5 +1050,177 @@ describe("readiness and text order", () => {
       assert.isBelow(compareText("\u{1f600}", "\u{1f601}"), 0);
       assert.strictEqual(compareText("\u{1f600}", "\u{1f600}"), 0);
     }),
+  );
+});
+
+describe("blob account leases", () => {
+  const limits = {
+    maxBlobBytes: 1024 * 1024,
+    storageQuotaBytes: 0,
+    blobGcGraceSeconds: LEASE_SECONDS,
+    trashRetentionDays: 30,
+  };
+  const owner = "aa".repeat(16);
+  const foreign = "bb".repeat(16);
+  const stream = (bytes: Uint8Array) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+  const readRow = <T>(dir: string, sql: string, params: ReadonlyArray<string>): T | undefined => {
+    const db = new DatabaseSync(join(dir, "data", "pressbed.db"), { readOnly: true });
+    const row = db.prepare(sql).get(...params) as T | undefined;
+    db.close();
+    return row;
+  };
+  const accountLease = (dir: string, accountId: string, hash: string): string | undefined =>
+    readRow<{ readonly value: string }>(dir, "SELECT value FROM meta_extra WHERE key = ?", [
+      `blob-lease:${accountId}:${hash}`,
+    ])?.value;
+  const blobLease = (dir: string, hash: string): number | undefined => {
+    const row = readRow<{ readonly leased_until: number | bigint }>(
+      dir,
+      "SELECT leased_until FROM content_blobs WHERE sha256 = ?",
+      [hash],
+    );
+    return row === undefined ? undefined : Number(row.leased_until);
+  };
+  const leaseCount = (dir: string): number =>
+    Number(
+      readRow<{ readonly n: number | bigint }>(
+        dir,
+        "SELECT COUNT(*) AS n FROM meta_extra WHERE key GLOB 'blob-lease:*'",
+        [],
+      )?.n ?? 0,
+    );
+
+  it.effect(
+    "renews an owner grant on present checks past the original expiry without granting others",
+    () =>
+      withStore((store, dir) =>
+        Effect.gen(function* () {
+          yield* store.ensureAccount(owner, "Owner");
+          yield* store.ensureAccount(foreign, "Foreign");
+          const t0 = toSeconds(FIXED_NOW);
+          const bytes = new TextEncoder().encode("owner blob bytes");
+          const hash = sha256Bytes(bytes);
+          yield* store.putBlob(limits, hash, stream(bytes), "text/plain", owner);
+          assert.strictEqual(accountLease(dir, owner, hash), String(t0 + LEASE_SECONDS));
+          assert.strictEqual(blobLease(dir, hash), t0 + LEASE_SECONDS);
+
+          const t1 = t0 + 1800;
+          yield* TestClock.setTime(t1 * 1000);
+          const wrongSize = yield* store.checkBlobs(
+            [{ sha256: hash, sizeBytes: bytes.length + 1 }],
+            owner,
+          );
+          assert.deepStrictEqual(wrongSize, { present: [], missing: [hash] });
+          const absent = "0".repeat(64);
+          const missing = yield* store.checkBlobs([{ sha256: absent, sizeBytes: 1 }], owner);
+          assert.deepStrictEqual(missing, { present: [], missing: [absent] });
+          const denied = yield* store.checkBlobs(
+            [{ sha256: hash, sizeBytes: bytes.length }],
+            foreign,
+          );
+          assert.deepStrictEqual(denied, { present: [], missing: [hash] });
+          assert.strictEqual(accountLease(dir, owner, hash), String(t0 + LEASE_SECONDS));
+          assert.strictEqual(accountLease(dir, owner, absent), undefined);
+          assert.strictEqual(accountLease(dir, foreign, hash), undefined);
+          assert.strictEqual(blobLease(dir, hash), t0 + LEASE_SECONDS);
+
+          const renewed = yield* store.checkBlobs(
+            [{ sha256: hash, sizeBytes: bytes.length }],
+            owner,
+          );
+          assert.deepStrictEqual(renewed, { present: [hash], missing: [] });
+          assert.strictEqual(accountLease(dir, owner, hash), String(t1 + LEASE_SECONDS));
+          assert.strictEqual(blobLease(dir, hash), t1 + LEASE_SECONDS);
+
+          yield* TestClock.setTime((t0 + 900) * 1000);
+          assert.deepStrictEqual(
+            yield* store.checkBlobs([{ sha256: hash, sizeBytes: bytes.length }], owner),
+            { present: [hash], missing: [] },
+          );
+          yield* store.putBlob(limits, hash, stream(bytes), "text/plain", owner);
+          assert.strictEqual(accountLease(dir, owner, hash), String(t1 + LEASE_SECONDS));
+
+          const pastOriginal = t0 + LEASE_SECONDS;
+          yield* TestClock.setTime(pastOriginal * 1000);
+          yield* store.sweepExpiredAndBlobs(limits, () => Effect.void);
+          assert.deepStrictEqual(
+            yield* store.checkBlobs([{ sha256: hash, sizeBytes: bytes.length }], foreign),
+            { present: [], missing: [hash] },
+          );
+          assert.strictEqual(accountLease(dir, foreign, hash), undefined);
+          const foreignCommit = yield* store.commitFile({
+            isolated: true,
+            accountId: foreign,
+            sha256: hash,
+            filename: "foreign.txt",
+            baseUrl: BASE,
+          });
+          assert.strictEqual(foreignCommit.draft, undefined);
+          assert.deepStrictEqual(foreignCommit.missing, [hash]);
+
+          const ownerCommit = yield* store.commitFile({
+            isolated: true,
+            accountId: owner,
+            sha256: hash,
+            filename: "owner.txt",
+            baseUrl: BASE,
+          });
+          assert.isDefined(ownerCommit.draft);
+          assert.deepStrictEqual(ownerCommit.missing, []);
+
+          const goneBytes = new TextEncoder().encode("removed on disk");
+          const goneHash = sha256Bytes(goneBytes);
+          yield* store.putBlob(limits, goneHash, stream(goneBytes), "text/plain", owner);
+          const goneExpiry = pastOriginal + LEASE_SECONDS;
+          assert.strictEqual(accountLease(dir, owner, goneHash), String(goneExpiry));
+          assert.strictEqual(blobLease(dir, goneHash), goneExpiry);
+          rmSync(join(dir, "data", "blobs", "sha256", goneHash.slice(0, 2), goneHash));
+          yield* TestClock.setTime((pastOriginal + 600) * 1000);
+          assert.deepStrictEqual(
+            yield* store.checkBlobs([{ sha256: goneHash, sizeBytes: goneBytes.length }], owner),
+            { present: [], missing: [goneHash] },
+          );
+          assert.strictEqual(accountLease(dir, owner, goneHash), String(goneExpiry));
+          assert.strictEqual(blobLease(dir, goneHash), goneExpiry);
+        }),
+      ),
+  );
+
+  it.effect("keeps non-personal blob checks working without per-account leases", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        yield* store.ensureAccount(owner, "Owner");
+        const t0 = toSeconds(FIXED_NOW);
+        const bytes = new TextEncoder().encode("shared blob bytes");
+        const hash = sha256Bytes(bytes);
+        yield* store.putBlob(limits, hash, stream(bytes), "text/plain");
+        assert.strictEqual(leaseCount(dir), 0);
+
+        const t1 = t0 + 1800;
+        yield* TestClock.setTime(t1 * 1000);
+        assert.deepStrictEqual(
+          yield* store.checkBlobs([{ sha256: hash, sizeBytes: bytes.length }]),
+          { present: [hash], missing: [] },
+        );
+        assert.strictEqual(blobLease(dir, hash), t1 + LEASE_SECONDS);
+        assert.strictEqual(leaseCount(dir), 0);
+
+        yield* TestClock.setTime((t0 + LEASE_SECONDS) * 1000);
+        const committed = yield* store.commitFile({
+          accountId: owner,
+          sha256: hash,
+          filename: "shared.txt",
+          baseUrl: BASE,
+        });
+        assert.isDefined(committed.draft);
+        assert.deepStrictEqual(committed.missing, []);
+      }),
+    ),
   );
 });

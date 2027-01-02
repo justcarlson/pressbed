@@ -1,16 +1,15 @@
-/**
- * Role-based access: `RBACPolicy`, `AuthConfig` and the role helpers of `tailplan_server.py`
- * (`effective_visibility`, `draft_workspace`, `shared_role`, `draft_role`, `publish_workspaces`,
- * `can_publish`, `audience_summary`).
- *
- * The policy file is checked by the `@pressbed/core` schema, so an unknown field or a bad rule
- * fails with the same text as Python. Everything here is pure except `RBACPolicy.load`.
- */
-import { Effect, Schema } from "effect";
+import { Clock, Effect, FileSystem, Option, Schema } from "effect";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { EMAIL_RE, RbacPolicyJson, VISIBILITIES, normalizeRule } from "@pressbed/core/schemas";
-import type { NormalizedRbacRule } from "@pressbed/core/schemas";
+import {
+  EMAIL_RE,
+  PersonalGrantsJson,
+  RbacPolicyJson,
+  VISIBILITIES,
+  normalizeRule,
+} from "@pressbed/core/schemas";
+import type { NormalizedRbacRule, RbacPolicy } from "@pressbed/core/schemas";
+import { oidcAccountId } from "@pressbed/core/oidc";
 import { PolicyLoadError } from "./errors.ts";
 import { DEFAULT_SESSION_TTL } from "./accounts.ts";
 import type { Doc } from "./util.ts";
@@ -87,24 +86,140 @@ export interface ResolveClaims {
 
 // Python rejects any field it does not know, so an excess property is an error here too.
 const decodePolicy = Schema.decodeUnknownEffect(RbacPolicyJson, { onExcessProperty: "error" });
+const decodeGrants = Schema.decodeUnknownEffect(PersonalGrantsJson, { onExcessProperty: "error" });
+
+export interface SubjectAccess extends ResolvedRoles {
+  readonly accountId: string;
+  readonly grantId?: string;
+  readonly delegatedGrant?: string | undefined;
+}
+
+interface SubjectClaims extends ResolveClaims {
+  readonly issuer: string;
+  readonly subject: string;
+}
 
 export class RBACPolicy {
   readonly configured: boolean;
   readonly legacyWorkspace: string;
   readonly defaultWorkspace: string;
   readonly rules: ReadonlyArray<NormalizedRbacRule>;
+  readonly personal: RbacPolicy["personal_workspaces"];
+  private readonly files: FileSystem.FileSystem | undefined;
 
   constructor(
     data: {
       readonly legacy_workspace?: string | undefined;
       readonly default_workspace?: string | undefined;
+      readonly personal_workspaces?: RbacPolicy["personal_workspaces"];
       readonly rules?: ReadonlyArray<Parameters<typeof normalizeRule>[0]> | undefined;
     } | null,
+    files?: FileSystem.FileSystem,
   ) {
+    this.files = files;
     this.configured = data !== null;
+    this.personal = data?.personal_workspaces;
     this.legacyWorkspace = data?.legacy_workspace ?? "owner";
     this.defaultWorkspace = data?.default_workspace ?? this.legacyWorkspace;
     this.rules = (data?.rules ?? []).map(normalizeRule);
+  }
+
+  privateWorkspace(name: string): boolean {
+    return (
+      this.personal !== undefined &&
+      (name.startsWith("personal-") || this.personal.bindings.some((row) => row.workspace === name))
+    );
+  }
+
+  readGrants() {
+    const file = this.personal?.grants_file;
+    if (file === undefined) return Effect.succeed([]);
+    const unreadable = () => new PolicyLoadError({ message: "Cannot read the grants file." });
+    if (!this.files) return Effect.fail(unreadable());
+    return this.files.readFileString(file).pipe(
+      Effect.mapError(unreadable),
+      Effect.flatMap((text) =>
+        decodeGrants(text).pipe(
+          Effect.mapError(() => new PolicyLoadError({ message: "Invalid grants file." })),
+        ),
+      ),
+      Effect.map(({ grants }) => grants),
+    );
+  }
+
+  subjectAccess(
+    claims: SubjectClaims,
+    enrolled: boolean,
+  ): Effect.Effect<SubjectAccess | undefined> {
+    const { issuer, subject, groups } = claims;
+    const personal = this.personal;
+    const matches = (row: { issuer: string; subject: string }) =>
+      row.issuer === issuer && row.subject === subject;
+    const binding = personal?.bindings.find(matches);
+    const accountId = binding?.account_id ?? oidcAccountId(issuer, subject);
+    const shared = this.resolve(claims);
+    if (
+      !personal ||
+      personal.bindings.some((row) => row.account_id === accountId && !matches(row))
+    ) {
+      return Effect.succeed(undefined);
+    }
+    const group = binding === undefined ? personal.group : binding.group;
+    const grantId =
+      group !== undefined &&
+      claims.emailVerified &&
+      groups.includes(group) &&
+      (binding?.required_groups ?? []).every((name) => groups.includes(name))
+        ? Effect.gen({ self: this }, function* () {
+            const grants = yield* this.readGrants().pipe(Effect.orElseSucceed(() => []));
+            const grant = grants.find(matches);
+            const now = (yield* Clock.currentTimeMillis) / 1000;
+            return grant !== undefined && grant.group === group && grant.expires_at > now
+              ? grant.grant_id
+              : undefined;
+          })
+        : Effect.succeed(undefined);
+    if (binding !== undefined) {
+      return Effect.map(grantId, (delegatedGrant) =>
+        claims.emailVerified
+          ? {
+              accountId,
+              delegatedGrant,
+              instanceRole: accountId === "local" ? "admin" : (shared?.instanceRole ?? null),
+              workspaces: { ...shared?.workspaces, [binding.workspace]: "editor" },
+              defaultWorkspace: binding.workspace,
+            }
+          : undefined,
+      );
+    }
+    if (group === undefined || !groups.includes(group)) {
+      return Effect.succeed(!enrolled && shared !== null ? { ...shared, accountId } : undefined);
+    }
+    if (!claims.emailVerified) return Effect.succeed(undefined);
+    const workspace = "personal-" + accountId;
+    const collaboration = this.collaboration(groups);
+    return Effect.map(grantId, (id) =>
+      id === undefined
+        ? undefined
+        : {
+            accountId,
+            grantId: id,
+            delegatedGrant: shared?.instanceRole ? undefined : id,
+            instanceRole: null,
+            workspaces: { ...collaboration, [workspace]: "editor" },
+            defaultWorkspace: workspace,
+          },
+    );
+  }
+
+  private collaboration(groups: ReadonlyArray<string>) {
+    const operators = new Set(
+      this.rules.flatMap((rule) => (rule.instanceRole === null ? [] : [rule.group])),
+    );
+    return this.resolve(
+      { email: null, emailVerified: false, groups },
+      this.rules.filter((rule) => rule.group !== null && !operators.has(rule.group)),
+    )?.workspaces;
   }
 
   /** The policy of a data folder that has no `rbac-policy.json`. */
@@ -160,17 +275,22 @@ export class RBACPolicy {
           Effect.mapError(() => new PolicyLoadError({ message: "invalid RBAC policy file." })),
         ),
       ),
-      Effect.map((data) => new RBACPolicy(data)),
+      Effect.flatMap((data) =>
+        Effect.map(
+          Effect.serviceOption(FileSystem.FileSystem),
+          (files) => new RBACPolicy(data, Option.getOrUndefined(files)),
+        ),
+      ),
     );
   }
 
   /** Roles for the claims, or `null` when no rule matches. */
-  resolve(claims: ResolveClaims): ResolvedRoles | null {
+  resolve(claims: ResolveClaims, rules = this.rules): ResolvedRoles | null {
     const email = claims.emailVerified ? (claims.email ?? "").trim().toLowerCase() : "";
     const emailKey = EMAIL_RE.test(email) ? email : null;
     const loginKey = claims.tailscaleLogin ? claims.tailscaleLogin.trim().toLowerCase() : null;
     const groupKeys = new Set(claims.groups.map(normalizePrincipalValue));
-    const matched = this.rules.filter(
+    const matched = rules.filter(
       (rule) =>
         (rule.group === null || groupKeys.has(rule.group)) &&
         (rule.email === null || rule.email === emailKey) &&
@@ -241,7 +361,7 @@ export class AuthConfig {
   }
 
   get defaultVisibility(): string {
-    return this.viewerMode === "network" ? "link" : "workspace";
+    return this.viewerMode === "network" && !this.policy.personal ? "link" : "workspace";
   }
 
   allowedVisibilities(): ReadonlyArray<string> {
@@ -272,15 +392,45 @@ export interface Grant {
   readonly displayName?: string | null;
 }
 
-/** The draft visibility, capped by the server maximum. */
-export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string => {
-  const raw = asString(draft["visibility"]) || auth.defaultVisibility;
+export const cappedVisibility = (stored: unknown, auth: AuthConfig): string => {
+  const raw = asString(stored) || auth.defaultVisibility;
   const value = Object.hasOwn(VISIBILITY_RANK, raw) ? raw : "private";
   return visibilityRank(value) <= visibilityRank(auth.maxVisibility) ? value : auth.maxVisibility;
 };
 
+export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string =>
+  auth.policy.privateWorkspace(draftWorkspace(draft, auth))
+    ? "private"
+    : cappedVisibility(draft["visibility"], auth);
+
 export const draftWorkspace = (draft: Doc, auth: AuthConfig): string =>
-  asString(draft["workspace"]) || auth.policy.legacyWorkspace;
+  asString(draft["workspace"]) ||
+  auth.policy.personal?.bindings.find((row) => row.account_id === ownerOf(draft))?.workspace ||
+  auth.policy.legacyWorkspace;
+
+export const draftWorkspaceSql = (policy: RBACPolicy) => {
+  const bindings = policy.personal?.bindings ?? [];
+  const fallback =
+    bindings.length === 0
+      ? "?"
+      : `CASE coalesce(d.account_id, 'local') ${bindings.map(() => "WHEN ? THEN ?").join(" ")} ELSE ? END`;
+  return {
+    where: `coalesce(nullif(d.workspace, ''), ${fallback})`,
+    params: [...bindings.flatMap((row) => [row.account_id, row.workspace]), policy.legacyWorkspace],
+  };
+};
+
+export const privateDraftSql = (policy: RBACPolicy) => {
+  if (policy.personal === undefined) return { where: "0", params: [] };
+  const workspace = draftWorkspaceSql(policy);
+  const bound = policy.personal.bindings.map((row) => row.workspace);
+  return {
+    where:
+      `(substr(${workspace.where}, 1, 9) = 'personal-'` +
+      ` OR ${workspace.where} IN (${bound.map(() => "?").join(", ")}))`,
+    params: [...workspace.params, ...workspace.params, ...bound],
+  };
+};
 
 const bestRole = (...roles: ReadonlyArray<string | null | undefined>): string | null =>
   roles.reduce<string | null>(
@@ -295,6 +445,7 @@ export const sharedRole = (
   grants: ReadonlyArray<Grant>,
   auth: AuthConfig,
 ): string | null => {
+  if (auth.policy.privateWorkspace(draftWorkspace(draft, auth))) return null;
   const rawEmail = identity.emailVerified === true ? (identity.email ?? "") : "";
   const email = EMAIL_RE.test(rawEmail.trim().toLowerCase()) ? rawEmail.toLowerCase() : null;
   const login = (identity.tailscaleLogin ?? "").trim().toLowerCase() || null;
@@ -357,12 +508,16 @@ export const draftRole = (
     return visibility === "link" && auth.viewerMode !== "session" ? "viewer" : null;
   }
   if (identity.passive === true) {
+    if (auth.policy.privateWorkspace(draftWorkspace(draft, auth))) return null;
     return passiveRole(identity, draft, grants, auth, visibility);
   }
   if (identity.accountId !== "anonymous" && ownerOf(draft) === identity.accountId) {
     return "owner";
   }
-  if (identity.instanceRole === "admin") {
+  if (
+    identity.instanceRole === "admin" &&
+    !auth.policy.privateWorkspace(draftWorkspace(draft, auth))
+  ) {
     return "admin";
   }
   const open = openRole(visibility, identity.policyMatched === false);
@@ -370,15 +525,28 @@ export const draftRole = (
 };
 
 /** True when the identity may place drafts in the workspace by name. */
-export const workspaceAllowed = (identity: Identity, workspace: string): boolean =>
-  identity.instanceRole === "admin" || canEdit(ownLevel(identity.workspaces ?? {}, workspace));
+export const workspaceAllowed = (
+  identity: Identity,
+  workspace: string,
+  policy: RBACPolicy = RBACPolicy.open,
+): boolean =>
+  policy.privateWorkspace(workspace)
+    ? policy.personal?.bindings.some(
+        (row) => row.workspace === workspace && row.account_id === identity.accountId,
+      ) === true ||
+      (workspace === "personal-" + identity.accountId &&
+        canEdit(ownLevel(identity.workspaces ?? {}, workspace)))
+    : canEdit(ownLevel(identity.workspaces ?? {}, workspace)) ||
+      (identity.instanceRole === "admin" &&
+        (!policy.personal || adminWorkspaces(policy, []).has(workspace)));
 
 /** Every workspace an instance admin may see: `mine`, the policy defaults and each rule's. */
 export const adminWorkspaces = (policy: RBACPolicy, mine: Iterable<string>): Set<string> =>
   new Set([
     ...mine,
-    policy.defaultWorkspace,
-    policy.legacyWorkspace,
+    ...[policy.defaultWorkspace, policy.legacyWorkspace].filter(
+      (name) => !policy.privateWorkspace(name),
+    ),
     ...policy.rules.flatMap((rule) => Object.keys(rule.workspaces)),
   ]);
 
@@ -402,17 +570,22 @@ export const publishWorkspaces = (
   if (names.size === 0) {
     return [];
   }
-  const sorted = [...names].sort();
-  const first = names.has(preferred) ? preferred : (sorted[0] ?? preferred);
+  const sorted = [...names]
+    .filter((name) => !policy.personal || workspaceAllowed(identity, name, policy))
+    .sort();
+  if (sorted.length === 0) return [];
+  const first = sorted.includes(preferred) ? preferred : (sorted[0] ?? preferred);
   return [first, ...sorted.filter((name) => name !== first)];
 };
 
 /** True when the identity may publish drafts here. */
 export const canPublish = (identity: Identity | null, auth: AuthConfig): boolean =>
-  identity !== null &&
-  (!auth.policy.configured ||
-    identity.instanceRole === "admin" ||
-    Object.values(identity.workspaces ?? {}).some(canEdit));
+  auth.policy.personal
+    ? publishWorkspaces(identity, auth).length > 0
+    : identity !== null &&
+      (!auth.policy.configured ||
+        identity.instanceRole === "admin" ||
+        Object.values(identity.workspaces ?? {}).some(canEdit));
 
 const joinNames = (names: ReadonlyArray<string>): string =>
   names.length === 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;

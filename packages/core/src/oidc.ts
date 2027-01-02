@@ -24,6 +24,7 @@ import {
 import { SecureRandom, Signature } from "effect/crypto";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { JoseError, Jwks, Jwt } from "effect/jose";
+import * as OAuth from "oauth4webapi";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { lookup as dnsLookup } from "node:dns";
 import { isIP } from "node:net";
@@ -204,6 +205,7 @@ export interface TransportRequest {
 
 export interface TransportResponse {
   readonly status: number;
+  readonly contentType?: string | undefined;
   readonly body: Uint8Array;
 }
 
@@ -324,7 +326,11 @@ const makeTransport = (options: TransportOptions) =>
           return Effect.void;
         }),
       ).pipe(Effect.mapError(transportFailure));
-      return { status: response.status, body: Buffer.concat(chunks) };
+      return {
+        status: response.status,
+        contentType: response.headers["content-type"],
+        body: Buffer.concat(chunks),
+      };
     });
 
     // The scope aborts a response body that the code leaves unread, such as a redirect.
@@ -412,6 +418,7 @@ export interface OidcConfig {
 }
 
 export interface OidcMetadata {
+  readonly introspectionEndpoint?: string | undefined;
   readonly authorizationEndpoint: string;
   readonly tokenEndpoint: string;
   readonly jwksUri: string;
@@ -426,6 +433,17 @@ export interface AuthorizationRequest {
 }
 
 export interface OidcClientApi {
+  readonly introspect: (
+    token: string,
+    resource: string,
+  ) => Effect.Effect<
+    {
+      readonly subject: string;
+      readonly issuedAt: number;
+      readonly scope: "ro" | "rw";
+    },
+    OidcError
+  >;
   readonly issuer: string;
   readonly origin: string;
   readonly clientId: string;
@@ -526,6 +544,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
       "token_endpoint",
       "jwks_uri",
       "userinfo_endpoint",
+      "introspection_endpoint",
     ]) {
       const value = document[field];
       if (
@@ -546,6 +565,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
       tokenEndpoint: text("token_endpoint"),
       jwksUri: text("jwks_uri"),
       userinfoEndpoint: Predicate.isString(userinfo) ? userinfo : undefined,
+      introspectionEndpoint: text("introspection_endpoint") || undefined,
     };
   });
 
@@ -690,6 +710,80 @@ export const makeOidcClient = Effect.fnUntraced(function* (
 
   const metadata = Cache.get(metadataCache, "metadata");
 
+  const introspect = Effect.fnUntraced(function* (token: string, resource: string) {
+    const { introspectionEndpoint } = yield* metadata;
+    const denied = () => fail("token", "The access token is invalid or inactive.");
+    if (!introspectionEndpoint || token.length > MAX_TOKEN_LENGTH) return yield* denied();
+    const server = { issuer, introspection_endpoint: introspectionEndpoint };
+    const client = { client_id: clientId };
+    const result = yield* Effect.tryPromise({
+      try: async (signal) => {
+        const response = await OAuth.introspectionRequest(
+          server,
+          client,
+          OAuth.ClientSecretBasic(config.clientSecret),
+          token,
+          {
+            signal,
+            [OAuth.allowInsecureRequests]: allowPrivate,
+            additionalParameters: { token_type_hint: "access_token" },
+            [OAuth.customFetch]: async (url, request) => {
+              const reply = await Effect.runPromise(
+                transport.fetch(url, {
+                  headers: request.headers,
+                  method: request.method,
+                  body: request.body.toString(),
+                }),
+                { signal },
+              );
+              if (reply.contentType?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+                return Response.error();
+              }
+              return new Response(new Uint8Array(reply.body), {
+                status: reply.status,
+                headers: { "content-type": reply.contentType },
+              });
+            },
+          },
+        );
+        return OAuth.processIntrospectionResponse(server, client, response);
+      },
+      catch: denied,
+    });
+    const now = Math.floor((yield* Clock.currentTimeMillis) / 1000);
+    const { aud, iss, sub, iat, exp, nbf, scope } = result;
+    const scopes = typeof scope === "string" ? scope.split(" ") : [];
+    if (
+      !result.active ||
+      (iss !== undefined && iss !== issuer) ||
+      result.client_id !== clientId ||
+      (aud !== resource && !(Array.isArray(aud) && aud.length === 1 && aud[0] === resource)) ||
+      typeof sub !== "string" ||
+      !sub ||
+      sub.length > MAX_SUBJECT_LENGTH ||
+      typeof iat !== "number" ||
+      !Number.isSafeInteger(iat) ||
+      iat > now ||
+      typeof exp !== "number" ||
+      !Number.isSafeInteger(exp) ||
+      exp <= now ||
+      (nbf !== undefined && (!Number.isSafeInteger(nbf) || nbf > now)) ||
+      typeof result.token_type !== "string" ||
+      result.token_type.toLowerCase() !== "bearer" ||
+      (result["token_use"] !== undefined && result["token_use"] !== "access_token") ||
+      result.cnf !== undefined ||
+      !scopes.includes("pressbed:read") ||
+      scopes.some((name) => name !== "pressbed:read" && name !== "pressbed:write")
+    ) {
+      return yield* denied();
+    }
+    return {
+      subject: sub,
+      issuedAt: iat,
+      scope: scopes.includes("pressbed:write") ? ("rw" as const) : ("ro" as const),
+    };
+  });
+
   const authorizationUrl = Effect.fnUntraced(function* (
     request: AuthorizationRequest,
   ): Effect.fn.Return<string, OidcError> {
@@ -755,6 +849,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
     scopes,
     groupsClaim,
     fetchJson,
+    introspect,
     metadata,
     verifyIdToken,
     verifyLogoutToken,

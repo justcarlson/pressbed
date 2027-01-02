@@ -211,7 +211,19 @@ const verifyOwnerFlows = async (
       ?.shadowRoot?.querySelector<HTMLAnchorElement>('#tp-toc-pop a[data-toc-id="telemetry"]');
     link?.click();
   });
-  await page.waitForTimeout(350);
+  await page.waitForFunction(() => {
+    const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+    const pop = sr?.getElementById("tp-toc-pop");
+    const target = document.getElementById("telemetry");
+    const active = sr?.querySelector('.toc-link[aria-current="location"]');
+    const top = target?.getBoundingClientRect().top ?? -1;
+    return (
+      !(pop?.matches(":popover-open") ?? false) &&
+      top >= 48 &&
+      top <= 160 &&
+      active?.getAttribute("data-toc-id") === "telemetry"
+    );
+  });
   const afterJump = await page.evaluate(() => {
     const sr = document.querySelector("tailplan-bar")?.shadowRoot;
     const pop = sr?.getElementById("tp-toc-pop");
@@ -228,7 +240,11 @@ const verifyOwnerFlows = async (
   assert.strictEqual(afterJump.activeId, "telemetry");
 
   await page.setViewportSize({ width: 1720, height: 960 });
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => {
+    const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+    const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
+    return rail !== null && rail !== undefined && !rail.hidden;
+  });
   const at1720 = await page.evaluate(() => {
     const host = document.querySelector("tailplan-bar");
     const sr = host?.shadowRoot;
@@ -249,9 +265,15 @@ const verifyOwnerFlows = async (
   assert.isAbove(at1720.railLeft, at1720.mainRight + 10);
   assert.isAtMost(at1720.railRight, 1720);
 
-  for (const scrollTop of [0, 700, 1800]) {
-    await page.evaluate((y) => window.scrollTo(0, y), scrollTop);
-    await page.waitForTimeout(150);
+  for (const expectedId of ["overview", "telemetry", "actions"] as const) {
+    await page.evaluate((id) => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "instant", block: "start" });
+    }, expectedId);
+    await page.waitForFunction((wanted) => {
+      const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+      const active = sr?.querySelector('[data-toc-rail] .toc-link[aria-current="location"]');
+      return active?.getAttribute("data-toc-id") === wanted;
+    }, expectedId);
     const activeCounts = await page.evaluate(() => {
       const sr = document.querySelector("tailplan-bar")?.shadowRoot;
       const railLinks = Array.from(
@@ -268,12 +290,12 @@ const verifyOwnerFlows = async (
     assert.strictEqual(
       activeCounts.ariaActive,
       1,
-      `expected 1 aria-current at scroll=${scrollTop}`,
+      `expected 1 aria-current at section=${expectedId}`,
     );
     assert.strictEqual(
       activeCounts.visuallyBold,
       1,
-      `expected 1 bold active link at scroll=${scrollTop}`,
+      `expected 1 bold active link at section=${expectedId}`,
     );
   }
 
@@ -347,7 +369,9 @@ const verifyOwnerFlows = async (
   assert.isFalse(collapsed.dockBtnHidden);
 
   await page.goto(`${base}/d/${ids.specId}`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(200);
+  await page.waitForFunction(
+    () => document.querySelector("tailplan-bar")?.getAttribute("data-toc-js") === "true",
+  );
   const specState = await page.evaluate(() => {
     const sr = document.querySelector("tailplan-bar")?.shadowRoot;
     const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
@@ -365,7 +389,9 @@ const verifyOwnerFlows = async (
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(`${base}/d/${ids.mdId}`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(150);
+  await page.waitForFunction(
+    () => document.querySelector("tailplan-bar")?.getAttribute("data-toc-js") === "true",
+  );
   const mobileState = await page.evaluate(() => {
     const sr = document.querySelector("tailplan-bar")?.shadowRoot;
     const bar = sr?.querySelector<HTMLElement>("nav.bar");
@@ -426,7 +452,6 @@ const verifyAnonymousAndSharedBar = async (
   });
   assert.isTrue(authorScriptBlocked, "un-nonced author inline script must be blocked by CSP");
 
-  // Private-share viewer (`manage: false`) top bar: Contents & Copy link popovers mutually dismiss
   const sharedViewHtml =
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -494,7 +519,9 @@ const verifyLateWideVizAndEmptyId = async (
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 1360, height: 800 });
   await page.goto(`${base}/d/${longVizId}`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(200);
+  await page.waitForFunction(
+    () => document.querySelector("pressbed-toc")?.getAttribute("data-toc-js") === "true",
+  );
   const at1360 = await page.evaluate(() => {
     const sr = document.querySelector("pressbed-toc")?.shadowRoot;
     const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
@@ -512,14 +539,23 @@ const verifyLateWideVizAndEmptyId = async (
     sr?.querySelector<HTMLButtonElement>("[data-toc-trigger]")?.click();
     sr?.querySelector<HTMLAnchorElement>('#tp-toc-pop a[data-toc-id="empty-id-heading"]')?.click();
   });
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const sr = document.querySelector("pressbed-toc")?.shadowRoot;
+    const popOpen = sr?.getElementById("tp-toc-pop")?.matches(":popover-open") ?? false;
+    const top = document.getElementById("empty-id-heading")?.getBoundingClientRect().top ?? -1;
+    return !popOpen && top >= 40 && top <= 160;
+  });
   const jumpedTop = await page.evaluate(
     () => document.getElementById("empty-id-heading")?.getBoundingClientRect().top ?? -1,
   );
   assert.isAtLeast(jumpedTop, 40);
 
   await page.setViewportSize({ width: 1720, height: 960 });
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => {
+    const sr = document.querySelector("pressbed-toc")?.shadowRoot;
+    const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
+    return rail !== null && rail !== undefined && !rail.hidden;
+  });
   const at1720 = await page.evaluate(() => {
     const sr = document.querySelector("pressbed-toc")?.shadowRoot;
     const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");

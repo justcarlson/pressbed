@@ -638,7 +638,7 @@ class TocScanner extends HtmlParser {
       this.activeHeading = {
         level: tag === "h2" ? 2 : 3,
         explicitId: id !== "" ? id : undefined,
-        sectionFrame: id !== "" ? undefined : this.enclosingSection(),
+        sectionFrame: this.enclosingSection(),
         insertAt,
         emptyIdSpans,
         parts: [],
@@ -752,6 +752,9 @@ export const analyzeDocumentToc = (doc: string): TocAnalysis => {
     if (text === "") continue;
     let id: string;
     if (item.explicitId !== undefined) {
+      if (item.sectionFrame !== undefined) {
+        item.sectionFrame.sectionClaimed = true;
+      }
       id = item.explicitId;
     } else if (
       item.sectionFrame !== undefined &&

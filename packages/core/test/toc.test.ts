@@ -170,6 +170,33 @@ describe("TOC outline extraction and deterministic ID splicing", () => {
       ":host(:not([data-toc-js])) .toc-link:target-current,.toc-link[aria-current=location]",
     );
   });
+
+  it("reserves enclosing section anchor when first heading already has an explicit id", () => {
+    const doc = [
+      "<!doctype html><html><head><title>Section Anchor</title></head><body>",
+      '<section id="overview"><h2 id="title">Overview</h2><h3>Details</h3></section>',
+      "</body></html>",
+    ].join("\n");
+
+    const analysis = analyzeDocumentToc(doc);
+    assert.deepStrictEqual(analysis.headings, [
+      { level: 2, id: "title", text: "Overview" },
+      { level: 3, id: "details", text: "Details" },
+    ]);
+
+    const injected = injectDocumentChromeAndToc(doc, {
+      bar: undefined,
+      toc: true,
+      includeScript: false,
+    });
+    assert.include(
+      injected.html,
+      '<section id="overview"><h2 id="title">Overview</h2><h3 id="details">Details</h3></section>',
+    );
+    assert.include(injected.html, 'href="#title"');
+    assert.include(injected.html, 'href="#details"');
+    assert.notInclude(injected.html, 'href="#overview"');
+  });
 });
 
 describe("draftContentSecurityPolicy nonce rules", () => {

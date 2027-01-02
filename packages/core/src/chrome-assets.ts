@@ -1,9 +1,3 @@
-// Pressbed reader top bar and adaptive TOC assets.
-
-/**
- * The brand mark rendered inside the `<tailplan-bar>` shadow root. The letter is cut out
- * with `--cut`, a solid tone close to the page, so it stays crisp on the translucent glass pill.
- */
 export const CHROME_MARK_SVG =
   '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 2h12a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="currentColor"/><path d="M9.5 17.5v-11h3.75a3.25 3.25 0 0 1 0 6.5H9.5" fill="none" stroke="var(--cut, var(--bg))" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -151,7 +145,6 @@ export const TOC_STANDALONE_CSS = [
   "@media (max-width:640px){.toc-pill{top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));height:44px;padding:0 14px;max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}[popover]{top:auto;bottom:calc(66px + env(safe-area-inset-bottom,0px));right:max(8px,env(safe-area-inset-right,0px));left:auto;max-height:min(65dvh,calc(100dvh - 80px))}}",
 ].join("");
 
-/** The light-DOM style that keeps room for the floating bar, anchors, and sticky rails below it. */
 export const CHROME_ROOT_CSS =
   "@media screen{:where(html){padding-top:60px!important;scroll-padding-top:60px!important;scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important;--rail-offset:4.75rem}}@media screen and (display-mode:standalone){:where(html){padding-top:calc(60px + env(safe-area-inset-top,0px))!important;scroll-padding-top:calc(60px + env(safe-area-inset-top,0px))!important;--rail-offset:calc(4.75rem + env(safe-area-inset-top,0px))}}";
 

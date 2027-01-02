@@ -155,7 +155,6 @@ const chromeMode = (
     return (ROLE_RANK[role] ?? 0) >= (ROLE_RANK["editor"] ?? 0) ? "manage" : "view";
   });
 
-/** The top bar input for this request, or `undefined` when no bar should be rendered. */
 export const draftChromeInput = (
   ctx: Ctx,
   draft: Doc,

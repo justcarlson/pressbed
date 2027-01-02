@@ -281,12 +281,9 @@ export interface DocumentOptions {
   readonly contentSha256?: string | undefined;
 }
 
-/** `send_document`: a stored draft page with share-card tags, view tokens and the optional top bar / TOC. */
 export const document = (body: string, options: DocumentOptions): Reply => {
-  // Use the stored hash of the bytes before metadata, view-token, or top-bar/TOC injection.
   const contentSha256 = options.contentSha256 ?? sha256Text(body);
   let served = options.shareCard ? ShareCard.injectShareCard(body, options.shareCard) : body;
-  // Add view tokens before the top bar / TOC, so no chrome link gets a `tv` token.
   served = options.viewToken ? HtmlRewriters.addViewTokens(served, options.viewToken) : served;
   const allowInlineScripts = options.allowInlineScripts === true;
   let chromeHeader: string | undefined;

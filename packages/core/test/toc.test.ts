@@ -144,6 +144,32 @@ describe("TOC outline extraction and deterministic ID splicing", () => {
     assert.isTrue(standaloneVerdict.ok, standaloneVerdict.errors.join("; "));
     assert.isFalse(standaloneVerdict.hasScripts);
   });
+
+  it("replaces empty heading id attributes in place without creating duplicates", () => {
+    const doc = [
+      "<!doctype html><html><head><title>Empty IDs</title></head><body>",
+      '<h2 id="">Empty ID Heading</h2>',
+      '<h3 id="   " class="sub" id="">Whitespace ID</h3>',
+      "</body></html>",
+    ].join("\n");
+
+    const injected = injectDocumentChromeAndToc(doc, {
+      bar: undefined,
+      toc: true,
+      includeScript: false,
+    });
+    assert.isTrue(injected.tocApplied);
+    assert.include(injected.html, '<h2 id="empty-id-heading">Empty ID Heading</h2>');
+    assert.notInclude(injected.html, 'id=""');
+    assert.include(injected.html, '<h3 id="whitespace-id" class="sub" >Whitespace ID</h3>');
+    assert.include(injected.html, 'href="#empty-id-heading"');
+    assert.include(injected.html, 'href="#whitespace-id"');
+    assert.include(injected.html, ":host([data-toc-js]) .toc-list{scroll-target-group:none}");
+    assert.include(
+      injected.html,
+      ":host(:not([data-toc-js])) .toc-link:target-current,.toc-link[aria-current=location]",
+    );
+  });
 });
 
 describe("draftContentSecurityPolicy nonce rules", () => {

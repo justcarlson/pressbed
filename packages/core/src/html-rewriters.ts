@@ -475,6 +475,7 @@ interface PendingTocHeading {
   readonly explicitId: string | undefined;
   readonly sectionFrame: TocStackFrame | undefined;
   readonly insertAt: number;
+  readonly emptyIdSpans: ReadonlyArray<readonly [start: number, end: number]>;
   readonly parts: Array<string>;
   readonly hiddenTags: Array<string>;
 }
@@ -626,13 +627,20 @@ class TocScanner extends HtmlParser {
 
     if ((tag === "h2" || tag === "h3") && !isVoid && !isHidden && !this.inSkippedSubtree()) {
       const raw = this.getStartTagText() ?? "";
-      const [, closeAt] = startTagAttributes(raw);
+      const [spans, closeAt] = startTagAttributes(raw);
       const insertAt = start + closeAt;
+      const emptyIdSpans =
+        id === "" && values.has("id")
+          ? spans
+              .filter(([name]) => name === "id")
+              .map(([, attrStart, attrEnd]) => [start + attrStart, start + attrEnd] as const)
+          : [];
       this.activeHeading = {
         level: tag === "h2" ? 2 : 3,
         explicitId: id !== "" ? id : undefined,
         sectionFrame: id !== "" ? undefined : this.enclosingSection(),
         insertAt,
+        emptyIdSpans,
         parts: [],
         hiddenTags: [],
       };
@@ -754,7 +762,15 @@ export const analyzeDocumentToc = (doc: string): TocAnalysis => {
       id = item.sectionFrame.sectionId;
     } else {
       id = allocateHeadingId(text, usedIds);
-      idEdits.push([item.insertAt, item.insertAt, ` id="${htmlEscape(id)}"`]);
+      const [firstEmptyId, ...extraEmptyIds] = item.emptyIdSpans;
+      if (firstEmptyId !== undefined) {
+        idEdits.push([firstEmptyId[0], firstEmptyId[1], `id="${htmlEscape(id)}"`]);
+        for (const [spanStart, spanEnd] of extraEmptyIds) {
+          idEdits.push([spanStart, spanEnd, ""]);
+        }
+      } else {
+        idEdits.push([item.insertAt, item.insertAt, ` id="${htmlEscape(id)}"`]);
+      }
     }
     headings.push({ level: item.level, id, text });
   }

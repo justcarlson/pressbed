@@ -230,21 +230,105 @@ const verifyOwnerFlows = async (
   await page.setViewportSize({ width: 1720, height: 960 });
   await page.waitForTimeout(200);
   const at1720 = await page.evaluate(() => {
-    const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+    const host = document.querySelector("tailplan-bar");
+    const sr = host?.shadowRoot;
     const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
     const main = document.querySelector("main");
     const railRect = rail?.getBoundingClientRect();
     const mainRect = main?.getBoundingClientRect();
     return {
+      dataTocJs: host?.getAttribute("data-toc-js") ?? null,
       railHidden: rail?.hidden ?? true,
       railLeft: railRect?.left ?? 0,
       mainRight: mainRect?.right ?? 0,
       railRight: railRect?.right ?? 0,
     };
   });
+  assert.strictEqual(at1720.dataTocJs, "true");
   assert.isFalse(at1720.railHidden, "1720px wide report must auto-dock rail");
   assert.isAbove(at1720.railLeft, at1720.mainRight + 10);
   assert.isAtMost(at1720.railRight, 1720);
+
+  for (const scrollTop of [0, 700, 1800]) {
+    await page.evaluate((y) => window.scrollTo(0, y), scrollTop);
+    await page.waitForTimeout(150);
+    const activeCounts = await page.evaluate(() => {
+      const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+      const railLinks = Array.from(
+        sr?.querySelectorAll<HTMLAnchorElement>("[data-toc-rail] .toc-link") ?? [],
+      );
+      const ariaActive = railLinks.filter(
+        (el) => el.getAttribute("aria-current") === "location",
+      ).length;
+      const visuallyBold = railLinks.filter(
+        (el) => Number(getComputedStyle(el).fontWeight) >= 600,
+      ).length;
+      return { ariaActive, visuallyBold };
+    });
+    assert.strictEqual(
+      activeCounts.ariaActive,
+      1,
+      `expected 1 aria-current at scroll=${scrollTop}`,
+    );
+    assert.strictEqual(
+      activeCounts.visuallyBold,
+      1,
+      `expected 1 bold active link at scroll=${scrollTop}`,
+    );
+  }
+
+  await page.evaluate(() => {
+    document
+      .querySelector("tailplan-bar")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>("[data-toc-trigger]")
+      ?.click();
+  });
+  const afterDockedTriggerClick = await page.evaluate(() => {
+    const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+    return {
+      railHidden: sr?.querySelector<HTMLElement>("[data-toc-rail]")?.hidden ?? false,
+      popOpen: sr?.getElementById("tp-toc-pop")?.matches(":popover-open") ?? false,
+      dockBtnHidden: sr?.querySelector<HTMLElement>("[data-toc-dock]")?.hidden ?? true,
+    };
+  });
+  assert.isTrue(
+    afterDockedTriggerClick.railHidden,
+    "clicking Contents while docked must collapse rail",
+  );
+  assert.isFalse(afterDockedTriggerClick.popOpen, "must not show two simultaneous TOC panels");
+  assert.isFalse(afterDockedTriggerClick.dockBtnHidden);
+
+  await page.evaluate(() => {
+    document
+      .querySelector("tailplan-bar")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>("[data-toc-trigger]")
+      ?.click();
+  });
+  const afterCollapsedTriggerClick = await page.evaluate(() => {
+    const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+    return {
+      railHidden: sr?.querySelector<HTMLElement>("[data-toc-rail]")?.hidden ?? false,
+      popOpen: sr?.getElementById("tp-toc-pop")?.matches(":popover-open") ?? false,
+    };
+  });
+  assert.isTrue(afterCollapsedTriggerClick.railHidden);
+  assert.isTrue(afterCollapsedTriggerClick.popOpen);
+
+  await page.evaluate(() => {
+    document
+      .querySelector("tailplan-bar")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>("[data-toc-dock]")
+      ?.click();
+  });
+  const afterRedock = await page.evaluate(() => {
+    const sr = document.querySelector("tailplan-bar")?.shadowRoot;
+    return {
+      railHidden: sr?.querySelector<HTMLElement>("[data-toc-rail]")?.hidden ?? true,
+      popOpen: sr?.getElementById("tp-toc-pop")?.matches(":popover-open") ?? true,
+    };
+  });
+  assert.isFalse(afterRedock.railHidden);
+  assert.isFalse(afterRedock.popOpen);
 
   await page.evaluate(() => {
     const btn = document
@@ -402,6 +486,54 @@ const verifyAnonymousAndSharedBar = async (
   assert.deepStrictEqual(linkOpenSecond, { toc: false, link: true });
 };
 
+const verifyLateWideVizAndEmptyId = async (
+  ctx: BrowserContext,
+  base: string,
+  longVizId: string,
+): Promise<void> => {
+  const page = await ctx.newPage();
+  await page.setViewportSize({ width: 1360, height: 800 });
+  await page.goto(`${base}/d/${longVizId}`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(200);
+  const at1360 = await page.evaluate(() => {
+    const sr = document.querySelector("pressbed-toc")?.shadowRoot;
+    const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
+    const emptyHeading = document.getElementById("empty-id-heading");
+    return {
+      railHidden: rail?.hidden ?? false,
+      emptyHeadingTag: emptyHeading?.tagName ?? null,
+    };
+  });
+  assert.isTrue(at1360.railHidden, "rail must not dock at 1360px when late wide viz exists");
+  assert.strictEqual(at1360.emptyHeadingTag, "H2");
+
+  await page.evaluate(() => {
+    const sr = document.querySelector("pressbed-toc")?.shadowRoot;
+    sr?.querySelector<HTMLButtonElement>("[data-toc-trigger]")?.click();
+    sr?.querySelector<HTMLAnchorElement>('#tp-toc-pop a[data-toc-id="empty-id-heading"]')?.click();
+  });
+  await page.waitForTimeout(250);
+  const jumpedTop = await page.evaluate(
+    () => document.getElementById("empty-id-heading")?.getBoundingClientRect().top ?? -1,
+  );
+  assert.isAtLeast(jumpedTop, 40);
+
+  await page.setViewportSize({ width: 1720, height: 960 });
+  await page.waitForTimeout(200);
+  const at1720 = await page.evaluate(() => {
+    const sr = document.querySelector("pressbed-toc")?.shadowRoot;
+    const rail = sr?.querySelector<HTMLElement>("[data-toc-rail]");
+    const viz = document.querySelector<HTMLElement>('[data-slot="viz"]');
+    return {
+      railHidden: rail?.hidden ?? true,
+      railLeft: rail?.getBoundingClientRect().left ?? 0,
+      vizRight: viz?.getBoundingClientRect().right ?? 0,
+    };
+  });
+  assert.isFalse(at1720.railHidden, "rail must dock at 1720px with comfortable gutter");
+  assert.isAbove(at1720.railLeft, at1720.vizRight + 10);
+};
+
 const verifyPublicStaticShare = async (
   ctx: BrowserContext,
   staticPublicHtml: string,
@@ -427,7 +559,12 @@ const verifyPublicStaticShare = async (
 const runBrowserChecks = (
   base: string,
   ownerCookie: string,
-  ids: { readonly mdId: string; readonly reportId: string; readonly specId: string },
+  ids: {
+    readonly mdId: string;
+    readonly reportId: string;
+    readonly specId: string;
+    readonly longVizId: string;
+  },
   staticPublicHtml: string,
 ) =>
   withBrowser((browser) =>
@@ -441,6 +578,11 @@ const runBrowserChecks = (
         browser,
         { viewport: { width: 1280, height: 800 }, colorScheme: "dark" },
         (ctx) => verifyAnonymousAndSharedBar(ctx, base, ids.mdId),
+      );
+      yield* withContext(
+        browser,
+        { viewport: { width: 1360, height: 800 }, colorScheme: "light" },
+        (ctx) => verifyLateWideVizAndEmptyId(ctx, base, ids.longVizId),
       );
       yield* withContext(
         browser,
@@ -551,6 +693,21 @@ describe("adaptive persistent TOC server and browser verification", () => {
           const specId = String(
             (yield* upload(server, { html: specHtml, visibility: "link" })).body["draftId"],
           );
+          const longVizHtml =
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+            "<title>Late Wide Viz & Empty ID</title>" +
+            "<style>body{margin:0}main{max-width:1152px;margin:48px auto;padding:0 24px}" +
+            "main>p,main>h1,main>h2{max-width:680px;margin:12px auto}" +
+            'figure[data-slot="viz"]{width:1100px;max-width:100%;margin:24px auto;height:200px}</style>' +
+            "</head><body><main><h1>Long Prose Before Wide Chart</h1>" +
+            '<h2 id="">Empty ID Heading</h2>' +
+            Array.from({ length: 180 }, (_, i) => `<p>Prose item ${i + 1}.</p>`).join("") +
+            '<h2>Late Wide Chart</h2><figure data-slot="viz"><div>Wide 1100px chart</div></figure>' +
+            "</main></body></html>";
+          const longVizId = String(
+            (yield* upload(server, { html: longVizHtml, visibility: "link" })).body["draftId"],
+          );
           const base = `http://127.0.0.1:${server.port}`;
 
           const keys = yield* generateEd25519KeyPair("browser-pub-toc");
@@ -570,7 +727,12 @@ describe("adaptive persistent TOC server and browser verification", () => {
           });
           const staticPublicHtml = String(pubBundle.files["index.html"]);
 
-          yield* runBrowserChecks(base, ownerCookie, { mdId, reportId, specId }, staticPublicHtml);
+          yield* runBrowserChecks(
+            base,
+            ownerCookie,
+            { mdId, reportId, specId, longVizId },
+            staticPublicHtml,
+          );
         }),
       60_000,
     );

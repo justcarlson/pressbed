@@ -46,13 +46,14 @@ const TOC_SHARED_CSS = [
   ".toc-icon-btn:active{background:var(--press);color:var(--fg)}",
   ".toc-nav{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 2px 2px;scrollbar-width:thin}",
   ".toc-list{list-style:none;margin:0;padding:0;scroll-target-group:auto}",
+  ":host([data-toc-js]) .toc-list{scroll-target-group:none}",
   ".toc-item{margin:1px 0;padding:0}",
   ".toc-link{position:relative;display:block;padding:6px 10px 6px 14px;border-radius:6px;color:var(--muted);font-size:13px;font-weight:450;line-height:1.38;text-decoration:none;overflow-wrap:anywhere;transition:background-color var(--t),color var(--t)}",
   ".toc-l3 .toc-link{padding-left:26px;font-size:12.5px}",
   '.toc-link::before{content:"";position:absolute;left:4px;top:6px;bottom:6px;width:2px;border-radius:999px;background:transparent;transition:background-color var(--t)}',
   ".toc-l3 .toc-link::before{left:16px}",
-  ".toc-link:target-current,.toc-link[aria-current=location]{color:var(--fg);font-weight:600;background:var(--hover)}",
-  ".toc-link:target-current::before,.toc-link[aria-current=location]::before{background:var(--fg)}",
+  ":host(:not([data-toc-js])) .toc-link:target-current,.toc-link[aria-current=location]{color:var(--fg);font-weight:600;background:var(--hover)}",
+  ":host(:not([data-toc-js])) .toc-link:target-current::before,.toc-link[aria-current=location]::before{background:var(--fg)}",
   ".toc-rail{position:fixed;top:var(--toc-rail-top,calc(var(--tp-top) + 60px));left:var(--toc-rail-left,auto);right:var(--toc-rail-right,20px);width:224px;max-height:calc(100dvh - 88px);display:flex;flex-direction:column;padding:8px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);box-shadow:inset 0 1px 0 var(--hi),0 10px 26px -10px var(--sh1),0 1px 2px var(--sh2);color:var(--fg);pointer-events:auto;z-index:1;font:500 14px/20px Geist,'Geist Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;text-align:left;-webkit-font-smoothing:antialiased}",
   "@media (hover:hover) and (pointer:fine){.toc-link:hover,.toc-icon-btn:hover{background:var(--hover);color:var(--fg)}}",
   '@media (hover:none),(pointer:coarse){.toc-link{padding-top:10px;padding-bottom:10px}.toc-icon-btn::after{content:"";position:absolute;inset:-8px}}',
@@ -192,6 +193,7 @@ function init(){
     }
   }
   if(!targets.length)return;
+  host.setAttribute("data-toc-js","true");
 
   var activeId="";
   function syncScrollInContainer(nav,link){
@@ -302,25 +304,26 @@ function init(){
 
   function measureContentRight(vw){
     var maxR=0;
-    var roots=document.querySelectorAll("main,body>article,[data-layout]");
-    var scope=roots.length?roots:[document.body];
-    for(var s=0;s<scope.length;s++){
-      if(!scope[s])continue;
-      var items=scope[s].querySelectorAll('section,figure,table,.table-wrap,pre,blockquote,[data-slot="viz"],[data-slot="stat-strip"],[data-part="metrics"],[data-part="cover"],h1,h2,h3,p,ul,ol,dl,hr,canvas');
-      var limit=Math.min(items.length,160);
+    function scan(nodes,cap){
+      var limit=cap>0?Math.min(nodes.length,cap):nodes.length;
       for(var b=0;b<limit;b++){
-        var node=items[b];
-        if(node.closest("tailplan-bar,pressbed-bar,pressbed-toc"))continue;
+        var node=nodes[b];
+        if(!node||typeof node.closest!=="function"||node.closest("tailplan-bar,pressbed-bar,pressbed-toc"))continue;
         var rect=node.getBoundingClientRect();
         if(rect.width<=0||rect.height<=0)continue;
         if(rect.right>maxR)maxR=rect.right;
       }
     }
+    var roots=document.querySelectorAll("main,body>article,[data-layout]");
+    var scope=roots.length?roots:[document.body];
+    for(var s=0;s<scope.length;s++){
+      if(!scope[s])continue;
+      scan(scope[s].children,0);
+      scan(scope[s].querySelectorAll('figure,table,.table-wrap,pre,canvas,svg,[data-slot="viz"],[data-slot="stat-strip"],[data-part="metrics"],[data-part="cover"]'),0);
+      scan(scope[s].querySelectorAll("section,blockquote,h1,h2,h3,p,ul,ol,dl,hr"),160);
+    }
     if(maxR===0){
-      for(var r=0;r<roots.length;r++){
-        var rr=roots[r].getBoundingClientRect();
-        if(rr.width>0&&rr.height>0&&rr.right>maxR)maxR=rr.right;
-      }
+      scan(roots,0);
     }
     return maxR>0?Math.min(maxR,vw):vw;
   }
@@ -334,14 +337,25 @@ function init(){
     var canDock=!hasNativeToc(vw)&&vw>=1180&&vh>=480&&freeRight>=RAIL_W+MIN_GAP+EDGE_PAD;
     var docked=canDock&&userPref!=="collapsed";
     if(docked){
+      if(pop&&typeof pop.hidePopover==="function"){try{pop.hidePopover();}catch(_e){}}
       var left=Math.round(Math.min(contentRight+MIN_GAP,vw-RAIL_W-EDGE_PAD));
       host.style.setProperty("--toc-rail-left",left+"px");
       host.style.setProperty("--toc-rail-right","auto");
       rail.hidden=false;
       host.setAttribute("data-toc-docked","true");
+      if(hasBar&&triggerBtn){
+        triggerBtn.removeAttribute("popovertarget");
+        triggerBtn.setAttribute("aria-expanded","true");
+      }
     }else{
       rail.hidden=true;
       host.removeAttribute("data-toc-docked");
+      if(hasBar&&triggerBtn){
+        triggerBtn.setAttribute("popovertarget","tp-toc-pop");
+        var isPopOpen=false;
+        if(pop&&typeof pop.matches==="function"){try{isPopOpen=pop.matches(":popover-open");}catch(_e){}}
+        triggerBtn.setAttribute("aria-expanded",String(isPopOpen));
+      }
     }
     if(dockBtn)dockBtn.hidden=!canDock||docked;
     if(docked){
@@ -357,6 +371,15 @@ function init(){
     requestAnimationFrame(function(){layoutQueued=false;updateLayout();});
   }
 
+  if(hasBar&&triggerBtn){
+    triggerBtn.addEventListener("click",function(ev){
+      if(rail&&!rail.hidden){
+        ev.preventDefault();
+        userPref="collapsed";
+        updateLayout();
+      }
+    });
+  }
   if(undockBtn){
     undockBtn.addEventListener("click",function(){userPref="collapsed";updateLayout();});
   }
@@ -369,6 +392,9 @@ function init(){
   }
   if(pop){
     pop.addEventListener("toggle",function(){
+      if(rail&&!rail.hidden&&typeof pop.matches==="function"){
+        try{if(pop.matches(":popover-open")&&typeof pop.hidePopover==="function"){pop.hidePopover();return;}}catch(_e){}
+      }
       if(triggerBtn&&typeof pop.matches==="function"){
         try{triggerBtn.setAttribute("aria-expanded",String(pop.matches(":popover-open")));}catch(_e){}
       }
